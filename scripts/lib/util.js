@@ -41,10 +41,20 @@ export async function download(url, name, { force = false } = {}) {
   await fsp.mkdir(path.dirname(dest), { recursive: true });
   if (!force && fs.existsSync(dest) && fs.statSync(dest).size > 0) return dest;
   log(`téléchargement ${url}`);
-  const r = await fetchRetry(url);
-  if (!r.ok) throw new Error(`HTTP ${r.status} pour ${url}`);
   const tmp = dest + '.part';
-  await pipeline(Readable.fromWeb(r.body), fs.createWriteStream(tmp));
+  // Un transfert coupé en route (gros fichiers Insee, DVF) est repris depuis le début, jusqu'à 4 fois.
+  for (let essai = 1; ; essai++) {
+    try {
+      const r = await fetchRetry(url);
+      if (!r.ok) throw new Error(`HTTP ${r.status} pour ${url}`);
+      await pipeline(Readable.fromWeb(r.body), fs.createWriteStream(tmp));
+      break;
+    } catch (e) {
+      if (essai >= 4 || /^HTTP 4/.test(e.message)) throw e;
+      warn(`téléchargement interrompu (${e.message}), nouvel essai ${essai + 1}/4 : ${url}`);
+      await new Promise((res) => setTimeout(res, 10_000 * essai));
+    }
+  }
   await fsp.rename(tmp, dest);
   return dest;
 }

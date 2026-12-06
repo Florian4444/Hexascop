@@ -36,13 +36,20 @@ jobs:
       - run: npm ci
       - name: Cache des téléchargements
         if: ${{ !inputs.complet }}
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: .cache
           key: sources-${{ github.run_id }}
           restore-keys: sources-
       - name: Génération
         run: npm run build-data
+      # Sauvegardé même en cas d'échec : un essai suivant ne re-télécharge que ce qui manque.
+      - name: Sauvegarde du cache
+        if: ${{ always() && hashFiles('.cache/**') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: .cache
+          key: sources-${{ github.run_id }}
       - name: Contrôle des données
         run: npm run verifier-donnees
       - name: Tests
