@@ -1,0 +1,53 @@
+# Vérification mensuelle des sources (scripts/verifier-sources.js) : liens, nouvelles éditions,
+# valeurs recopiées depuis Service-Public.fr. S'il y a quelque chose à signaler, un ticket « sources »
+# est ouvert (ou complété s'il est déjà ouvert). Rien n'est modifié automatiquement.
+name: Vérification des sources
+
+on:
+  schedule:
+    - cron: '41 5 3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Données en ligne
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Date de génération des données publiées, pour repérer les jeux modifiés depuis.
+          mkdir -p "$RUNNER_TEMP/donnees"
+          if gh release download donnees -p donnees.tar.gz -O "$RUNNER_TEMP/donnees.tar.gz"; then
+            tar -xzf "$RUNNER_TEMP/donnees.tar.gz" -C "$RUNNER_TEMP/donnees" data/meta.json
+          else
+            echo "::warning::Release « donnees » introuvable : comparaison aux dates de génération impossible."
+          fi
+      - name: Vérification
+        id: verif
+        run: |
+          set +e
+          node scripts/verifier-sources.js "$RUNNER_TEMP/donnees/data/meta.json" > rapport-sources.md
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          cat rapport-sources.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Ticket
+        if: steps.verif.outputs.code != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create sources --color 6646a8 --description "Sources de données à vérifier" --force
+          ticket=$(gh issue list --label sources --state open --json number --jq '.[0].number')
+          if [ -n "$ticket" ]; then
+            gh issue comment "$ticket" --body-file rapport-sources.md
+          else
+            gh issue create --title "Sources de données à vérifier" --label sources --body-file rapport-sources.md
+          fi
