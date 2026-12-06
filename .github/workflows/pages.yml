@@ -1,5 +1,5 @@
 # Publie le site sur GitHub Pages à chaque envoi sur main (et à la demande depuis l'onglet Actions).
-# Les données (public/data) sont versionnées : le build n'a besoin d'aucun téléchargement externe.
+# Les données viennent de la release « donnees », produite par le workflow « Données » (.github/workflows/donnees.yml).
 name: Publication GitHub Pages
 
 on:
@@ -26,6 +26,17 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Données : dernière version publiée par le workflow « Données » (release « donnees »).
+      - name: Données
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release download donnees -p donnees.tar.gz -O "$RUNNER_TEMP/donnees.tar.gz"; then
+            rm -rf public/data && tar -xzf "$RUNNER_TEMP/donnees.tar.gz" -C public
+          else
+            echo "::warning::Release « donnees » introuvable : données du dépôt utilisées."
+            test -f public/data/meta.json
+          fi
       # Rien ne part en ligne si les données sont incohérentes ou si un test échoue.
       - run: npm run verifier-donnees
       - run: npm test

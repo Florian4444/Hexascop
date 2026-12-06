@@ -8,7 +8,9 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "verifier-donnees": "node scripts/verifier-donnees.js"
+    "verifier-donnees": "node scripts/verifier-donnees.js",
+    "donnees": "node scripts/telecharger-donnees.js",
+    "verifier-sources": "node scripts/verifier-sources.js"
   },
   "keywords": [],
   "author": "",

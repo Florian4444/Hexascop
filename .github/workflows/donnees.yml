@@ -1,0 +1,70 @@
+# Génère les données (public/data) à partir des sources ouvertes et les publie dans la release « donnees »,
+# puis relance la publication du site. Les données ne sont plus versionnées dans Git.
+#  - chaque lundi : prix des carburants à jour, autres sources reprises du cache (re-téléchargées si leur fichier change) ;
+#  - à la demande (onglet Actions), avec l'option de tout re-télécharger.
+# Si une source est injoignable ou si le contrôle des données échoue, rien n'est publié : le site garde les données précédentes.
+name: Données
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      complet:
+        description: 'Re-télécharger toutes les sources (sans le cache)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: donnees
+  cancel-in-progress: false
+
+jobs:
+  donnees:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Cache des téléchargements
+        if: ${{ !inputs.complet }}
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: sources-${{ github.run_id }}
+          restore-keys: sources-
+      - name: Génération
+        run: npm run build-data
+      - name: Contrôle des données
+        run: npm run verifier-donnees
+      - name: Tests
+        run: npm test
+      - name: Archive
+        run: |
+          tar -czf donnees.tar.gz -C public data
+          cp data-report.md rapport-donnees.md
+      - name: Publication dans la release « donnees »
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view donnees >/dev/null 2>&1; then
+            gh release create donnees --title "Données Hexascop" --notes "Données générées automatiquement." --latest=false
+          fi
+          # La version précédente reste disponible pour revenir en arrière.
+          if gh release download donnees -p donnees.tar.gz -O donnees-precedentes.tar.gz 2>/dev/null; then
+            gh release upload donnees donnees-precedentes.tar.gz --clobber
+          fi
+          gh release upload donnees donnees.tar.gz rapport-donnees.md --clobber
+          gh release edit donnees --notes "Données générées le $(date -u '+%d/%m/%Y à %H:%M UTC') par le workflow « Données » (exécution ${{ github.run_id }}, commit ${GITHUB_SHA::7}). Fichiers : donnees.tar.gz (contenu de public/data), rapport-donnees.md (couverture), donnees-precedentes.tar.gz (version précédente)."
+      - name: Mise en ligne
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main
