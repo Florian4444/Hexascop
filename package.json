@@ -1,7 +1,7 @@
 {
-  "name": "combien-coute-la-vie",
+  "name": "hexascop",
   "version": "1.0.0",
-  "description": "Combien coûte la vie ici ? Comparateur du reste à vivre entre communes françaises.",
+  "description": "Hexascop · Combien coûte la vie ici ? Comparateur du reste à vivre entre communes françaises.",
   "scripts": {
     "build-data": "NODE_USE_ENV_PROXY=1 node --max-old-space-size=6144 scripts/build-data.js",
     "dev": "vite",

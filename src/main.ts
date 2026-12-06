@@ -171,7 +171,7 @@ function champCurseur(id: keyof Params, label: string, min: number, max: number,
 }
 function bascule(id: keyof Params, label: string, options: [string, string][]) {
   return `<div class="champ"><span class="etiquette" id="${id}-l">${label}</span><div class="bascule" role="group" aria-labelledby="${id}-l" data-champ="${id}">
-    ${options.map(([v, t]) => `<button type="button" data-valeur="${v}" aria-pressed="${etat.params[id] === v}">${t}</button>`).join('')}</div></div>`;
+    ${options.map(([v, t]) => `<button type="button" data-valeur="${v}" aria-pressed="${String(etat.params[id]) === v}">${t}</button>`).join('')}</div></div>`;
 }
 
 function construireReglages() {
@@ -179,12 +179,14 @@ function construireReglages() {
   const m2 = (v: number) => `${v} m²`;
   form.innerHTML = `
     ${bascule('salaireMode', 'Salaire pris en compte', [['perso', 'Mon salaire'], ['local', 'Salaire moyen du lieu']])}
-    <div id="bloc-salaire">${champNombre('salaire', 'Votre salaire mensuel net', '€ / mois', 0, 50000, 50)}</div>
+    <div id="bloc-salaire">${champNombre('salaire', 'Votre salaire mensuel net avant impôt', '€ / mois', 0, 50000, 50)}</div>
     <p class="aide" id="aide-salaire"></p>
     ${bascule('logement', 'Vous cherchez', [['app', 'Un appartement'], ['mai', 'Une maison']])}
     ${champCurseur('surface', 'Surface', 9, 250, 1, m2)}
     ${champCurseur('km', 'Kilomètres en voiture par mois', 0, 4000, 50, (v) => (v ? `${entier(v)} km` : 'aucun'))}
     <details class="avance"><summary>Hypothèses de calcul</summary><div>
+      ${bascule('impot', 'Impôt sur le revenu', [['true', 'Déduit'], ['false', 'Non déduit']])}
+      <p class="aide">Estimé pour une personne seule sans enfant, salariée du privé : barème 2026 (revenus 2025), déduction forfaitaire de 10 % et décote. Le prélèvement à la source réel peut différer.</p>
       ${bascule('carburant', 'Carburant', [['gazole', 'Gazole'], ['e10', 'SP95-E10']])}
       ${champNombre('conso', 'Consommation', 'L / 100 km', 2, 20, 0.1)}
       ${champNombre('panierBase', 'Dépenses courantes (hors logement et carburant)', '€ / mois', 0, 10000, 10,
@@ -208,7 +210,8 @@ function construireReglages() {
     if (!b) return;
     const groupe = b.parentElement!;
     const k = groupe.dataset.champ as keyof Params;
-    (etat.params as any)[k] = b.dataset.valeur;
+    const v = b.dataset.valeur;
+    (etat.params as any)[k] = v === 'true' ? true : v === 'false' ? false : v;
     groupe.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     if (k === 'salaireMode') majChampSalaire();
     if (k === 'logement') {
@@ -257,7 +260,7 @@ function majResume() {
   const sal = p.salaireMode === 'local' ? '<b>salaire moyen local</b>' : `<b>${euros(p.salaire)}</b> net`;
   $('resume').innerHTML = `${sal} · ${type} ${p.surface} m²${p.km ? ` · ${entier(p.km)} km` : ''}`;
   const avec = p.salaireMode === 'local' ? 'Avec <strong>le salaire moyen de chaque commune</strong>' : `Avec <strong>${euros(p.salaire)} net par mois</strong>`;
-  $('dek').innerHTML = `${avec}, on ne vit pas de la même façon partout. La carte montre ce qu’il vous reste chaque mois, une fois payés le loyer, le carburant et les dépenses courantes.`;
+  $('dek').innerHTML = `${avec}, on ne vit pas de la même façon partout. La carte montre ce qu’il vous reste chaque mois, une fois payés l’impôt sur le revenu, le loyer, le carburant et les dépenses courantes.`;
   requestAnimationFrame(majHautOutils);
   const cm = $('chezmoi');
   cm.innerHTML = etat.chezMoi
@@ -363,6 +366,7 @@ function afficherInfobulle(f: F | null, x: number, y: number, niveau: 'departeme
     <dl>
       ${en2d ? `<dt>Reste à vivre</dt><dd>${euros(d.rav)}</dd>` : ''}
       ${etat.params.salaireMode === 'local' ? `<dt>Salaire moyen${d.salaireSource === 'departement' ? ' (département)' : d.salaireSource === 'epci' ? ' (intercommunalité)' : ''}</dt><dd>${euros(d.salaire)}</dd>` : ''}
+      ${etat.params.impot ? `<dt>Impôt sur le revenu</dt><dd>${euros(d.impot)}</dd>` : ''}
       <dt>Loyer ${d.indicateur === 'mai' ? 'maison' : d.indicateur === 'app12' ? 'T1-T2' : 'T3 et +'}</dt><dd>${d.loyer == null ? 'donnée indisponible' : `${euros(d.loyer)} <span style="color:var(--encre-3)">(${eurM2(d.loyerM2)})</span>`}</dd>
       <dt>Carburant${etat.params.km ? ` (${d.carbuLibelle})` : ''}</dt><dd>${euros(d.carbu)}</dd>
       <dt>Dépenses courantes</dt><dd>${euros(d.panier)}</dd>

@@ -4,11 +4,26 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0a1428" />
-    <meta name="description" content="Avec votre salaire, combien vous reste-t-il une fois payés le loyer, le carburant et les courses ? Comparaison des 34 900 communes françaises." />
-    <title>Combien coûte la vie ici ?</title>
+    <meta name="description" content="Hexascop : avec votre salaire, combien vous reste-t-il une fois payés le loyer, le carburant, l’impôt et les courses ? Carte des 34 917 communes françaises, données publiques." />
+    <title>Hexascop · Combien coûte la vie ici ?</title>
+    <link rel="canonical" href="https://florian4444.github.io/Hexascop/" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icone-180.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Hexascop" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:title" content="Hexascop · Combien coûte la vie ici ?" />
+    <meta property="og:description" content="Avec votre salaire, combien vous reste-t-il chaque mois, commune par commune ? Loyers, carburant, impôt et dépenses courantes, d’après les données publiques." />
+    <meta property="og:url" content="https://florian4444.github.io/Hexascop/" />
+    <meta property="og:image" content="https://florian4444.github.io/Hexascop/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <!-- Requêtes du premier affichage lancées en même temps que le JS. -->
     <link rel="preconnect" href="https://tiles.basemaps.cartocdn.com" crossorigin />
     <link rel="preload" href="https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json" as="fetch" crossorigin />
+    <link rel="preload" href="https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json" as="fetch" crossorigin />
     <link rel="preload" href="./data/meta.json" as="fetch" crossorigin />
     <link rel="preload" href="./data/departements.json" as="fetch" crossorigin />
     <link rel="preload" href="./data/geo/departements.json" as="fetch" crossorigin />
@@ -16,9 +31,9 @@
   <body>
     <div id="app">
       <header class="masthead">
-        <p class="kicker">Data-story · Coût de la vie</p>
+        <p class="kicker">Hexascop · Coût de la vie</p>
         <h1>Combien coûte la vie ici&nbsp;?</h1>
-        <p class="dek" id="dek">Avec le même salaire, on ne vit pas de la même façon partout. La carte montre ce qu’il vous reste chaque mois, une fois payés le loyer, le carburant et le reste des dépenses courantes.</p>
+        <p class="dek" id="dek">Avec le même salaire, on ne vit pas de la même façon partout. La carte montre ce qu’il vous reste chaque mois, une fois payés l’impôt sur le revenu, le loyer, le carburant et le reste des dépenses courantes.</p>
         <div class="outils" role="search">
           <div class="recherche">
             <label for="recherche" class="visuel-masque">Chercher une commune</label>

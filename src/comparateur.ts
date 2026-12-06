@@ -43,6 +43,7 @@ export function renduComparateur(a: number | null, b: number | null, largeur: nu
     type Ligne = [string, number | null, number | null, (v: number | null) => string, boolean?];
     const lignes: Ligne[] = [
       ...(p.salaireMode === 'local' ? [['Salaire moyen local', da.salaire, db.salaire, euros] as Ligne] : []),
+      ...(p.impot ? [['Impôt sur le revenu estimé', da.impot, db.impot, euros, true] as Ligne] : []),
       ['Loyer estimé', da.loyer, db.loyer, euros, true],
       ['Loyer au m²', da.loyerM2, db.loyerM2, (v) => eurM2(v), true],
       ['Carburant', da.carbu, db.carbu, euros, true],

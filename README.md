@@ -1,13 +1,13 @@
-# Combien coûte la vie ici ?
+# Hexascop · Combien coûte la vie ici ?
 
-Avec votre salaire, combien vous reste-t-il chaque mois une fois payés le loyer, le carburant et les dépenses courantes ?
+Avec votre salaire, combien vous reste-t-il chaque mois une fois payés l'impôt sur le revenu, le loyer, le carburant et les dépenses courantes ?
 Carte interactive des 34 917 communes françaises : choix de l'indicateur, recherche, fiche par commune, comparateur, classements.
 
 **En ligne : https://florian4444.github.io/Hexascop/**
 
 ![Carte de l'Île-de-France, fiche de Bussy-Saint-Georges ouverte](captures/carte-2d.png)
 
-**reste à vivre = salaire net − loyer − carburant − dépenses courantes ajustées par zone**
+**reste à vivre = salaire net − impôt sur le revenu − loyer − carburant − dépenses courantes ajustées par zone**
 
 Le salaire est le vôtre, ou le salaire net moyen du lieu (Insee, Base Tous salariés). La page « Méthode et sources »
 de l'application détaille chaque hypothèse, la couverture réelle des données et les limites.

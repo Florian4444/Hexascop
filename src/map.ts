@@ -20,15 +20,33 @@ export function marges() {
 
 const PIXEL_RATIO = Math.min(window.devicePixelRatio || 1, 2);
 const STYLE_URL = 'https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json';
+const STYLE_LIBELLES_URL = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
+/** Noms de lieux repris du style complet : villes, bourgs et villages (même source de tuiles que le fond). */
+const LIBELLES = /^place_(city|capital|town|villages)/;
+/** Premier calque de noms : les aplats deck.gl sont insérés dessous, les noms restent lisibles par-dessus. */
+export let premierLibelle: string | undefined;
 
 /** Recolore le fond CARTO Dark Matter en bleu nuit, discret sous les aplats. */
-// Le style est demandé dès l'évaluation du module (et préchargé par index.html), en parallèle des données.
+// Les styles sont demandés dès l'évaluation du module (et préchargés par index.html), en parallèle des données.
 const styleBrut: Promise<StyleSpecification> = fetch(STYLE_URL).then((r) => r.json());
+const styleLibelles: Promise<StyleSpecification | null> = fetch(STYLE_LIBELLES_URL).then((r) => r.json()).catch(() => null);
 
 async function styleBleuNuit(): Promise<StyleSpecification> {
   const style = structuredClone(await styleBrut);
-  // Fond sans étiquettes ni pictogrammes : planche de sprites et polices inutiles (trois requêtes de moins).
-  if (!style.layers.some((l) => l.type === 'symbol')) { delete style.sprite; delete style.glyphs; }
+  const lib = await styleLibelles;
+  delete style.sprite;
+  if (lib?.glyphs) {
+    style.glyphs = lib.glyphs;
+    for (const l of lib.layers) {
+      if (l.type !== 'symbol' || !LIBELLES.test(l.id) || (l as any).source !== Object.keys(style.sources)[0]) continue;
+      const layout = { ...(l as any).layout };
+      delete layout['icon-image']; // pas de planche de pictogrammes : texte seul
+      // Noms en français (le style d'origine privilégie l'anglais).
+      layout['text-field'] = ['coalesce', ['get', 'name:fr'], ['get', 'name']];
+      style.layers.push({ ...l, layout, paint: { 'text-color': '#eef2fa', 'text-halo-color': 'rgba(8,14,30,0.92)', 'text-halo-width': 1.6, 'text-halo-blur': 0.4 } } as any);
+      premierLibelle ??= l.id;
+    }
+  } else delete style.glyphs;
   for (const l of style.layers) {
     const p = (l as any).paint ?? ((l as any).paint = {});
     if (l.type === 'background') p['background-color'] = '#0a1428';
@@ -169,7 +187,8 @@ export class Carte {
       updateTriggers: { getFillColor: version },
       onHover: (info: any) => this.cb.onHover(info.object ?? null, info.x, info.y, niveau),
       onClick: (info: any) => info.object && this.cb.onClick(info.object, niveau),
-    });
+      beforeId: premierLibelle,
+    } as any);
   }
 
   /** Emprise géographique de l'écran (sert au chargement et à l'affichage des communes). */
@@ -210,7 +229,8 @@ export class Carte {
       stroked: true,
       getLineColor: [10, 20, 40, 230],
       lineWidthMinPixels: 1.2,
-    });
+      beforeId: premierLibelle,
+    } as any);
     // Contour de la sélection (fiche ouverte, comparaison).
     const sel = communes ? this.selection.map((c) => this.parCode.get(c)).filter((f): f is F => !!f) : [];
     const chemins: { path: number[][] }[] = [];
@@ -227,7 +247,8 @@ export class Carte {
       getWidth: 3,
       widthUnits: 'pixels',
       jointRounded: true,
-    });
+      beforeId: premierLibelle,
+    } as any);
     this.overlay.setProps({
       layers: [
         this.layer('departements', this.deps, 'departement', !communes),

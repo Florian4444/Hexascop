@@ -1,5 +1,6 @@
-// Calcul du « reste à vivre » : salaire − loyer − carburant − panier ajusté selon la zone.
+// Calcul du « reste à vivre » : salaire − impôt sur le revenu − loyer − carburant − panier ajusté selon la zone.
 import type { Communes, Departement, Meta } from './data';
+import { impotMensuel } from './impot';
 
 export type Logement = 'app' | 'mai';
 export type Carburant = 'gazole' | 'e10';
@@ -14,6 +15,8 @@ export interface Params {
   carburant: Carburant;
   conso: number; // L/100 km
   panierBase: number; // €/mois au niveau de prix de référence
+  /** Déduire l'impôt sur le revenu estimé (personne seule, barème le plus récent). */
+  impot: boolean;
 }
 
 /** Seuil retenu pour choisir l'indicateur ANIL T1-T2 ou T3 et plus. */
@@ -22,6 +25,8 @@ export const SEUIL_T12_M2 = 55;
 export interface Detail {
   salaire: number | null;
   salaireSource: 'perso' | 'commune' | 'epci' | 'departement' | null;
+  /** Impôt sur le revenu mensuel moyen ; 0 si le calcul est désactivé. */
+  impot: number | null;
   loyerM2: number | null;
   loyer: number | null;
   indicateur: 'app12' | 'app3' | 'mai';
@@ -37,6 +42,7 @@ export interface Detail {
 function finish(p: Params, sal: { v: number | null; src: Detail['salaireSource'] }, loyerM2: number | null, indicateur: Detail['indicateur'], carb: Departement['carburant'], coef: number | null): Detail {
   const manque: string[] = [];
   if (sal.v == null) manque.push('salaire');
+  const impot = sal.v == null ? null : p.impot ? impotMensuel(sal.v) : 0;
   const loyer = loyerM2 != null ? loyerM2 * p.surface : null;
   if (loyer == null) manque.push('loyer');
 
@@ -55,8 +61,8 @@ function finish(p: Params, sal: { v: number | null; src: Detail['salaireSource']
 
   const panier = coef != null ? p.panierBase * coef : null;
   if (panier == null) manque.push('panier');
-  const rav = manque.length ? null : sal.v! - loyer! - carbu! - panier!;
-  return { salaire: sal.v, salaireSource: sal.v == null ? null : sal.src, loyerM2, loyer, indicateur, carbuPrix, carbuLibelle, carbu, panierCoef: coef, panier, rav, manque };
+  const rav = manque.length ? null : sal.v! - impot! - loyer! - carbu! - panier!;
+  return { salaire: sal.v, salaireSource: sal.v == null ? null : sal.src, impot, loyerM2, loyer, indicateur, carbuPrix, carbuLibelle, carbu, panierCoef: coef, panier, rav, manque };
 }
 
 const indicateurOf = (p: Params): Detail['indicateur'] =>

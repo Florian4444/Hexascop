@@ -2,7 +2,7 @@
 import type { Communes, Departement, Meta } from './data';
 import { calcCommune, calcDepartement, type Detail, type Params } from './calc';
 
-export const DEFAUTS: Params = { salaire: 2500, salaireMode: 'perso', logement: 'app', surface: 45, km: 0, carburant: 'gazole', conso: 6.5, panierBase: 1367 };
+export const DEFAUTS: Params = { salaire: 2500, salaireMode: 'perso', logement: 'app', surface: 45, km: 0, carburant: 'gazole', conso: 6.5, panierBase: 1367, impot: true };
 
 export type IndicateurId = 'rav' | 'loyer' | 'achat' | 'bien' | 'votrebien' | 'revenu' | 'salaire';
 
