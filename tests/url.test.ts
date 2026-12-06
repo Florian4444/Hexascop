@@ -16,12 +16,17 @@ describe('adresse partageable', () => {
 
   it('relit ce qu’elle a écrit', () => {
     const p = { ...DEFAUTS, salaire: 1800, salaireMode: 'local' as const, surface: 72, km: 600, carburant: 'e10' as const, conso: 5.2, panierBase: 1200, impot: false };
-    ecrireUrl(p, 'achat', { type: 'comparateur', a: '75056', b: '2A004' }, false);
+    ecrireUrl(p, 'achat', { type: 'comparateur', codes: ['75056', '2A004', '33063', '69123'] }, false);
     const u = lireUrl();
     expect({ ...DEFAUTS, ...u.params }).toEqual(p);
     expect(u.indicateur).toBe('achat');
-    expect(u.vue).toEqual({ type: 'comparateur', a: '75056', b: '2A004' });
-    expect(location.search).toContain('comparer=75056,2A004');
+    expect(u.vue).toEqual({ type: 'comparateur', codes: ['75056', '2A004', '33063', '69123'] });
+    expect(location.search).toContain('comparer=75056,2A004,33063,69123');
+  });
+
+  it('écarte les codes invalides, les doublons et au-delà de quatre communes', () => {
+    history.replaceState(null, '', '/?comparer=75056,xx,75056,2A004,33063,69123,13055');
+    expect(lireUrl().vue).toEqual({ type: 'comparateur', codes: ['75056', '2A004', '33063', '69123'] });
   });
 
   it('garde la composition du ménage et le crédit', () => {

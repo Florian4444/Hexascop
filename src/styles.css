@@ -176,7 +176,13 @@ body.tiroir-large .legende { right: auto; top: auto; left: 380px; bottom: 44px; 
 .theme[hidden] { display: none; }
 
 /* Comparateur */
-.cmp-champs { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: end; margin-top: 14px; }
+.cmp-liste { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; }
+.cmp-liste li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--trait); border-radius: 10px; background: var(--surface-2); }
+.cmp-nom { flex: 1; display: flex; flex-direction: column; font-weight: 500; font-size: 13.5px; min-width: 0; }
+.cmp-nom .info { font-size: 11.5px; font-weight: 400; color: var(--encre-3); }
+.cmp-lettre { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--encre); color: var(--nuit); font: 700 11px var(--texte); flex: none; vertical-align: 2px; }
+.bouton.icone { width: 28px; height: 28px; padding: 0; display: inline-grid; place-items: center; }
+.cmp-champ { margin-top: 12px; }
 .cmp-champ label { display: block; font-size: 12px; color: var(--encre-2); margin-bottom: 4px; }
 .cmp-champ .recherche input { padding-left: 12px; background-image: none; }
 .cmp-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 16px; }
@@ -185,12 +191,23 @@ body.tiroir-large .legende { right: auto; top: auto; left: 380px; bottom: 44px; 
 .cmp-table { margin-top: 16px; }
 .cmp-table thead th { color: var(--encre-3); font-size: 11.5px; text-align: right; padding-bottom: 6px; }
 .cmp-table thead th:first-child { text-align: left; }
+.cmp-table td .diff { display: block; font-size: 11.5px; }
+.cmp-table { table-layout: fixed; min-width: 420px; }
+.cmp-table th[scope='row'], .cmp-table thead th:first-child { width: 30%; }
+.cmp-table thead th { vertical-align: bottom; }
+.defile { overflow-x: auto; }
+.actions-export { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.actions-export .note { margin: 0; }
 .diff.plus { color: #6fb8f0; }
 .diff.moins { color: #f2a072; }
 
 /* Classements */
 .cls-options { display: grid; gap: 10px; margin-top: 14px; }
 .cls-options .champ { grid-template-columns: auto 1fr; align-items: center; gap: 10px; }
+.cls-zone { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cls-zone .champ { grid-template-columns: 1fr; gap: 4px; }
+.cls-zone select { min-width: 0; width: 100%; }
+@media (max-width: 520px) { .cls-zone { grid-template-columns: 1fr; } }
 .puces { display: flex; flex-wrap: wrap; gap: 6px; }
 .puces button { background: var(--surface-2); border: 1px solid var(--trait); color: var(--encre-2); border-radius: 999px; padding: 4px 10px; font: 500 12px var(--texte); cursor: pointer; }
 .puces button[aria-pressed='true'] { background: var(--encre); color: var(--nuit); border-color: var(--encre); }
@@ -240,8 +257,6 @@ dialog.methode::backdrop { background: rgba(4, 9, 22, 0.72); backdrop-filter: bl
   @keyframes entree-bas { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
   body.tiroir-ouvert .legende, body.tiroir-large .legende { right: auto; }
   .tiroir-contenu { padding: 14px 16px 24px; }
-  .cmp-champs { grid-template-columns: 1fr; }
-  .cmp-champs .bouton { justify-self: start; }
   .cmp-cols { grid-template-columns: 1fr; gap: 18px; }
   .methode-article { padding: 22px 20px 28px; }
   .methode-article h2 { font-size: 27px; }

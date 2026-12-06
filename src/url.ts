@@ -7,7 +7,7 @@ import { INDICATEURS } from './indicateurs';
 export type Vue =
   | { type: 'aucune' }
   | { type: 'fiche'; code: string }
-  | { type: 'comparateur'; a: string | null; b: string | null }
+  | { type: 'comparateur'; codes: string[] }
   | { type: 'classements' }
   | { type: 'tableau' };
 
@@ -62,8 +62,8 @@ export function lireUrl(): EtatUrl {
   const comparer = q.get('comparer');
   if (commune && CODE.test(commune)) vue = { type: 'fiche', code: commune };
   else if (comparer != null) {
-    const [a, b] = comparer.split(',').map((x) => (CODE.test(x) ? x : null));
-    if (a) vue = { type: 'comparateur', a, b: b ?? null };
+    const codes = [...new Set(comparer.split(',').filter((x) => CODE.test(x)))].slice(0, 4);
+    if (codes.length) vue = { type: 'comparateur', codes };
   } else if (q.has('classements')) vue = { type: 'classements' };
   else if (q.has('tableau')) vue = { type: 'tableau' };
   return { params, indicateur, vue };
@@ -79,7 +79,7 @@ export function ecrireUrl(params: Params, indicateur: IndicateurId, vue: Vue, no
   }
   if (indicateur !== 'rav') q.set('carte', indicateur);
   if (vue.type === 'fiche') q.set('commune', vue.code);
-  else if (vue.type === 'comparateur' && vue.a) q.set('comparer', vue.b ? `${vue.a},${vue.b}` : vue.a);
+  else if (vue.type === 'comparateur' && vue.codes.length) q.set('comparer', vue.codes.join(','));
   else if (vue.type === 'classements') q.set('classements', '');
   else if (vue.type === 'tableau') q.set('tableau', '');
   const s = q.toString().replace(/=(?=&|$)/g, '').replace(/%2C/g, ',');
