@@ -3,6 +3,8 @@
 Avec votre salaire, combien vous reste-t-il chaque mois une fois payés le loyer, le carburant et les dépenses courantes ?
 Carte interactive des 34 917 communes françaises : 3D, 2D, recherche, fiche par commune, comparateur, classements.
 
+**En ligne : https://florian4444.github.io/Hexascop/**
+
 ![Vue 3D, communes autour de Lyon](captures/etape4-horizon.png)
 
 **reste à vivre = salaire net − loyer − carburant − dépenses courantes ajustées par zone**
@@ -35,7 +37,7 @@ npm run build       # build statique dans dist/
 npm run build-data  # régénère public/data (≈ 2 min, plusieurs Go de téléchargements mis en cache dans .cache/)
 ```
 
-Pile : Vite, TypeScript, deck.gl, MapLibre (fond CARTO Dark Matter), D3. Le site est 100 % statique et déployable tel
-quel sur GitHub Pages, Netlify, etc.
+Pile : Vite, TypeScript, deck.gl, MapLibre (fond CARTO Dark Matter), D3. Le site est 100 % statique. Il est publié sur
+GitHub Pages à chaque envoi sur `main` (`.github/workflows/pages.yml`).
 
 Les performances (chargement, fluidité, mobile) sont mesurées dans `rapport-performances.md`.
