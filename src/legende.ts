@@ -15,9 +15,9 @@ export function majLegende() {
   if (etat.indicateur !== 'rav') {
     const ind = INDICATEURS[etat.indicateur];
     const b = bornesIndicateur(etat.indicateur);
+    const signe = (v: number) => (v > 0 && ind.signe ? '+' : v < 0 ? '−' : '');
     const court = (v: number) => (ind.unite === '€' ? `${entier(v / 1000)}\u00a0k`
-      : ind.pas < 1 ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(v)
-      : ind.unite === '%' ? `${v > 0 ? '+' : v < 0 ? '−' : ''}${entier(Math.abs(v))}` : entier(v));
+      : `${signe(v)}${ind.pas < 1 ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(Math.abs(v)) : entier(Math.abs(v))}`);
     $('legende').innerHTML = `
       <h2>Couleur : ${esc(ind.libelle())}</h2>
       <div class="barre seq" role="img" aria-label="Échelle de couleur séquentielle en ${SEQ.length} classes">${SEQ.map((c) => `<span style="background:${c}"></span>`).join('')}</div>

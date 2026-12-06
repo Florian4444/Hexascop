@@ -123,5 +123,8 @@ export function donneesIle(i: number): DonneesIle {
   for (const [k, v] of Object.entries(c)) if (Array.isArray(v) && k !== 'zones') un[k] = [v[i]];
   un.zones = [c.zones[c.z[i]]];
   un.z = [0];
-  return { c: un as unknown as Communes, dep: depByCode.get(c.dep[i]) ?? null, det: detail(c.dep[i], c.code[i]), reference: reference.rav };
+  // Du département, la fiche et le calcul n'utilisent que le nom, le salaire moyen (repli) et les carburants.
+  const d = depByCode.get(c.dep[i]);
+  const dep = d ? ({ code: d.code, nom: d.nom, salaire: d.salaire, carburant: d.carburant } as Departement) : null;
+  return { c: un as unknown as Communes, dep, det: detail(c.dep[i], c.code[i]), reference: reference.rav };
 }

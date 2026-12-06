@@ -156,5 +156,16 @@
     "taux_effort_max": 0.35,
     "duree_max_ans": 25,
     "regle": "Taux d'effort (charges d'emprunt, assurance comprise, rapportées aux revenus nets avant impôt) d'au plus 35 % et durée d'au plus 25 ans ; les banques peuvent y déroger pour 20 % de leur production trimestrielle."
+  },
+  "recensement": {
+    "titre": "Dossier complet : recensement de la population (logement, emploi, population, déplacements domicile-travail)",
+    "producteur": "Insee, recensement de la population",
+    "page": "https://www.insee.fr/fr/statistiques/5359146",
+    "url": "https://www.insee.fr/fr/statistiques/fichier/5359146/dossier_complet_csv.zip",
+    "definitions": {
+      "chomage": "Taux de chômage au sens du recensement : chômeurs déclarés de 15 à 64 ans rapportés aux actifs de 15 à 64 ans. Il diffère du taux de chômage au sens du BIT.",
+      "concentration": "Indicateur de concentration d'emploi : nombre d'emplois situés dans la commune pour 100 actifs occupés qui y résident.",
+      "hlm": "Résidences principales louées vides à un organisme HLM ou du parc social."
+    }
   }
 }

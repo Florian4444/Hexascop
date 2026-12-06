@@ -30,6 +30,8 @@ Uniquement des données ouvertes. Une donnée manquante s'affiche « donnée ind
 - **Revenus** : Insee, Filosofi 2023. **Écarts de prix par zone** : Insee, écarts de prix 2022. **Unités urbaines** : Insee.
 - **Carburants** : prix-carburants.gouv.fr.
 - **Taxe foncière** : REI (DGFiP).
+- **Logement, emploi, population** : Insee, recensement de la population (dossier complet) : statut d'occupation, résidences
+  secondaires, logements vacants, chômage, emplois, évolution de la population.
 - **Population** : Insee, populations de référence 2023. **Contours** : Etalab, d'après IGN Admin Express COG 2025.
 - **Règles du marché locatif** : zonage A/B/C (ministère du Logement), zones tendues (liste du simulateur de
   Service-Public.fr), encadrement des loyers (liste de Service-Public.fr recopiée dans `config/encadrement-loyers.json`).

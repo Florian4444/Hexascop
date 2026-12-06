@@ -26,6 +26,14 @@ const LIB_ORDRE: Record<IndicateurId, [string, string]> = {
   annees: ['Où il faut le plus d’années de revenus', 'Où il en faut le moins'],
   evolution: ['Plus fortes hausses de prix', 'Plus fortes baisses de prix'],
   ventes: ['Marchés les plus actifs', 'Marchés les moins actifs'],
+  chomage: ['Chômage le plus élevé', 'Chômage le plus bas'],
+  emplois: ['Plus d’emplois que d’actifs', 'Moins d’emplois que d’actifs'],
+  evolemploi: ['Emploi en plus forte hausse', 'Emploi en plus forte baisse'],
+  evolpop: ['Population en plus forte hausse', 'Population en plus forte baisse'],
+  proprietaires: ['Le plus de propriétaires', 'Le moins de propriétaires'],
+  sociaux: ['Le plus de logements sociaux', 'Le moins de logements sociaux'],
+  residsec: ['Le plus de résidences secondaires', 'Le moins de résidences secondaires'],
+  vacants: ['Le plus de logements vacants', 'Le moins de logements vacants'],
 };
 
 export function renduClassements(): string {

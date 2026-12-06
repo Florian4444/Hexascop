@@ -13,7 +13,7 @@ function couverture(): Record<string, { n: number; total: number }> {
   const compte = (col: (number | null)[]) => ({ n: col.filter((v) => v != null).length, total });
   const carb = { n: c.dep.filter((d) => etat.depByCode.get(d)?.carburant?.gazole != null).length, total };
   const frag = { n: c.fa.filter((v) => v != null && v > 0).length, total: c.fa.filter((v) => v != null).length };
-  return { loyer: compte(c.la), pa: compte(c.pa), pm: compte(c.pm), rev: compte(c.rev), sal: compte(c.sal), carb, tf: { n: etat.meta.couverture?.tfpb ?? 0, total }, frag };
+  return { cho: c.cho ? compte(c.cho) : { n: 0, total }, loyer: compte(c.la), pa: compte(c.pa), pm: compte(c.pm), rev: compte(c.rev), sal: compte(c.sal), carb, tf: { n: etat.meta.couverture?.tfpb ?? 0, total }, frag };
 }
 
 export function renduMethode(): string {
@@ -56,6 +56,8 @@ export function renduMethode(): string {
       <dd>${s.salaires ? `${lien(s.salaires.page, s.salaires.titre)} — ${esc(s.salaires.producteur)}. ${esc(s.salaires.libelle)}. Couverture : ${cv('sal')}. Données ${esc(s.salaires.annee ?? '')}, extraites de la ${lien(s.salaires.page_fichier, 'base du dossier complet')} (${esc(s.salaires.fichier)}). Quand la commune n’est pas publiée (secret statistique, le plus souvent faute de salariés en nombre suffisant), le mode « salaire des emplois locaux » utilise la moyenne de l’${lien(s.salaires.epci_page, 'intercommunalité')}, sinon celle du département, et l’indique dans l’info-bulle et la fiche.` : 'donnée indisponible'}</dd>
       ${s.credit ? `<dt>Crédit immobilier</dt>
       <dd>${lien(s.credit.page, s.credit.titre)} — ${esc(s.credit.producteur)}, série ${esc(s.credit.serie)}. ${s.hcsf ? `${lien(s.hcsf.page, s.hcsf.titre)} : ${esc(s.hcsf.regle)}` : ''}</dd>` : ''}
+      ${s.recensement ? `<dt>Logement, emploi et population</dt>
+      <dd>${lien(s.recensement.page, s.recensement.titre)} — ${esc(s.recensement.producteur)}, recensement ${s.recensement.annee} (enquêtes annuelles de ${s.recensement.annee - 2} à ${s.recensement.annee + 2})${s.recensement.precedent ? `, évolutions depuis le recensement ${s.recensement.precedent}` : ''}. ${Object.values(s.recensement.definitions ?? {}).map((x) => esc(String(x))).join(' ')} Couverture : ${cv('cho')} (Mayotte, recensée selon d’autres modalités, et les communes sans habitants n’ont pas de valeur).</dd>` : ''}
       <dt>Composition du ménage</dt>
       <dd>${lien('https://www.insee.fr/fr/metadonnees/definition/c1802', 'Insee, définition des unités de consommation')} ; ${lien('https://www.service-public.gouv.fr/particuliers/vosdroits/F2705', 'Service-Public.fr, quotient familial d’un couple')}.</dd>
       <dt>Impôt sur le revenu</dt>
@@ -86,6 +88,7 @@ export function renduMethode(): string {
       <li>Le calcul vaut pour un <strong>ménage locataire</strong>. Il ne tient compte ni des prestations sociales (allocations familiales, aides au logement, prime d’activité), ni des frais de garde, ni d’un crédit immobilier en cours, ni des transports en commun. Les enfants sont supposés avoir moins de 14 ans et vivre à plein temps dans le ménage.</li>
       <li>La <strong>capacité d’achat</strong> est un ordre de grandeur : l’assurance emprunteur (comprise dans les 35 %), les frais de notaire et de garantie ne sont pas déduits, et chaque banque fixe son propre taux.</li>
       <li>L’impôt est une <strong>estimation</strong> : pas de frais réels, de revenus du patrimoine, de réductions ni de crédits d’impôt, et la reconstitution du brut suppose un salarié non cadre du privé. Les règles particulières des départements d’outre-mer, qui réduisent l’impôt, ne sont pas appliquées : l’impôt y est surestimé.</li>
+      <li>Les chiffres du recensement d’une petite commune reposent sur peu de logements ou d’habitants enquêtés : ce sont des estimations, à lire comme des ordres de grandeur.</li>
       <li>Le carburant est un prix médian départemental : il ne distingue pas les stations d’autoroute ou de grande surface.</li>
       ${[...m.panier.limites, ...base.limites].map((x) => `<li>${esc(x)}</li>`).join('')}
       <li>Le salaire moyen local est celui des <strong>emplois situés dans la commune</strong> (lieu de travail), secteur privé, en équivalent temps plein : ce n’est ni le salaire des habitants, ni un revenu de ménage. Une moyenne est tirée vers le haut par les hauts salaires.</li>

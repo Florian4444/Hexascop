@@ -4,10 +4,11 @@ import { etat, detailCommune, detailDepartement } from './etat';
 import { SEUIL_T12_M2, capaciteAchat } from './calc';
 import { euros, eurM2, entier, INDISPO } from './format';
 import { bornesQuantiles } from './scale';
+import type { Recensement } from './data';
 
 export interface Indicateur {
   id: IndicateurId;
-  groupe: 'Budget' | 'Immobilier' | 'Revenus';
+  groupe: 'Budget' | 'Immobilier' | 'Revenus' | 'Logement' | 'Emploi et population';
   court: string;
   libelle: () => string;
   unite: string;
@@ -17,6 +18,8 @@ export interface Indicateur {
   pas: number;
   /** Indicateur issu de DVF (indisponible en Alsace-Moselle et à Mayotte). */
   dvf?: boolean;
+  /** Valeurs signées (évolutions) : la légende affiche + et −. */
+  signe?: boolean;
 }
 
 const nf1 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
@@ -34,7 +37,7 @@ const typeLoyer = () => {
   return p.logement === 'mai' ? 'maison' : p.surface < SEUIL_T12_M2 ? 'appartement T1-T2' : 'appartement T3 et plus';
 };
 
-export const INDICATEURS: Record<IndicateurId, Indicateur> = {
+export const INDICATEURS = {
   rav: {
     id: 'rav', groupe: 'Budget', court: 'Reste à vivre', unite: '€/mois', pas: 50,
     libelle: () => 'Reste à vivre par mois',
@@ -85,7 +88,7 @@ export const INDICATEURS: Record<IndicateurId, Indicateur> = {
     departement: (c) => { const prix = INDICATEURS.votrebien.departement(c); const r = prix == null ? null : detailDepartement(c)?.salaire; return prix == null || !r ? null : prix / (r * 12); },
   },
   evolution: {
-    id: 'evolution', groupe: 'Immobilier', court: 'Évolution des prix', unite: '%', pas: 1, dvf: true,
+    id: 'evolution', groupe: 'Immobilier', court: 'Évolution des prix', unite: '%', pas: 1, dvf: true, signe: true,
     libelle: () => `Évolution du prix médian au m² des ${biens()}, ${periodeEvolution()} (%)`,
     fmt: (v) => (v == null ? INDISPO : `${v > 0 ? '+' : v < 0 ? '−' : ''}${nf1.format(Math.abs(v))} %`),
     commune: (i) => (etat.params.logement === 'mai' ? etat.communes!.evm[i] : etat.communes!.eva[i]),
@@ -113,7 +116,31 @@ export const INDICATEURS: Record<IndicateurId, Indicateur> = {
     commune: (i) => etat.communes!.sal[i] ?? etat.communes!.salx[i],
     departement: (c) => etat.depByCode.get(c)?.salaire ?? null,
   },
-};
+} as Record<IndicateurId, Indicateur>;
+
+/** Indicateur du recensement : colonne communale et champ départemental. */
+function recensement(id: IndicateurId, groupe: Indicateur['groupe'], court: string, libelle: string, col: 'rs' | 'vac' | 'prop' | 'hlm' | 'cho' | 'ice' | 'eve' | 'evp',
+  champ: keyof Recensement, unite: string, pas: number, signe = false): Indicateur {
+  const nf = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: unite === '%/an' ? 2 : 1 });
+  return {
+    id, groupe, court, unite, pas, signe,
+    libelle: () => `${libelle} (recensement ${etat.meta?.sources.recensement?.annee ?? ''})`,
+    fmt: (v) => (v == null ? INDISPO : `${signe && v > 0 ? '+' : v < 0 ? '−' : ''}${nf.format(Math.abs(v))}${unite === 'emplois' ? ' emplois' : unite === '%/an' ? ' % par an' : ' %'}`),
+    commune: (i) => etat.communes![col]?.[i] ?? null,
+    departement: (c) => (etat.depByCode.get(c)?.recensement?.[champ] as number | null | undefined) ?? null,
+  };
+}
+const precedent = () => { const r = etat.meta?.sources.recensement; return r?.precedent ? `${r.precedent}-${r.annee}` : ''; };
+Object.assign(INDICATEURS, {
+  chomage: recensement('chomage', 'Emploi et population', 'Chômage', 'Taux de chômage des 15-64 ans, au sens du recensement', 'cho', 'chomage', '%', 0.5),
+  emplois: recensement('emplois', 'Emploi et population', 'Concentration d’emploi', 'Emplois dans la commune pour 100 actifs occupés qui y résident', 'ice', 'concentration', 'emplois', 5),
+  evolemploi: { ...recensement('evolemploi', 'Emploi et population', 'Évolution de l’emploi', 'Évolution du nombre d’emplois', 'eve', 'evol_emplois', '%', 1, true), libelle: () => `Évolution du nombre d’emplois situés dans la commune, ${precedent()} (%)` },
+  evolpop: { ...recensement('evolpop', 'Emploi et population', 'Évolution de la population', 'Évolution de la population', 'evp', 'evol_pop_an', '%/an', 0.1, true), libelle: () => `Évolution annuelle moyenne de la population, ${precedent()} (% par an)` },
+  proprietaires: recensement('proprietaires', 'Logement', 'Propriétaires', 'Part des résidences principales occupées par leur propriétaire', 'prop', 'part_prop', '%', 1),
+  sociaux: recensement('sociaux', 'Logement', 'Logements sociaux', 'Part des résidences principales louées dans le parc social (HLM)', 'hlm', 'part_hlm', '%', 0.5),
+  residsec: recensement('residsec', 'Logement', 'Résidences secondaires', 'Part des résidences secondaires et logements occasionnels dans les logements', 'rs', 'part_rs', '%', 1),
+  vacants: recensement('vacants', 'Logement', 'Logements vacants', 'Part des logements vacants', 'vac', 'part_vac', '%', 0.5),
+} satisfies Partial<Record<IndicateurId, Indicateur>>);
 
 const cacheBornes = new Map<string, number[]>();
 /** Seuils de classes de l'indicateur, calculés sur les communes (mêmes couleurs aux deux niveaux). */
@@ -137,7 +164,7 @@ export function bornesIndicateur(id: IndicateurId): number[] {
 
 /** Options groupées (Budget, Immobilier, Revenus) pour les listes d'indicateurs. */
 export function optionsIndicateurs(actif: IndicateurId): string {
-  const groupes = ['Budget', 'Immobilier', 'Revenus'] as const;
+  const groupes = ['Budget', 'Immobilier', 'Revenus', 'Logement', 'Emploi et population'] as const;
   return groupes.map((g) => `<optgroup label="${g}">${Object.values(INDICATEURS).filter((x) => x.groupe === g)
     .map((x) => `<option value="${x.id}" ${x.id === actif ? 'selected' : ''}>${x.court}</option>`).join('')}</optgroup>`).join('');
 }

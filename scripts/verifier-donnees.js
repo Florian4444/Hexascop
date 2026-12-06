@@ -16,7 +16,7 @@ const MENTION_ANIL = 'Estimations ANIL, à partir des données du Groupe SeLoger
 const meta = lire('meta.json');
 if (meta.sources?.loyers?.mention !== MENTION_ANIL) err(`meta.json : mention ANIL absente ou modifiée (« ${meta.sources?.loyers?.mention} »)`);
 if (Number.isNaN(Date.parse(meta.genere_le))) err('meta.json : date de génération illisible');
-for (const s of ['loyers', 'achat', 'revenu', 'salaires', 'carburants', 'taxe_fonciere', 'population', 'contours', 'zonage_abc', 'zones_tendues', 'encadrement', 'credit', 'hcsf']) {
+for (const s of ['loyers', 'achat', 'revenu', 'salaires', 'carburants', 'taxe_fonciere', 'population', 'contours', 'zonage_abc', 'zones_tendues', 'encadrement', 'credit', 'hcsf', 'recensement']) {
   if (!meta.sources?.[s]?.page) err(`meta.json : source « ${s} » sans page de référence`);
 }
 const dansPlage = (v, min, max) => v == null || (Number.isFinite(v) && v >= min && v <= max);
@@ -25,6 +25,8 @@ for (const [k, z] of Object.entries(zones)) {
   if (typeof z.ecart_pct !== 'number' || Math.abs(z.ecart_pct) > 50) err(`meta.json : écart de prix invalide pour la zone ${k}`);
   if (k !== 'province' && !z.url) err(`meta.json : zone ${k} sans source`);
 }
+if (!meta.recensement_france || !dansPlage(meta.recensement_france.chomage, 3, 30) || meta.recensement_france.chomage == null) err(`meta.json : taux de chômage national du recensement invalide (${meta.recensement_france?.chomage})`);
+if (!(meta.sources?.recensement?.annee >= 2020)) err('meta.json : millésime du recensement absent');
 // Taux des crédits à l'habitat (Banque de France) et règle du HCSF
 const cr = meta.credit;
 if (!cr || !dansPlage(cr.taux, 0.1, 15) || cr.taux == null) err(`meta.json : taux des crédits à l'habitat invalide (${cr?.taux})`);
@@ -65,7 +67,7 @@ for (const f of fs.readdirSync(DIR).filter((x) => /^communes-.+\.json$/.test(x))
 const COLONNES = { nom: null, dep: null, pop: [0, 3_000_000], x: null, y: null, z: null,
   la: [2, 60], la12: [2, 60], la3: [2, 60], lm: [2, 60], fa: [0, 7], fa12: [0, 7], fa3: [0, 7], fm: [0, 7],
   pa: [meta.sources.achat.bornes.prix_m2_min, meta.sources.achat.bornes.prix_m2_max], pm: [meta.sources.achat.bornes.prix_m2_min, meta.sources.achat.bornes.prix_m2_max],
-  pva: [5_000, 20_000_000], pvm: [5_000, 20_000_000], eva: [-90, 1000], evm: [-90, 1000], nva: [1, 200_000], nvm: [1, 200_000], rev: [5_000, 100_000], sal: [800, 20_000], salx: [800, 20_000],
+  pva: [5_000, 20_000_000], pvm: [5_000, 20_000_000], eva: [-90, 1000], evm: [-90, 1000], rs: [0, 100], vac: [0, 100], prop: [0, 100], hlm: [0, 100], cho: [0, 100], ice: [0, 100_000], eve: [-100, 10_000], evp: [-30, 50], nva: [1, 200_000], nvm: [1, 200_000], rev: [5_000, 100_000], sal: [800, 20_000], salx: [800, 20_000],
   zabc: [0, 4], zt: [0, 1], enc: [0, 2] };
 for (const [k, plage] of Object.entries(COLONNES)) {
   if (!Array.isArray(c[k])) { err(`communes : colonne ${k} absente`); continue; }

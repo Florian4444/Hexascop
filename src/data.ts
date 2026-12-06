@@ -21,6 +21,8 @@ export interface Meta {
   salaire_france: number | null;
   couverture?: { tfpb: number };
   /** Taux moyen des crédits nouveaux à l'habitat (Banque de France) et règle du HCSF. Absent des données antérieures. */
+  /** Indicateurs du recensement pour la France entière (comparaison). */
+  recensement_france?: Recensement | null;
   credit?: { taux: number; mois: string; serie: [string, number][]; taux_effort_max: number; duree_max_ans: number };
   panier: {
     zones: Record<string, Zone>;
@@ -28,6 +30,19 @@ export interface Meta {
     base_par_defaut: { valeur_mensuelle_eur: number; libelle: string; calcul: string; sources: { titre: string; url: string }[]; limites: string[] };
     limites: string[];
   };
+}
+
+/** Indicateurs dérivés du recensement (scripts/steps/recensement.js) : parts en %, évolutions en %. */
+export interface Recensement {
+  log: number | null; rp: number | null;
+  part_rs: number | null; part_vac: number | null; part_prop: number | null; part_loc: number | null; part_hlm: number | null; part_grat: number | null;
+  chomage: number | null; emplois: number | null; actifs_occupes: number | null; concentration: number | null; evol_emplois: number | null;
+  /** Parts des emplois : agriculture, industrie, construction, commerce et services marchands, administration-enseignement-santé. */
+  secteurs: (number | null)[];
+  pop: number | null; evol_pop_an: number | null;
+  /** Mode principal des actifs occupés : aucun, marche, vélo, deux-roues motorisé, voiture, transports en commun (%). */
+  transports: (number | null)[] | null;
+  part_travail_ici: number | null;
 }
 
 export interface Departement {
@@ -49,6 +64,7 @@ export interface Departement {
   carburant: { gazole: number | null; e10: number | null; sp95: number | null; gazole_n?: number; e10_n?: number; sp95_n?: number } | null;
   zones: Record<string, number>;
   tfpb: number | null;
+  recensement?: Recensement | null;
 }
 
 /** Série annuelle DVF : [année, prix médian au m² (null sous le seuil de ventes), nombre de ventes]. */
@@ -87,6 +103,10 @@ export interface Communes {
   salx: (number | null)[];
   /** Zonage A/B/C (indice dans meta.sources.zonage_abc.zones), zone tendue (0/1), encadrement (0 non, 1 toute la commune, 2 en partie). */
   zabc: (number | null)[];
+  /** Recensement : résidences secondaires, logements vacants (% des logements), propriétaires, locataires du parc social
+   * (% des résidences principales), chômage (%), emplois pour 100 actifs occupés, évolution des emplois (%) et de la population (%/an). */
+  rs: (number | null)[]; vac: (number | null)[]; prop: (number | null)[]; hlm: (number | null)[];
+  cho: (number | null)[]; ice: (number | null)[]; eve: (number | null)[]; evp: (number | null)[];
   zt: number[];
   enc: number[];
 }
@@ -104,6 +124,7 @@ export const GROUPES = {
   salaires: ['sal', 'salx'],
   appartements: ['la', 'fa'],
   marche: ['zabc', 'zt', 'enc'],
+  territoire: ['rs', 'vac', 'prop', 'hlm', 'cho', 'ice', 'eve', 'evp'],
 } as const satisfies Record<string, readonly (keyof Communes)[]>;
 export type Groupe = keyof typeof GROUPES;
 export const TOUS_GROUPES = Object.keys(GROUPES) as Groupe[];
@@ -180,6 +201,10 @@ export interface DetailCommune {
   rn: string | null;
   ep: [code: string, nom: string | null, salaire: number | null] | null;
   tf: { commune: number | null; interco: number | null; total: number | null; niveau?: string } | null;
+  /** Recensement : logements, résidences principales, parts de locataires et de logés gratuitement (%), emplois, actifs occupés
+   * résidents, parts des secteurs et des modes de transport (%), part travaillant dans la commune (%), population. */
+  rp?: { log: number; rp: number; loc: number | null; grat: number | null; emp: number | null; occ: number | null;
+    sect: (number | null)[]; tr: (number | null)[] | null; ici: number | null; pop: number | null; note: string | null } | null;
 }
 const detailCache = new Map<string, Promise<Record<string, DetailCommune>>>();
 export function loadDetail(dep: string): Promise<Record<string, DetailCommune>> {

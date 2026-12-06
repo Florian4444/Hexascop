@@ -13,6 +13,7 @@ import { loadZonageAbc, loadZonesTendues, loadEncadrement } from './steps/zonage
 import { loadLoyers, FRAGILITE } from './steps/loyers.js';
 import { loadDvf } from './steps/dvf.js';
 import { loadCredit } from './steps/credit.js';
+import { loadRecensement, indicateursRecensement } from './steps/recensement.js';
 import { loadFilosofi, loadCarburants, loadRei, loadSalaires } from './steps/autres.js';
 import { buildGeo } from './steps/geo.js';
 
@@ -49,6 +50,8 @@ async function main() {
   const carb = await loadCarburants(sources.carburants);
   const rei = await loadRei(sources.rei);
   const sal = await loadSalaires(sources.salaires);
+  const rp = await loadRecensement(sources.recensement);
+  const indRp = (o) => indicateursRecensement(o, rp.annee, rp.precedent);
   // Zonages du logement : les listes nomment Paris, Lyon et Marseille, appliquées ensuite à leurs arrondissements.
   const NOMS_PLM = { '75056': 'Paris', '69123': 'Lyon', '13055': 'Marseille' };
   const zabc = await loadZonageAbc(sources.zonage_abc);
@@ -87,6 +90,9 @@ async function main() {
     const salCommune = sal.communes.get(code) ?? sal.communes.get(code26) ?? null;
     const epci = sal.comEpci.get(code26) ?? sal.comEpci.get(code) ?? (parent ? sal.comEpci.get(parent) : null) ?? null;
     const salEpci = epci ? sal.epci.get(epci) ?? null : null;
+    // Recensement (géographie 2026) : valeur de la commune nouvelle si la commune a fusionné depuis, signalée comme telle.
+    const rpCode = rp.communes.has(code) ? code : rp.communes.has(code26) ? code26 : null;
+    const recensement = rpCode ? indRp(rp.communes.get(rpCode)) : null;
     const tf = rei.communes.get(code) ?? (parent ? rei.communes.get(parent) : null) ?? null;
     const c = carb.departements.get(dep) ?? null;
     communes.push({
@@ -102,6 +108,7 @@ async function main() {
       zonage: zabc.zones.get(code) ?? (parent ? zabc.zones.get(parent) : null) ?? null,
       tendue: zt.codes.has(code) || (parent != null && zt.codes.has(parent)),
       encadrement: enc.portee.get(code) ?? (parent ? enc.portee.get(parent) : null) ?? null,
+      recensement, recensementNote: rpCode && rpCode !== code ? `valeurs de la commune ${rpCode} (géographie 2026)` : null,
     });
   }
 
@@ -129,6 +136,8 @@ async function main() {
       fa: 'fragilité ANIL (bits : 1 R² < 0,5 ; 2 < 30 obs. ; 4 IP large)',
       pa: 'prix médian appartement (€/m²)', pm: 'prix médian maison (€/m²)', pva: 'prix médian d’un appartement vendu (€)', pvm: 'prix médian d’une maison vendue (€)', eva: 'évolution du prix médian au m² des appartements (%)', evm: 'idem, maisons (%)', nva: 'ventes d’appartements retenues sur la période', nvm: 'idem, maisons', rev: 'niveau de vie médian (€/an)', sal: 'salaire net mensuel moyen EQTP de la commune (€)', salx: 'à défaut, celui de l’intercommunalité (€)',
       z: 'indice de zone panier',
+      rs: 'part des résidences secondaires (%)', vac: 'part des logements vacants (%)', prop: 'part des propriétaires parmi les résidences principales (%)', hlm: 'part des locataires du parc social (%)',
+      cho: 'taux de chômage au sens du recensement (%)', ice: 'emplois pour 100 actifs occupés résidents', eve: 'évolution du nombre d’emplois (%)', evp: 'évolution annuelle moyenne de la population (%)',
       zabc: `zonage A/B/C : indice dans ${JSON.stringify(sources.zonage_abc.zones)}`, zt: 'zone tendue (1) ou non (0)', enc: 'encadrement des loyers : 0 non, 1 toute la commune, 2 une partie',
       cs: 'code Insee = dep + suffixe sur 5 − longueur(dep) chiffres ; suffixe en écart avec la commune précédente du même département (sinon valeur absolue)',
       x: 'longitude × 1000, écart avec la précédente valeur non nulle', y: 'latitude × 1000, idem',
@@ -160,6 +169,14 @@ async function main() {
     rev: col((c) => c.revenu),
     sal: col((c) => c.salaire),
     salx: col((c) => (c.salaire == null ? c.salaireEpci : null)),
+    rs: col((c) => c.recensement?.part_rs ?? null),
+    vac: col((c) => c.recensement?.part_vac ?? null),
+    prop: col((c) => c.recensement?.part_prop ?? null),
+    hlm: col((c) => c.recensement?.part_hlm ?? null),
+    cho: col((c) => c.recensement?.chomage ?? null),
+    ice: col((c) => c.recensement?.concentration ?? null),
+    eve: col((c) => c.recensement?.evol_emplois ?? null),
+    evp: col((c) => c.recensement?.evol_pop_an ?? null),
     zabc: col((c) => (c.zonage == null ? null : sources.zonage_abc.zones.indexOf(c.zonage))),
     zt: col((c) => (c.tendue ? 1 : 0)),
     enc: col((c) => (c.encadrement === 'entiere' ? 1 : c.encadrement === 'partielle' ? 2 : 0)),
@@ -182,6 +199,12 @@ async function main() {
       rn: c.revenuNote,
       ep: c.epci ? [c.epci, c.epciNom, c.salaireEpci] : null,
       tf: c.tfpb,
+      rp: c.recensement ? {
+        log: Math.round(c.recensement.log ?? 0), rp: Math.round(c.recensement.rp ?? 0), loc: c.recensement.part_loc, grat: c.recensement.part_grat,
+        emp: c.recensement.emplois == null ? null : Math.round(c.recensement.emplois), occ: c.recensement.actifs_occupes == null ? null : Math.round(c.recensement.actifs_occupes),
+        sect: c.recensement.secteurs, tr: c.recensement.transports, ici: c.recensement.part_travail_ici, pop: c.recensement.pop,
+        note: c.recensementNote,
+      } : null,
     };
   }
   for (const [dep, d] of byDep) await writeJSON(`detail/${dep}.json`, d);
@@ -214,6 +237,7 @@ async function main() {
       carburant: cb ? { gazole: cb.gazole, gazole_n: cb.gazole_n, e10: cb.e10, e10_n: cb.e10_n, sp95: cb.sp95, sp95_n: cb.sp95_n } : null,
       zones: Object.fromEntries(Object.entries(coefs).filter(([, v]) => v > 0).map(([z, v]) => [z, round(v / popTot, 4)])),
       tfpb: wmean((c) => c.tfpb?.commune),
+      recensement: indRp(rp.departements.get(dep)),
     });
   }
   await writeJSON('departements.json', deps);
@@ -234,6 +258,7 @@ async function main() {
       zones_tendues: { ...pick(sources.zones_tendues, ['titre', 'producteur', 'page', 'definition', 'simulateur']), rattaches: zt.rattaches },
       encadrement: enc.meta,
       credit: pick(sources.credit_habitat, ['titre', 'producteur', 'page', 'serie']),
+      recensement: { ...pick(sources.recensement, ['titre', 'producteur', 'page', 'definitions']), annee: rp.annee, precedent: rp.precedent },
       hcsf: pick(sources.hcsf, ['titre', 'producteur', 'page', 'regle']),
     },
     credit: { taux: credit.dernier.taux, mois: credit.dernier.mois, serie: credit.serie.map((o) => [o.mois, o.taux]), taux_effort_max: sources.hcsf.taux_effort_max, duree_max_ans: sources.hcsf.duree_max_ans },
@@ -241,6 +266,7 @@ async function main() {
     revenu_france: filosofi.france,
     salaire_france: sal.france,
     couverture: { tfpb: couvertureTfpb },
+    recensement_france: indRp(rp.france),
   };
   await writeJSON('meta.json', meta);
 
@@ -280,6 +306,9 @@ function buildReport({ communes, dvf, carb, rei, filosofi }) {
     ['Salaire moyen : commune ou intercommunalité', (c) => c.salaire != null || c.salaireEpci != null],
     ['Carburants (médiane départementale)', (c) => c.carburant?.gazole != null],
     ['Taxe foncière (REI)', (c) => c.tfpb != null],
+    ['Recensement : logement', (c) => c.recensement?.part_rs != null],
+    ['Recensement : chômage', (c) => c.recensement?.chomage != null],
+    ['  dont valeurs de la commune nouvelle (fusion)', (c) => c.recensementNote != null],
     ['Zonage A/B/C', (c) => c.zonage != null],
     ['  dont zone tendue', (c) => c.tendue],
     ['  dont encadrement des loyers (tout ou partie)', (c) => c.encadrement != null],

@@ -259,6 +259,8 @@ export function sectionsFiche(i: number, det: DetailCommune | null, ctx: Context
     ${det?.rn ? `<p class="note">${esc(det.rn)}</p>` : rev == null ? `<p class="note">Filosofi ne publie pas de valeur pour cette commune (secret statistique ou territoire non couvert).</p>` : ''}
   </section>
 
+  ${blocTerritoire(i, det, ctx, h)}
+
   <section class="bloc">
     <${h}>Carburant <span class="discret">prix médian du département, ${periodeCarburant(meta)}</span></${h}>
     <table class="valeurs"><tbody>
@@ -283,6 +285,49 @@ export function sectionsFiche(i: number, det: DetailCommune | null, ctx: Context
       <tr><th>Taux toutes collectivités</th><td >${tf?.total != null ? pct(tf.total, 2) : INDISPO}</td></tr>
     </tbody></table>
     <p class="note">Non comptée dans le reste à vivre : son montant dépend de la valeur locative cadastrale du logement, inconnue ici. Elle concerne les propriétaires.</p>
+  </section>`;
+}
+
+const SECTEURS = ['Agriculture', 'Industrie', 'Construction', 'Commerce, transports et services', 'Administration, enseignement, santé, action sociale'];
+const pc = (v: number | null | undefined, signe = false) => (v == null ? INDISPO : `${signe && v > 0 ? '+' : v < 0 ? '−' : ''}${nf1.format(Math.abs(v))} %`);
+
+/** Logement et emploi d'après le recensement, avec la valeur de la France entière en regard. */
+function blocTerritoire(i: number, det: DetailCommune | null, ctx: ContexteFiche, h: NiveauTitre): string {
+  const { c, meta } = ctx;
+  if (!c.cho) return '';
+  const r = det?.rp;
+  const fr = meta.recensement_france;
+  const src = meta.sources.recensement;
+  if (!src) return '';
+  const ligne = (lib: string, sous: string, v: string, france?: string) =>
+    `<tr><th>${lib}${sous ? ` <span class="sous-val">${sous}</span>` : ''}</th><td>${v}${france ? ` <span class="sous-val">France : ${france}</span>` : ''}</td></tr>`;
+  const periode = src.precedent ? `${src.precedent}-${src.annee}` : '';
+  const note = r?.note ? `<p class="note">${esc(r.note)}.</p>` : '';
+  const sect = r?.sect?.length ? r.sect : null;
+  return `
+  <section class="bloc">
+    <${h}>Logements <span class="discret">recensement ${src.annee}</span></${h}>
+    <table class="valeurs"><tbody>
+      ${ligne('Logements', 'dont résidences principales', r ? `${entier(r.log)} <span class="sous-val">${entier(r.rp)}</span>` : INDISPO)}
+      ${ligne('Propriétaires', 'part des résidences principales', pc(c.prop[i]), pc(fr?.part_prop))}
+      ${ligne('Locataires', 'dont parc social (HLM)', r?.loc != null ? `${pc(r.loc)} <span class="sous-val">dont ${pc(c.hlm[i])}</span>` : pc(null), fr ? `${pc(fr.part_loc)}, dont ${pc(fr.part_hlm)}` : undefined)}
+      ${ligne('Résidences secondaires', 'part des logements', pc(c.rs[i]), pc(fr?.part_rs))}
+      ${ligne('Logements vacants', 'part des logements', pc(c.vac[i]), pc(fr?.part_vac))}
+    </tbody></table>
+    ${note}
+  </section>
+
+  <section class="bloc">
+    <${h}>Emploi et population <span class="discret">recensement ${src.annee}</span></${h}>
+    <table class="valeurs"><tbody>
+      ${ligne('Population', periode ? `évolution annuelle ${periode}` : '', r?.pop != null ? `${entier(r.pop)} <span class="sous-val">${c.evp[i] != null ? `${c.evp[i]! > 0 ? '+' : c.evp[i]! < 0 ? '−' : ''}${nf2.format(Math.abs(c.evp[i]!))} % par an` : INDISPO}</span>` : INDISPO, fr?.evol_pop_an != null ? `${fr.evol_pop_an > 0 ? '+' : ''}${nf2.format(fr.evol_pop_an)} % par an` : undefined)}
+      ${ligne('Taux de chômage', '15-64 ans, au sens du recensement', pc(c.cho[i]), pc(fr?.chomage))}
+      ${ligne('Emplois dans la commune', periode ? `évolution ${periode}` : '', r?.emp != null ? `${entier(r.emp)} <span class="sous-val">${pc(c.eve[i], true)}</span>` : INDISPO, fr ? pc(fr.evol_emplois, true) : undefined)}
+      ${ligne('Concentration d’emploi', 'emplois pour 100 actifs occupés résidents', c.ice[i] != null ? nf1.format(c.ice[i]!) : INDISPO, fr?.concentration != null ? nf1.format(fr.concentration) : undefined)}
+      ${r?.ici != null ? ligne('Actifs travaillant dans la commune', 'parmi les actifs occupés qui y résident', pc(r.ici), pc(fr?.part_travail_ici)) : ''}
+    </tbody></table>
+    ${sect ? `<p class="note">Emplois par secteur : ${sect.map((v: number | null, k: number) => `${SECTEURS[k].toLowerCase()} ${pc(v)}`).join(' · ')}.</p>` : ''}
+    <p class="note">Chômage déclaré au recensement, différent du taux de chômage au sens du BIT.</p>
   </section>`;
 }
 
