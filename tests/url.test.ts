@@ -21,6 +21,7 @@ describe('adresse partageable', () => {
     expect({ ...DEFAUTS, ...u.params }).toEqual(p);
     expect(u.indicateur).toBe('achat');
     expect(u.vue).toEqual({ type: 'comparateur', a: '75056', b: '2A004' });
+    expect(location.search).toContain('comparer=75056,2A004');
   });
 
   it('ignore les valeurs invalides ou hors bornes', () => {

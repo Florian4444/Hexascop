@@ -1,7 +1,7 @@
 // Fiche commune : toutes les valeurs, la cascade du budget et le badge de fragilité.
 import type { Detail } from './calc';
 import type { DetailCommune, LoyerDetail } from './data';
-import { etat, detailCommune, ecartRef, esc, nomDep, HORS_DVF, raisonHorsDvf } from './etat';
+import { etat, detailCommune, ecartRef, esc, HORS_DVF, raisonHorsDvf } from './etat';
 import { euros, eurosSigne, eurM2, eurL, entier, pct, INDISPO } from './format';
 import { couleurEcart } from './scale';
 import { toHex } from './oklch';

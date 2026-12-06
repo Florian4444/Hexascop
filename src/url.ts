@@ -74,7 +74,7 @@ export function ecrireUrl(params: Params, indicateur: IndicateurId, vue: Vue, no
   if (vue.type === 'fiche') q.set('commune', vue.code);
   else if (vue.type === 'comparateur' && vue.a) q.set('comparer', vue.b ? `${vue.a},${vue.b}` : vue.a);
   else if (vue.type === 'classements') q.set('classements', '');
-  const s = q.toString().replace(/=(?=&|$)/g, '');
+  const s = q.toString().replace(/=(?=&|$)/g, '').replace(/%2C/g, ',');
   const url = `${location.pathname}${s ? `?${s}` : ''}${location.hash}`;
   if (url === `${location.pathname}${location.search}${location.hash}`) return;
   if (nouvelleEntree) history.pushState(null, '', url);
