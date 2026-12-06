@@ -1,5 +1,5 @@
 // État partagé de l'application (paramètres, données chargées, référence).
-import type { Communes, Departement, Meta } from './data';
+import { chargerGroupes, groupesPresents, type Communes, type Departement, type Groupe, type Meta } from './data';
 import { calcCommune, calcDepartement, type Detail, type Params } from './calc';
 
 export const DEFAUTS: Params = { salaire: 2500, salaireMode: 'perso', logement: 'app', surface: 45, km: 0, carburant: 'gazole', conso: 6.5, panierBase: 1367, impot: true };
@@ -35,3 +35,18 @@ export const nomDep = (code: string) => etat.depByCode.get(code)?.nom ?? code;
 
 /** Échappe le texte inséré dans le HTML (noms de communes, saisies). */
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+/** Groupes de colonnes communales nécessaires à la carte pour un indicateur et un mode de salaire. */
+export function groupesRequis(indicateur: IndicateurId, salaireMode: Params['salaireMode']): Groupe[] {
+  const g = new Set<Groupe>();
+  if (indicateur === 'achat' || indicateur === 'bien' || indicateur === 'votrebien') g.add('ventes');
+  if (indicateur === 'revenu') g.add('revenus');
+  if (indicateur === 'salaire' || salaireMode === 'local') g.add('salaires');
+  return [...g];
+}
+/** Colonnes prêtes pour l'état courant de la carte (sinon, une mise à jour attend leur chargement). */
+export const colonnesPretes = () => !etat.communes || groupesPresents(etat.communes, groupesRequis(etat.indicateur, etat.params.salaireMode));
+/** Charge ce qu'il faut pour un indicateur et un mode de salaire (rien si les communes ne sont pas encore là). */
+export const assurerColonnes = (indicateur = etat.indicateur, salaireMode = etat.params.salaireMode) =>
+  etat.communes ? chargerGroupes(etat.communes, groupesRequis(indicateur, salaireMode)) : Promise.resolve();
+

@@ -28,6 +28,10 @@ Uniquement des données ouvertes. Une donnée manquante s'affiche « donnée ind
 `npm run build-data` télécharge les sources, calcule les indicateurs et écrit `public/data/`, versionné ici. Il produit
 aussi `data-report.md`, le rapport de couverture des données.
 
+Les données communales sont publiées en colonnes : `communes.json` contient ce qu'il faut pour la carte du reste à
+vivre ; les prix de vente, revenus, salaires et loyers d'appartement toutes typologies sont dans des fichiers
+`communes-*.json` chargés à la demande (indicateur choisi, fiche, méthode).
+
 ## Développement
 
 ```sh
@@ -35,9 +39,11 @@ npm install
 npm run dev         # serveur de développement
 npm run build       # build statique dans dist/
 npm run build-data  # régénère public/data (≈ 2 min, plusieurs Go de téléchargements mis en cache dans .cache/)
+npm test            # tests (calcul, impôt, échelles, adresse)
+npm run verifier-donnees  # contrôle de public/data (structure, mention ANIL, plages, couverture)
 ```
 
 Pile : Vite, TypeScript, deck.gl, MapLibre (fond CARTO Dark Matter), D3. Le site est 100 % statique. Il est publié sur
-GitHub Pages à chaque envoi sur `main` (`.github/workflows/pages.yml`).
+GitHub Pages à chaque envoi sur `main` (`.github/workflows/pages.yml`), après le contrôle des données et les tests.
 
 Les performances (chargement, fluidité, mobile) sont mesurées dans `rapport-performances.md`.

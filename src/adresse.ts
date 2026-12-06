@@ -1,5 +1,5 @@
 // Adresse (URL) : écrit l'état courant et rouvre le panneau qu'elle décrit.
-import { etat } from './etat';
+import { etat, assurerColonnes } from './etat';
 import { ecrireUrl, type EtatUrl, type Vue } from './url';
 import { $ } from './dom';
 import { majValeurs } from './maj';
@@ -28,9 +28,10 @@ export function appliquerVue(v: Vue, voler: boolean) {
   else if (tiroir) fermerTiroir();
   appliqueUrl = false;
 }
-export function appliquerIndicateur(u: EtatUrl) {
+export async function appliquerIndicateur(u: EtatUrl) {
   const ind = u.indicateur ?? 'rav';
   if (ind === etat.indicateur) return;
+  await assurerColonnes(ind);
   etat.indicateur = ind;
   $<HTMLSelectElement>('indicateur').value = ind;
   majValeurs();

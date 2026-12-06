@@ -4,14 +4,14 @@ import type { F } from './map';
 import { couleurEcart } from './scale';
 import { toHex } from './oklch';
 import { euros, eurosSigne, eurM2, entier } from './format';
-import { etat, detailCommune, detailDepartement, esc, nomDep, HORS_DVF, raisonHorsDvf } from './etat';
+import { etat, colonnesPretes, detailCommune, detailDepartement, esc, nomDep, HORS_DVF, raisonHorsDvf } from './etat';
 import { INDICATEURS } from './indicateurs';
 import { $, mobile } from './dom';
 
 // ——— Info-bulle ———
 export function afficherInfobulle(f: F | null, x: number, y: number, niveau: 'departement' | 'commune') {
   const el = $('infobulle');
-  if (!f || !f.properties.u) { el.hidden = true; return; }
+  if (!f || !f.properties.u || !colonnesPretes()) { el.hidden = true; return; }
   const u = f.properties.u;
   let d: Detail | null = null;
   let sous = '';

@@ -1,5 +1,5 @@
 // Tiroir latéral (ou du bas sur mobile) : fiche, comparateur, classements.
-import { loadDetail, type DetailCommune } from './data';
+import { chargerGroupes, groupesPresents, loadDetail, TOUS_GROUPES, type DetailCommune } from './data';
 import { etat } from './etat';
 import { brancherRecherche } from './recherche';
 import { renduFiche } from './fiche';
@@ -58,6 +58,17 @@ export async function rafraichirTiroir(focus = false) {
   if (!tiroir || !etat.communes) return;
   const zone = $('tiroir-contenu');
   const scroll = zone.parentElement!.scrollTop;
+  // Fiche, comparateur et classements lisent toutes les colonnes : on les charge à la première ouverture.
+  if (!groupesPresents(etat.communes, TOUS_GROUPES)) {
+    const t0 = tiroir;
+    zone.innerHTML = '<p class="note" role="status">Chargement des données…</p>';
+    try { await chargerGroupes(etat.communes, TOUS_GROUPES); } catch (e) {
+      console.error(e);
+      if (tiroir === t0) zone.innerHTML = '<p class="note" role="alert">Données indisponibles : le chargement a échoué. Vérifiez votre connexion puis rouvrez le panneau.</p>';
+      return;
+    }
+    if (tiroir !== t0) return;
+  }
   if (tiroir.type === 'fiche') {
     const i = tiroir.i;
     const jeton = ++jetonFiche;

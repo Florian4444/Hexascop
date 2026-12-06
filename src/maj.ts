@@ -1,5 +1,5 @@
 // Mise à jour d'ensemble après un changement de réglage, d'indicateur ou de référence.
-import { detailDepartement, ecartRef, nomDep } from './etat';
+import { assurerColonnes, colonnesPretes, detailDepartement, ecartRef, nomDep } from './etat';
 import { carte, depFeatures, communeFeatures, calculerRavs, calculerReference, encodage, majUnites } from './vue-carte';
 import { majLegende } from './legende';
 import { majResume } from './reglages';
@@ -7,6 +7,12 @@ import { rafraichirTiroir } from './tiroir';
 
 /** Recalcule toute la carte (paramètres, indicateur ou référence modifiés). */
 export function majValeurs() {
+  // Indicateur ou mode de salaire dont les colonnes ne sont pas encore là : la carte garde son état
+  // précédent le temps du téléchargement, puis se met à jour.
+  if (!colonnesPretes()) {
+    assurerColonnes().then(majValeurs, (e) => console.error(e));
+    return;
+  }
   const t0 = performance.now();
   calculerRavs();
   calculerReference();

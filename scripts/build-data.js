@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { ROOT, OUT, log, round, writeJSON, humanSize } from './lib/util.js';
+import { decouper } from './lib/groupes-communes.js';
 import {
   loadContours, loadPopulation, loadUnitesUrbaines, loadCogMouvements, makeCodeMapper, plmParent,
 } from './steps/referentiel.js';
@@ -146,7 +147,10 @@ async function main() {
   };
   // Taux de taxe foncière : dans les fichiers de détail ; ici, seulement la couverture (page Méthode).
   const couvertureTfpb = communes.filter((c) => c.tfpb?.total != null).length;
-  await writeJSON('communes.json', core);
+  // Fichier principal (carte du reste à vivre) et colonnes chargées à la demande par le site.
+  const { base, fichiers } = decouper(core);
+  await writeJSON('communes.json', base);
+  for (const [f, g] of Object.entries(fichiers)) await writeJSON(f, g);
 
   // Détail par département (chargé à l'ouverture d'une fiche commune)
   const byDep = new Map();

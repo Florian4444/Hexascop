@@ -1,9 +1,9 @@
 import '@fontsource-variable/fraunces';
 import '@fontsource-variable/inter';
 import './styles.css';
-import { loadMeta, loadDepartements, loadDepShapes, loadCommunes } from './data';
+import { chargerGroupes, loadMeta, loadDepartements, loadDepShapes, loadCommunes } from './data';
 import { SEUIL_ZOOM_COMMUNES, type F } from './map';
-import { etat } from './etat';
+import { etat, groupesRequis } from './etat';
 import { construireIndex } from './recherche';
 import { lireUrl } from './url';
 import { $ } from './dom';
@@ -47,8 +47,10 @@ async function demarrer() {
   // Une info-bulle laissée par un appui (écran tactile) ne doit pas survivre au déplacement de la carte.
   carte.map.on('movestart', () => { $('infobulle').hidden = true; });
 
-  // Les communes (≈ 900 Ko compressés) arrivent après le premier affichage.
+  // Les communes (≈ 500 Ko compressés) arrivent après le premier affichage.
+  // Les colonnes propres à l'indicateur ou au mode de salaire demandés arrivent avec elles.
   const c = await loadCommunes();
+  await chargerGroupes(c, groupesRequis(etat.indicateur, etat.params.salaireMode));
   etat.communes = c;
   etat.idx = new Map(c.code.map((x, i) => [x, i]));
   majValeurs();

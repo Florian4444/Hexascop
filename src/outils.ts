@@ -1,5 +1,6 @@
 // Barre d'outils (indicateur, recherche, classements, méthode) et accès à l'outre-mer.
-import { etat, type IndicateurId } from './etat';
+import { etat, assurerColonnes, type IndicateurId } from './etat';
+import { chargerGroupes, TOUS_GROUPES } from './data';
 import { optionsIndicateurs } from './indicateurs';
 import { brancherRecherche } from './recherche';
 import { renduMethode } from './methode';
@@ -13,10 +14,23 @@ import { synchroniserUrl } from './adresse';
 export function construireOutils() {
   const sel = $<HTMLSelectElement>('indicateur');
   sel.innerHTML = optionsIndicateurs(etat.indicateur);
-  sel.addEventListener('change', () => { etat.indicateur = sel.value as IndicateurId; majValeurs(); synchroniserUrl(); });
+  sel.addEventListener('change', async () => {
+    // L'indicateur ne change qu'une fois ses colonnes arrivées (l'info-bulle les lit aussitôt).
+    const v = sel.value as IndicateurId;
+    try { await assurerColonnes(v); } catch (e) { console.error(e); sel.value = etat.indicateur; return; }
+    if (sel.value !== v) return;
+    etat.indicateur = v;
+    majValeurs();
+    synchroniserUrl();
+  });
   brancherRecherche($<HTMLInputElement>('recherche'), $('suggestions'), (i) => ouvrirFiche(i, true));
   $('btn-classements').addEventListener('click', () => ouvrirTiroir({ type: 'classements' }));
-  const ouvrirMethode = () => { $('methode-contenu').innerHTML = renduMethode(); $<HTMLDialogElement>('methode').showModal(); };
+  const ouvrirMethode = async () => {
+    // La couverture de chaque source se calcule sur toutes les colonnes.
+    if (etat.communes) await chargerGroupes(etat.communes, TOUS_GROUPES).catch((e) => console.error(e));
+    $('methode-contenu').innerHTML = renduMethode();
+    if (!$<HTMLDialogElement>('methode').open) $<HTMLDialogElement>('methode').showModal();
+  };
   $('btn-methode').addEventListener('click', ouvrirMethode);
   $('lien-methode').addEventListener('click', ouvrirMethode);
   $('methode-fermer').addEventListener('click', () => $<HTMLDialogElement>('methode').close());

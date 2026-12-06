@@ -74,7 +74,20 @@ export interface Communes {
 }
 
 /** Format publié : codes Insee et centroïdes encodés en écarts successifs (voir scripts/build-data.js). */
-type CommunesBrutes = Omit<Communes, 'code'> & { v: number; cs: number[] };
+type CommunesBrutes = Omit<Communes, 'code'> & { v: number; cs: number[]; groupes?: unknown; champs?: unknown };
+
+/**
+ * Colonnes publiées à part (scripts/lib/groupes-communes.js) et chargées à la demande : elles ne sont
+ * présentes dans `Communes` qu'une fois leur groupe chargé par `chargerGroupes`.
+ */
+export const GROUPES = {
+  ventes: ['pa', 'pm', 'pva', 'pvm'],
+  revenus: ['rev'],
+  salaires: ['sal', 'salx'],
+  appartements: ['la', 'fa'],
+} as const satisfies Record<string, readonly (keyof Communes)[]>;
+export type Groupe = keyof typeof GROUPES;
+export const TOUS_GROUPES = Object.keys(GROUPES) as Groupe[];
 
 function decoderCommunes(b: CommunesBrutes): Communes {
   const n = b.cs.length;
@@ -90,7 +103,7 @@ function decoderCommunes(b: CommunesBrutes): Communes {
     let acc = 0;
     return a.map((v) => (v == null ? null : ((acc += v), acc / 1000)));
   };
-  const { cs: _cs, v: _v, ...reste } = b;
+  const { cs: _cs, v: _v, groupes: _g, champs: _c, ...reste } = b;
   return { ...reste, code, x: cumul(b.x), y: cumul(b.y) };
 }
 
@@ -112,6 +125,22 @@ function topoToGeo(topo: any): Shapes {
 export const loadMeta = () => getJSON<Meta>('meta.json');
 export const loadDepartements = () => getJSON<Departement[]>('departements.json');
 export const loadCommunes = async () => decoderCommunes(await getJSON<CommunesBrutes>('communes.json'));
+const groupesCharges = new Map<Groupe, Promise<void>>();
+/** Ajoute à `c` les colonnes des groupes demandés (chaque fichier n'est téléchargé qu'une fois). */
+export function chargerGroupes(c: Communes, groupes: readonly Groupe[]): Promise<void> {
+  return Promise.all(groupes.map((g) => {
+    if (!groupesCharges.has(g)) {
+      groupesCharges.set(g, getJSON<Record<string, unknown>>(`communes-${g}.json`).then((b) => {
+        if (b.n !== c.code.length) throw new Error(`communes-${g}.json ne correspond pas à communes.json`);
+        for (const k of GROUPES[g]) (c as any)[k] = b[k];
+      }).catch((e) => { groupesCharges.delete(g); throw e; }));
+    }
+    return groupesCharges.get(g)!;
+  })).then(() => undefined);
+}
+/** Les colonnes de ces groupes sont-elles déjà là ? */
+export const groupesPresents = (c: Communes, groupes: readonly Groupe[]) => groupes.every((g) => GROUPES[g].every((k) => Array.isArray(c[k])));
+
 export const loadDepShapes = async () => topoToGeo(await getJSON('geo/departements.json'));
 export const loadRegionShapes = async () => topoToGeo(await getJSON('geo/regions.json'));
 
