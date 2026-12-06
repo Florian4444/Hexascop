@@ -48,7 +48,11 @@ figure.bloc { margin: 18px 0 0; }
 .cascade { display: block; overflow: visible; font-family: var(--texte); }
 .cascade .lib { fill: var(--encre); font-size: 12.5px; }
 .cascade .sous { fill: var(--encre-3); font-size: 10.5px; }
-.cascade .val { fill: var(--encre-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.cascade .val { fill: var(--encre-2); font-size: 12.5px; font-variant-numeric: tabular-nums; text-anchor: end; }
+.cascade .axe { stroke: #3a4866; stroke-width: 1; fill: none; }
+.cascade .liaison { stroke: #6f7d98; stroke-dasharray: 2 2; fill: none; }
+.cascade .b { fill: #8d9ab3; }
+.cascade .d { fill: #4c5874; }
 .cascade .val.fort { fill: var(--encre); font-weight: 650; }
 .cascade .indispo { fill: var(--encre-3); font-size: 11.5px; font-style: italic; }
 table.valeurs { width: 100%; border-collapse: collapse; font-size: 12.5px; }

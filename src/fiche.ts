@@ -100,7 +100,9 @@ export function cascade(d: Detail, p: Params, o: OptionsCascade): string {
 
   const H = haut + etapes.length * ligne + 16;
   let svg = `<svg class="cascade" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Décomposition du budget mensuel : ${etapes.map((e) => `${e.lib} ${e.val == null ? INDISPO : euros(e.val)}`).join(', ')}">`;
-  svg += `<line x1="${x(0)}" x2="${x(0)}" y1="${haut - 2}" y2="${H - 4}" stroke="#3a4866" stroke-width="1"/>`;
+  svg += `<path class="axe" d="M${x(0)} ${haut - 2}V${H - 4}"/>`;
+  // Liaisons pointillées entre barres : un seul chemin (le SVG est répété dans 35 000 pages statiques).
+  let liaisons = '';
   etapes.forEach((e, k) => {
     const y = haut + k * ligne;
     const yb = y + 15;
@@ -108,16 +110,16 @@ export function cascade(d: Detail, p: Params, o: OptionsCascade): string {
     if (e.sous) svg += `<text x="0" y="${y + 26}" class="sous">${esc(e.sous)}</text>`;
     if (e.de != null && e.a != null) {
       const x0 = x(Math.min(e.de, e.a)), x1 = x(Math.max(e.de, e.a));
-      const fill = e.type === 'base' ? '#8d9ab3' : e.type === 'dep' ? '#4c5874' : o.couleurRav;
       const w = Math.round(Math.max(x1 - x0, 1.5) * 10) / 10;
-      svg += `<rect x="${x0}" y="${yb - 7}" width="${w}" height="14" rx="3" fill="${fill}"/>`;
-      // liaison vers la ligne suivante
-      if (k < etapes.length - 1 && e.a != null) svg += `<line x1="${x(e.a)}" x2="${x(e.a)}" y1="${yb + 7}" y2="${yb + ligne - 7}" stroke="#6f7d98" stroke-dasharray="2 2"/>`;
+      svg += e.type === 'rav' ? `<rect x="${x0}" y="${yb - 7}" width="${w}" height="14" rx="3" fill="${o.couleurRav}"/>`
+        : `<rect class="${e.type === 'base' ? 'b' : 'd'}" x="${x0}" y="${yb - 7}" width="${w}" height="14" rx="3"/>`;
+      if (k < etapes.length - 1 && e.a != null) liaisons += `M${x(e.a)} ${yb + 7}v${ligne - 14}`;
     } else {
       svg += `<text x="${gauche + 2}" y="${yb + 4}" class="indispo">${INDISPO}</text>`;
     }
-    svg += `<text x="${W}" y="${yb + 4}" class="val ${e.type === 'rav' ? 'fort' : ''}" text-anchor="end">${e.val == null ? '—' : e.type === 'dep' ? eurosSigne(e.val) : euros(e.val)}</text>`;
+    svg += `<text x="${W}" y="${yb + 4}" class="${e.type === 'rav' ? 'val fort' : 'val'}">${e.val == null ? '—' : e.type === 'dep' ? eurosSigne(e.val) : euros(e.val)}</text>`;
   });
+  if (liaisons) svg += `<path class="liaison" d="${liaisons}"/>`;
   const ref = o.ref;
   if (ref && ref.rav != null && d.rav != null) {
     const y = haut + (etapes.length - 1) * ligne;

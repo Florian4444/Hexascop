@@ -1,7 +1,7 @@
 // Île interactive des pages communes : recalcule le budget avec les réglages du visiteur, sans charger la carte.
 // Les réglages sont partagés avec la carte (même clé de stockage local).
 import type { Params } from './calc';
-import { loadMeta, type Meta } from './data';
+import { loadMeta, loadDetail, type DetailCommune, type Meta } from './data';
 import { DEFAUTS } from './commun';
 import { syntheseFiche, sectionsFiche, type ContexteFiche } from './fiche';
 import type { DonneesIle } from './serveur/donnees';
@@ -68,17 +68,30 @@ function demarrer(d: DonneesIle, meta: Meta, form: HTMLFormElement) {
     impot: champ<HTMLInputElement>('impot').checked,
   });
   const parDefaut = (p: Params) => (Object.keys(defauts) as (keyof Params)[]).every((k) => p[k] === defauts[k]);
-  const rendre = () => {
+  // Détail de la commune (loyers, recensement, équipements…) : la page l'affiche déjà avec les réglages par défaut ;
+  // il n'est chargé (fichier du département, mis en cache par le navigateur) que s'il faut recalculer la fiche.
+  let det: DetailCommune | null | undefined;
+  let demande = 0;
+  const rendre = async () => {
+    const n = ++demande;
+    if (det === undefined) {
+      try { det = (await loadDetail(d.c.dep[0]))[d.code] ?? null; } catch (e) { console.error(e); return; }
+      if (n !== demande) return;
+    }
+    rendreAvec(det);
+  };
+  const rendreAvec = (det: DetailCommune | null) => {
     // L'écart à la référence (commune du Français médian) n'est connu que pour les réglages par défaut.
     const defaut = parDefaut(params);
     const ctx: ContexteFiche = { c: d.c, meta, params, dep: () => d.dep ?? undefined, reference: { rav: defaut ? d.reference : null, libelle: '' }, chezMoi: null };
-    resultat.innerHTML = syntheseFiche(0, d.det, ctx, { largeur: Math.max(300, Math.min(resultat.clientWidth || 520, 560)), ecart: defaut });
-    sections.innerHTML = sectionsFiche(0, d.det, ctx, 'h2');
+    resultat.innerHTML = syntheseFiche(0, det, ctx, { largeur: Math.max(300, Math.min(resultat.clientWidth || 520, 560)), ecart: defaut });
+    sections.innerHTML = sectionsFiche(0, det, ctx, 'h2');
     document.getElementById('sim-reinit')!.hidden = defaut;
   };
 
   remplir();
-  rendre();
+  // Réglages par défaut : la fiche statique est déjà juste, rien à recalculer.
+  if (!parDefaut(params)) rendre();
   form.addEventListener('input', () => {
     params = lire();
     majVisibles();
