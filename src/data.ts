@@ -1,0 +1,140 @@
+// Chargement des fichiers statiques produits par scripts/build-data.js.
+import { feature } from 'topojson-client';
+import type { FeatureCollection, Geometry } from 'geojson';
+
+const BASE = `${import.meta.env.BASE_URL}data/`;
+
+export interface Zone {
+  libelle: string;
+  ecart_pct: number;
+  reference: 'province' | 'france_metropolitaine';
+  source?: string;
+  definition?: string;
+  champ?: string;
+  url?: string;
+}
+
+export interface Meta {
+  genere_le: string;
+  sources: Record<string, any>;
+  revenu_france: number | null;
+  salaire_france: number | null;
+  couverture?: { tfpb: number };
+  panier: {
+    zones: Record<string, Zone>;
+    enquete: string;
+    base_par_defaut: { valeur_mensuelle_eur: number; libelle: string; calcul: string; sources: { titre: string; url: string }[]; limites: string[] };
+    limites: string[];
+  };
+}
+
+export interface Departement {
+  code: string;
+  nom: string;
+  reg: string;
+  pop: number;
+  n: number;
+  loyer: { app: number | null; app12: number | null; app3: number | null; mai: number | null };
+  achat: {
+    app: number | null; app_n: number; mai: number | null; mai_n: number;
+    app_prix?: number | null; mai_prix?: number | null; app_surf?: number | null; mai_surf?: number | null;
+  };
+  revenu: number | null;
+  salaire: number | null;
+  carburant: { gazole: number | null; e10: number | null; sp95: number | null; gazole_n?: number; e10_n?: number; sp95_n?: number } | null;
+  zones: Record<string, number>;
+  tfpb: number | null;
+}
+
+/** Données communales en colonnes (une entrée par commune, même indice partout). */
+export interface Communes {
+  zones: string[];
+  code: string[];
+  nom: string[];
+  dep: string[];
+  pop: (number | null)[];
+  x: (number | null)[];
+  y: (number | null)[];
+  z: number[];
+  la: (number | null)[];
+  la12: (number | null)[];
+  la3: (number | null)[];
+  lm: (number | null)[];
+  fa: (number | null)[];
+  fa12: (number | null)[];
+  fa3: (number | null)[];
+  fm: (number | null)[];
+  pa: (number | null)[];
+  pm: (number | null)[];
+  pva: (number | null)[];
+  pvm: (number | null)[];
+  rev: (number | null)[];
+  sal: (number | null)[];
+  salx: (number | null)[];
+}
+
+/** Format publié : codes Insee et centroïdes encodés en écarts successifs (voir scripts/build-data.js). */
+type CommunesBrutes = Omit<Communes, 'code'> & { v: number; cs: number[] };
+
+function decoderCommunes(b: CommunesBrutes): Communes {
+  const n = b.cs.length;
+  const code = new Array<string>(n);
+  let prevDep = '', suf = 0;
+  for (let i = 0; i < n; i++) {
+    const d = b.dep[i];
+    suf = d === prevDep ? suf + b.cs[i] : b.cs[i];
+    prevDep = d;
+    code[i] = d + String(suf).padStart(5 - d.length, '0');
+  }
+  const cumul = (a: (number | null)[]) => {
+    let acc = 0;
+    return a.map((v) => (v == null ? null : ((acc += v), acc / 1000)));
+  };
+  const { cs: _cs, v: _v, ...reste } = b;
+  return { ...reste, code, x: cumul(b.x), y: cumul(b.y) };
+}
+
+async function getJSON<T>(path: string): Promise<T> {
+  const r = await fetch(BASE + path);
+  if (!r.ok) throw new Error(`Chargement impossible : ${path} (${r.status})`);
+  return r.json() as Promise<T>;
+}
+
+export type Shapes = FeatureCollection<Geometry, { code: string; nom?: string }>;
+
+function topoToGeo(topo: any): Shapes {
+  const key = Object.keys(topo.objects)[0];
+  const fc = feature(topo, topo.objects[key]) as unknown as Shapes;
+  for (const f of fc.features) f.properties = { ...(f.properties ?? {}), code: String(f.id ?? f.properties?.code) };
+  return fc;
+}
+
+export const loadMeta = () => getJSON<Meta>('meta.json');
+export const loadDepartements = () => getJSON<Departement[]>('departements.json');
+export const loadCommunes = async () => decoderCommunes(await getJSON<CommunesBrutes>('communes.json'));
+export const loadDepShapes = async () => topoToGeo(await getJSON('geo/departements.json'));
+export const loadRegionShapes = async () => topoToGeo(await getJSON('geo/regions.json'));
+
+const communeShapeCache = new Map<string, Promise<Shapes>>();
+export function loadCommuneShapes(dep: string): Promise<Shapes> {
+  if (!communeShapeCache.has(dep)) {
+    // En cas d'échec, on oublie la promesse : le département sera redemandé au prochain déplacement.
+    communeShapeCache.set(dep, getJSON(`geo/communes/${dep}.json`).then(topoToGeo).catch((e) => { communeShapeCache.delete(dep); throw e; }));
+  }
+  return communeShapeCache.get(dep)!;
+}
+
+/** Détail d'une commune (fichier par département, chargé à l'ouverture d'une fiche). */
+export type LoyerDetail = [pred: number, lwr: number, upr: number, r2: number, nbobs: number, niveau: 'c' | 'e' | 'm' | string];
+export interface DetailCommune {
+  l: Partial<Record<'app' | 'app12' | 'app3' | 'mai', LoyerDetail | null>> | null;
+  v: { app: number; mai: number; sa?: number | null; sm?: number | null } | null;
+  rn: string | null;
+  ep: [code: string, nom: string | null, salaire: number | null] | null;
+  tf: { commune: number | null; interco: number | null; total: number | null; niveau?: string } | null;
+}
+const detailCache = new Map<string, Promise<Record<string, DetailCommune>>>();
+export function loadDetail(dep: string): Promise<Record<string, DetailCommune>> {
+  if (!detailCache.has(dep)) detailCache.set(dep, getJSON(`detail/${dep}.json`));
+  return detailCache.get(dep)!;
+}

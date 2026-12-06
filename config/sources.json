@@ -1,0 +1,121 @@
+{
+  "_description": "Points d'entrée des sources. Les jeux data.gouv.fr sont résolus par leur identifiant via l'API au moment du build, pour suivre les changements d'URL de fichiers. URL vérifiées le 5 décembre 2026.",
+  "anil_loyers": {
+    "titre": "« Carte des loyers » - Indicateurs de loyers d'annonce par commune en 2025",
+    "producteur": "ANIL / Ministère de la Transition écologique",
+    "dataset_id": "693aa2feed1bf4da603faa49",
+    "page": "https://www.data.gouv.fr/datasets/693aa2feed1bf4da603faa49/",
+    "fichiers": {
+      "app": "pred-app-mef-dhup.csv",
+      "app12": "pred-app12-mef-dhup.csv",
+      "app3": "pred-app3-mef-dhup.csv",
+      "mai": "pred-mai-mef-dhup.csv"
+    },
+    "mention": "Estimations ANIL, à partir des données du Groupe SeLoger et de leboncoin",
+    "geographie": "COG au 1er janvier 2025"
+  },
+  "dvf": {
+    "titre": "Demandes de valeurs foncières géolocalisées (DVF+ Etalab)",
+    "producteur": "DGFiP, géolocalisation Etalab",
+    "index": "https://files.data.gouv.fr/geo-dvf/latest/csv/",
+    "fichier_annuel": "https://files.data.gouv.fr/geo-dvf/latest/csv/{annee}/full.csv.gz",
+    "page": "https://www.data.gouv.fr/datasets/5cc1b94a634f4165e96436c1/",
+    "min_ventes": 10,
+    "bornes": {
+      "prix_m2_min": 150,
+      "prix_m2_max": 30000,
+      "surface_min": {
+        "Appartement": 9,
+        "Maison": 20
+      },
+      "surface_max": {
+        "Appartement": 400,
+        "Maison": 600
+      }
+    }
+  },
+  "filosofi": {
+    "titre": "Revenus et pauvreté des ménages en 2023 (Filosofi 2), tous niveaux géographiques",
+    "producteur": "Insee",
+    "page": "https://www.insee.fr/fr/statistiques/8984752",
+    "url": "https://www.insee.fr/fr/statistiques/fichier/8984752/FILOSOFI_CC_csv.zip",
+    "mesure": "MED_SL",
+    "libelle": "Niveau de vie médian (revenu disponible médian par unité de consommation), en euros par an",
+    "geographie": "COG au 1er janvier 2026"
+  },
+  "population": {
+    "titre": "Populations de référence 2023 (en vigueur au 1er janvier 2026)",
+    "producteur": "Insee",
+    "page": "https://www.insee.fr/fr/statistiques/8680726",
+    "url": "https://www.insee.fr/fr/statistiques/fichier/8680726/ensemble.zip",
+    "geographie": "COG au 1er janvier 2025"
+  },
+  "unites_urbaines": {
+    "titre": "Unités urbaines 2020, composition communale au 1er janvier 2025",
+    "producteur": "Insee",
+    "page": "https://www.insee.fr/fr/information/4802589",
+    "url": "https://www.insee.fr/fr/statistiques/fichier/4802589/UU2020_au_01-01-2025.zip"
+  },
+  "cog_mouvements": {
+    "titre": "Code officiel géographique 2026 - événements sur les communes",
+    "producteur": "Insee",
+    "page": "https://www.insee.fr/fr/information/8740222",
+    "url": "https://www.insee.fr/fr/statistiques/fichier/8740222/v_mvt_commune_2026.csv"
+  },
+  "carburants": {
+    "titre": "Prix des carburants en France - flux instantané",
+    "producteur": "Ministère de l'Économie",
+    "page": "https://www.prix-carburants.gouv.fr/rubrique/opendata/",
+    "url": "https://donnees.roulez-eco.fr/opendata/instantane",
+    "fraicheur_jours": 30,
+    "carburants": {
+      "gazole": "Gazole",
+      "e10": "E10",
+      "sp95": "SP95"
+    }
+  },
+  "rei": {
+    "titre": "Impôts locaux : fichier de recensement des éléments d'imposition à la fiscalité directe locale (REI)",
+    "producteur": "DGFiP",
+    "dataset_id": "6657c57abbefc8869c7c6364",
+    "page": "https://www.data.gouv.fr/datasets/6657c57abbefc8869c7c6364/",
+    "variables": {
+      "commune": "E12",
+      "syndicats": "E22",
+      "intercommunalite": "E32",
+      "tse": "E52",
+      "tse_autres": "E52A",
+      "gemapi": "E52gGEMAPI",
+      "tasa": "E52TASA"
+    }
+  },
+  "contours": {
+    "titre": "Contours administratifs 2025 (Etalab, d'après IGN Admin Express COG)",
+    "producteur": "Etalab / IGN",
+    "page": "https://etalab-datasets.geo.data.gouv.fr/contours-administratifs/2025/geojson/",
+    "communes": "https://etalab-datasets.geo.data.gouv.fr/contours-administratifs/2025/geojson/communes-50m.geojson.gz",
+    "departements": "https://etalab-datasets.geo.data.gouv.fr/contours-administratifs/2025/geojson/departements-50m.geojson.gz",
+    "regions": "https://etalab-datasets.geo.data.gouv.fr/contours-administratifs/2025/geojson/regions-50m.geojson.gz",
+    "arrondissements_municipaux": "https://geo.api.gouv.fr/communes?type=arrondissement-municipal&fields=code,nom,codeDepartement,codeRegion&format=geojson&geometry=contour"
+  },
+  "communes_test": [
+    "75111",
+    "69383",
+    "33063",
+    "23096",
+    "23165"
+  ],
+  "salaires": {
+    "titre": "Salaires et revenus d'activité en 2024 − Base Tous salariés : salaire net mensuel moyen en équivalent temps plein (EQTP)",
+    "producteur": "Insee",
+    "page": "https://www.insee.fr/fr/statistiques/9035813",
+    "page_fichier": "https://www.insee.fr/fr/statistiques/5359146",
+    "url": "https://www.insee.fr/fr/statistiques/fichier/5359146/dossier_complet_csv.zip",
+    "fichier": "Base du dossier complet (CSV), jeu Melodi DS_BTS_SAL_EQTP_SEX_AGE, tableau SAL_T1",
+    "tableau": "SAL_T1",
+    "mesure": "SALAIRE_NET_EQTP_MENSUEL_MOYENNE",
+    "libelle": "Salaire net mensuel moyen en équivalent temps plein des salariés du privé, au lieu de travail (hors agriculture et particuliers employeurs)",
+    "epci_url": "https://www.insee.fr/fr/statistiques/fichier/2510634/EPCI_au_01-01-2026.zip",
+    "epci_page": "https://www.insee.fr/fr/information/2510634"
+  }
+}

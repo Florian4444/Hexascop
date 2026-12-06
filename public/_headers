@@ -1,0 +1,7 @@
+# En-têtes de cache (Netlify, Cloudflare Pages ; ignoré par GitHub Pages).
+# Fichiers à empreinte (nom haché par Vite) : cache d'un an.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+# Données : revalidées à chaque visite (mise à jour sans changer de nom).
+/data/*
+  Cache-Control: public, max-age=0, must-revalidate

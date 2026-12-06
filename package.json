@@ -1,0 +1,45 @@
+{
+  "name": "combien-coute-la-vie",
+  "version": "1.0.0",
+  "description": "Combien coûte la vie ici ? Comparateur du reste à vivre entre communes françaises.",
+  "scripts": {
+    "build-data": "NODE_USE_ENV_PROXY=1 node --max-old-space-size=6144 scripts/build-data.js",
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@types/d3-color": "^3.1.3",
+    "@types/d3-format": "^3.0.4",
+    "@types/d3-interpolate": "^3.0.4",
+    "@types/d3-scale": "^4.0.9",
+    "@types/geojson": "^7946.0.16",
+    "@types/topojson-client": "^3.1.5",
+    "csv-parse": "^7.0.3",
+    "exceljs": "^4.4.0",
+    "mapshaper": "^0.8.19",
+    "topojson-client": "^3.1.0",
+    "topojson-server": "^3.0.1",
+    "topojson-simplify": "^3.0.3",
+    "typescript": "^7.0.2",
+    "unzipper": "^0.12.5",
+    "vite": "^8.4.1"
+  },
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@deck.gl/core": "^9.4.2",
+    "@deck.gl/layers": "^9.4.2",
+    "@deck.gl/mapbox": "^9.4.2",
+    "@fontsource-variable/fraunces": "^5.3.0",
+    "@fontsource-variable/inter": "^5.3.0",
+    "d3-color": "^3.1.1",
+    "d3-format": "^3.1.3",
+    "d3-interpolate": "^3.0.2",
+    "d3-scale": "^4.0.3",
+    "maplibre-gl": "^5.24.1"
+  }
+}

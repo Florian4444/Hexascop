@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a1428" />
+    <meta name="description" content="Avec votre salaire, combien vous reste-t-il une fois payés le loyer, le carburant et les courses ? Comparaison des 34 900 communes françaises." />
+    <title>Combien coûte la vie ici ?</title>
+    <!-- Requêtes du premier affichage lancées en même temps que le JS. -->
+    <link rel="preconnect" href="https://tiles.basemaps.cartocdn.com" crossorigin />
+    <link rel="preload" href="https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json" as="fetch" crossorigin />
+    <link rel="preload" href="./data/meta.json" as="fetch" crossorigin />
+    <link rel="preload" href="./data/departements.json" as="fetch" crossorigin />
+    <link rel="preload" href="./data/geo/departements.json" as="fetch" crossorigin />
+  </head>
+  <body>
+    <div id="app">
+      <header class="masthead">
+        <p class="kicker">Data-story · Coût de la vie</p>
+        <h1>Combien coûte la vie ici&nbsp;?</h1>
+        <p class="dek" id="dek">Avec le même salaire, on ne vit pas de la même façon partout. La hauteur de chaque colonne montre ce qu’il vous reste chaque mois, une fois payés le loyer, le carburant et le reste des dépenses courantes.</p>
+        <div class="outils" role="search">
+          <div class="recherche">
+            <label for="recherche" class="visuel-masque">Chercher une commune</label>
+            <input id="recherche" type="search" placeholder="Chercher une commune…" autocomplete="off" spellcheck="false" />
+            <ul id="suggestions" class="suggestions" hidden></ul>
+          </div>
+          <div class="outils-ligne">
+            <div class="bascule" role="group" aria-label="Type de carte" id="mode">
+              <button type="button" data-valeur="3d" aria-pressed="true">3D</button>
+              <button type="button" data-valeur="2d" aria-pressed="false">2D</button>
+            </div>
+            <label class="visuel-masque" for="indicateur">Indicateur de la carte 2D</label>
+            <select id="indicateur" hidden></select>
+            <button type="button" class="bouton" id="btn-classements">Classements</button>
+            <button type="button" class="bouton" id="btn-methode">Méthode</button>
+          </div>
+        </div>
+      </header>
+
+      <main id="carte" class="carte" aria-label="Carte 3D du reste à vivre par commune"></main>
+
+      <section class="panneau" id="panneau" aria-label="Vos paramètres">
+        <button class="panneau-poignee" id="poignee" aria-expanded="true" aria-controls="reglages">
+          <span class="resume" id="resume"></span>
+          <span class="chevron" aria-hidden="true"></span>
+        </button>
+        <form id="reglages" class="reglages" autocomplete="off"></form>
+      </section>
+
+      <aside class="legende" id="legende" aria-label="Légende"></aside>
+      <aside class="tiroir" id="tiroir" aria-labelledby="tiroir-titre" hidden>
+        <button type="button" class="tiroir-poignee" id="tiroir-poignee" aria-expanded="false" aria-controls="tiroir-contenu"><span class="visuel-masque">Agrandir le panneau</span></button>
+        <button type="button" class="fermer" id="tiroir-fermer" aria-label="Fermer">×</button>
+        <div class="tiroir-contenu" id="tiroir-contenu"></div>
+      </aside>
+      <dialog class="methode" id="methode" aria-labelledby="methode-titre">
+        <button type="button" class="fermer" id="methode-fermer" aria-label="Fermer">×</button>
+        <div id="methode-contenu"></div>
+      </dialog>
+      <div class="infobulle" id="infobulle" role="status" aria-live="polite" hidden></div>
+      <nav class="outremer" id="outremer" aria-label="Aller en outre-mer"></nav>
+      <div class="chargement" id="chargement">Chargement des données…</div>
+
+      <footer class="credits">
+        Loyers : <cite>Estimations ANIL, à partir des données du Groupe SeLoger et de leboncoin</cite> · Prix de vente DVF (DGFiP, Etalab) · Revenus Filosofi et écarts de prix Insee · Carburants : prix-carburants.gouv.fr · Fiscalité : REI (DGFiP) · <button type="button" class="lien" id="lien-methode">Méthode et sources</button>
+      </footer>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

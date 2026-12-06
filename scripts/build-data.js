@@ -1,0 +1,365 @@
+#!/usr/bin/env node
+// Construit les fichiers statiques de /public/data à partir des sources open data.
+// Usage : npm run build-data   (les téléchargements sont mis en cache dans .cache/)
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import { ROOT, OUT, log, round, writeJSON, humanSize } from './lib/util.js';
+import {
+  loadContours, loadPopulation, loadUnitesUrbaines, loadCogMouvements, makeCodeMapper, plmParent,
+} from './steps/referentiel.js';
+import { loadLoyers, FRAGILITE } from './steps/loyers.js';
+import { loadDvf } from './steps/dvf.js';
+import { loadFilosofi, loadCarburants, loadRei, loadSalaires } from './steps/autres.js';
+import { buildGeo } from './steps/geo.js';
+
+const sources = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/sources.json'), 'utf8'));
+const panier = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/panier.json'), 'utf8'));
+
+const GEO_OPTS = { intervalCommunes: 120, intervalDepartements: 600, intervalRegions: 900, quantization: 100000 };
+const FRAG_BITS = { r2: 1, obs: 2, ip: 4 };
+const fragMask = (l) => (l ? l.fragile.reduce((m, r) => m | FRAG_BITS[r], 0) : null);
+
+async function main() {
+  const t0 = Date.now();
+  await fsp.rm(OUT, { recursive: true, force: true });
+  await fsp.mkdir(OUT, { recursive: true });
+
+  // 1. Référentiel 2025
+  const contours = await loadContours(sources.contours);
+  const units = contours.communes.features.map((f) => f.properties);
+  const validCodes = new Set(units.map((u) => u.code));
+  // Les codes PLM « commune » restent valides comme cibles de rattachement (REI, Filosofi…)
+  const [pop, uu, events] = await Promise.all([
+    loadPopulation(sources.population),
+    loadUnitesUrbaines(sources.unites_urbaines),
+    loadCogMouvements(sources.cog_mouvements),
+  ]);
+  const depNoms = new Map(contours.departements.features.map((f) => [f.properties.code, f.properties.nom]));
+
+  // 2. Sources thématiques
+  const { loyers, meta: loyersMeta } = await loadLoyers(sources.anil_loyers);
+  const mapDvf = makeCodeMapper(events, validCodes, '2025-01-01');
+  const dvf = await loadDvf(sources.dvf, mapDvf);
+  const filosofi = await loadFilosofi(sources.filosofi);
+  const carb = await loadCarburants(sources.carburants);
+  const rei = await loadRei(sources.rei);
+  const sal = await loadSalaires(sources.salaires);
+
+  // Filosofi est en géographie 2026 : rattachement des codes 2025 qui auraient changé.
+  const mvt2026 = new Map();
+  for (const e of events) {
+    if (e.DATE_EFF > '2025-01-01' && e.TYPECOM_AP === 'COM' && e.TYPECOM_AV === 'COM' && e.COM_AV !== e.COM_AP) mvt2026.set(e.COM_AV, e.COM_AP);
+  }
+
+  // 3. Jointure
+  const zoneKeys = Object.keys(panier.zones);
+  const zoneOf = (code, dep) => {
+    if (panier.mapping.departements[dep]) return panier.mapping.departements[dep];
+    const u = uu.get(code) ?? uu.get(plmParent(code));
+    return u === panier.mapping.unite_urbaine_paris ? 'region_parisienne' : 'province';
+  };
+
+  const communes = [];
+  for (const u of units) {
+    const code = u.code;
+    const dep = u.dep;
+    const parent = plmParent(code);
+    let revenu = filosofi.communes.get(code) ?? null;
+    let revenuNote = null;
+    if (revenu == null && mvt2026.has(code)) {
+      revenu = filosofi.communes.get(mvt2026.get(code)) ?? null;
+      if (revenu != null) revenuNote = `valeur de la commune ${mvt2026.get(code)} (géographie 2026)`;
+    }
+    if (revenu == null && !filosofi.communes.has(code)) revenuNote = revenuNote ?? 'absente de Filosofi 2023';
+    else if (revenu == null) revenuNote = 'non diffusée (secret statistique)';
+    // Salaire : commune (géographie 2026 comme Filosofi), sinon intercommunalité, sinon département (côté interface).
+    const code26 = mvt2026.get(code) ?? code;
+    const salCommune = sal.communes.get(code) ?? sal.communes.get(code26) ?? null;
+    const epci = sal.comEpci.get(code26) ?? sal.comEpci.get(code) ?? (parent ? sal.comEpci.get(parent) : null) ?? null;
+    const salEpci = epci ? sal.epci.get(epci) ?? null : null;
+    const tf = rei.communes.get(code) ?? (parent ? rei.communes.get(parent) : null) ?? null;
+    const c = carb.departements.get(dep) ?? null;
+    communes.push({
+      code, nom: u.nom, dep, reg: u.reg,
+      pop: pop.get(code) ?? null,
+      zone: zoneOf(code, dep),
+      loyers: Object.fromEntries(Object.keys(loyers).map((k) => [k, loyers[k].get(code) ?? null])),
+      achat: dvf.communes.get(code) ?? { app: { n: 0, med: null, prix: null, surf: null }, mai: { n: 0, med: null, prix: null, surf: null } },
+      revenu, revenuNote,
+      salaire: salCommune, salaireEpci: salEpci, epci, epciNom: epci ? sal.nomEpci.get(epci) ?? null : null,
+      carburant: c ? { gazole: c.gazole, e10: c.e10, sp95: c.sp95 } : null,
+      tfpb: tf ? { ...tf, niveau: parent && !rei.communes.has(code) ? 'commune PLM' : 'commune' } : null,
+    });
+  }
+
+  // 4. Géométries
+  const centres = await buildGeo(contours, GEO_OPTS);
+  for (const c of communes) c.centre = centres.get(c.code) ?? null;
+
+  // 5. Fichiers de sortie
+  communes.sort((a, b) => a.code.localeCompare(b.code));
+  const col = (fn) => communes.map(fn);
+  // Encodages compacts (décodés par src/data.ts) : écarts successifs, bien mieux compressés par gzip.
+  const deltas = (vals, facteur) => { let p = 0; return vals.map((v) => { if (v == null) return null; const q = Math.round(v * facteur); const d = q - p; p = q; return d; }); };
+  let prevDep = null, prevSuf = 0;
+  const codeSuffixes = communes.map((c) => {
+    const suf = Number(c.code.slice(c.dep.length));
+    if (!c.code.startsWith(c.dep) || !Number.isInteger(suf)) throw new Error(`code commune non encodable : ${c.code}`);
+    const d = c.dep === prevDep ? suf - prevSuf : suf;
+    prevDep = c.dep; prevSuf = suf;
+    return d;
+  });
+  const core = {
+    v: 2,
+    champs: {
+      la: 'loyer appartement toutes typologies (€/m² cc)', la12: 'loyer T1-T2', la3: 'loyer T3+', lm: 'loyer maison',
+      fa: 'fragilité ANIL (bits : 1 R² < 0,5 ; 2 < 30 obs. ; 4 IP large)',
+      pa: 'prix médian appartement (€/m²)', pm: 'prix médian maison (€/m²)', pva: 'prix médian d’un appartement vendu (€)', pvm: 'prix médian d’une maison vendue (€)', rev: 'niveau de vie médian (€/an)', sal: 'salaire net mensuel moyen EQTP de la commune (€)', salx: 'à défaut, celui de l’intercommunalité (€)',
+      z: 'indice de zone panier',
+      cs: 'code Insee = dep + suffixe sur 5 − longueur(dep) chiffres ; suffixe en écart avec la commune précédente du même département (sinon valeur absolue)',
+      x: 'longitude × 1000, écart avec la précédente valeur non nulle', y: 'latitude × 1000, idem',
+    },
+    zones: zoneKeys,
+    cs: codeSuffixes,
+    nom: col((c) => c.nom),
+    dep: col((c) => c.dep),
+    pop: col((c) => c.pop),
+    x: deltas(col((c) => c.centre?.[0] ?? null), 1000),
+    y: deltas(col((c) => c.centre?.[1] ?? null), 1000),
+    z: col((c) => zoneKeys.indexOf(c.zone)),
+    la: col((c) => round(c.loyers.app?.pred, 1)),
+    la12: col((c) => round(c.loyers.app12?.pred, 1)),
+    la3: col((c) => round(c.loyers.app3?.pred, 1)),
+    lm: col((c) => round(c.loyers.mai?.pred, 1)),
+    fa: col((c) => fragMask(c.loyers.app)),
+    fa12: col((c) => fragMask(c.loyers.app12)),
+    fa3: col((c) => fragMask(c.loyers.app3)),
+    fm: col((c) => fragMask(c.loyers.mai)),
+    pa: col((c) => c.achat.app.med),
+    pm: col((c) => c.achat.mai.med),
+    pva: col((c) => c.achat.app.prix),
+    pvm: col((c) => c.achat.mai.prix),
+    rev: col((c) => c.revenu),
+    sal: col((c) => c.salaire),
+    salx: col((c) => (c.salaire == null ? c.salaireEpci : null)),
+  };
+  // Taux de taxe foncière : dans les fichiers de détail ; ici, seulement la couverture (page Méthode).
+  const couvertureTfpb = communes.filter((c) => c.tfpb?.total != null).length;
+  await writeJSON('communes.json', core);
+
+  // Détail par département (chargé à l'ouverture d'une fiche commune)
+  const byDep = new Map();
+  for (const c of communes) {
+    if (!byDep.has(c.dep)) byDep.set(c.dep, {});
+    const L = (l) => (l ? [l.pred, l.lwr, l.upr, l.r2, l.nbobs, l.niveau] : null);
+    byDep.get(c.dep)[c.code] = {
+      l: { app: L(c.loyers.app), app12: L(c.loyers.app12), app3: L(c.loyers.app3), mai: L(c.loyers.mai) },
+      v: { app: c.achat.app.n, mai: c.achat.mai.n, sa: c.achat.app.surf, sm: c.achat.mai.surf },
+      rn: c.revenuNote,
+      ep: c.epci ? [c.epci, c.epciNom, c.salaireEpci] : null,
+      tf: c.tfpb,
+    };
+  }
+  for (const [dep, d] of byDep) await writeJSON(`detail/${dep}.json`, d);
+
+  // Agrégats départementaux (vue nationale)
+  const deps = [];
+  for (const f of contours.departements.features) {
+    const dep = f.properties.code;
+    const list = communes.filter((c) => c.dep === dep);
+    const wmean = (fn) => {
+      let s = 0, w = 0;
+      for (const c of list) { const v = fn(c); if (v != null && c.pop) { s += v * c.pop; w += c.pop; } }
+      return w ? round(s / w, 2) : null;
+    };
+    const coefs = Object.fromEntries(zoneKeys.map((z) => [z, 0]));
+    let popTot = 0;
+    for (const c of list) { popTot += c.pop ?? 0; coefs[c.zone] += c.pop ?? 0; }
+    const dv = dvf.departements.get(dep);
+    const cb = carb.departements.get(dep);
+    deps.push({
+      code: dep, nom: f.properties.nom, reg: f.properties.region, pop: popTot, n: list.length,
+      loyer: { app: wmean((c) => c.loyers.app?.pred), app12: wmean((c) => c.loyers.app12?.pred), app3: wmean((c) => c.loyers.app3?.pred), mai: wmean((c) => c.loyers.mai?.pred) },
+      achat: {
+        app: dv?.app.med ?? null, app_n: dv?.app.n ?? 0, mai: dv?.mai.med ?? null, mai_n: dv?.mai.n ?? 0,
+        app_prix: dv?.app.prix ?? null, mai_prix: dv?.mai.prix ?? null, app_surf: dv?.app.surf ?? null, mai_surf: dv?.mai.surf ?? null,
+      },
+      revenu: filosofi.departements.get(dep) ?? null,
+      salaire: sal.departements.get(dep) ?? null,
+      carburant: cb ? { gazole: cb.gazole, gazole_n: cb.gazole_n, e10: cb.e10, e10_n: cb.e10_n, sp95: cb.sp95, sp95_n: cb.sp95_n } : null,
+      zones: Object.fromEntries(Object.entries(coefs).filter(([, v]) => v > 0).map(([z, v]) => [z, round(v / popTot, 4)])),
+      tfpb: wmean((c) => c.tfpb?.commune),
+    });
+  }
+  await writeJSON('departements.json', deps);
+
+  const meta = {
+    genere_le: new Date().toISOString(),
+    sources: {
+      loyers: { ...pick(sources.anil_loyers, ['titre', 'producteur', 'page', 'mention', 'geographie']), fichiers: loyersMeta, fragilite: FRAGILITE },
+      achat: { ...pick(sources.dvf, ['titre', 'producteur', 'page', 'min_ventes', 'bornes']), annees: dvf.annees, regle: 'Mutations de type « Vente » portant sur un seul logement (maison ou appartement), sans local d\'activité ; prix = valeur foncière / surface réelle bâtie.' },
+      revenu: pick(sources.filosofi, ['titre', 'producteur', 'page', 'libelle', 'geographie']),
+      salaires: { ...pick(sources.salaires, ['titre', 'producteur', 'page', 'page_fichier', 'fichier', 'libelle', 'epci_page']), annee: sal.annee },
+      carburants: { ...pick(sources.carburants, ['titre', 'producteur', 'page', 'fraicheur_jours']), date: carb.date, depuis: carb.limite },
+      taxe_fonciere: { ...pick(sources.rei, ['titre', 'producteur', 'page']), annee: rei.annee },
+      population: pick(sources.population, ['titre', 'producteur', 'page']),
+      unites_urbaines: pick(sources.unites_urbaines, ['titre', 'producteur', 'page']),
+      contours: pick(sources.contours, ['titre', 'producteur', 'page']),
+    },
+    panier,
+    revenu_france: filosofi.france,
+    salaire_france: sal.france,
+    couverture: { tfpb: couvertureTfpb },
+  };
+  await writeJSON('meta.json', meta);
+
+  // 6. Rapport
+  const report = buildReport({ communes, dvf, carb, rei, filosofi, deps });
+  const tests = buildTests(communes, sources.communes_test, meta);
+  const sizes = await listSizes(OUT);
+  const md = [report, tests, sizes].join('\n\n');
+  await fsp.writeFile(path.join(ROOT, 'data-report.md'), md);
+  console.log('\n' + md);
+  log(`terminé en ${Math.round((Date.now() - t0) / 1000)} s`);
+}
+
+function pick(o, keys) { return Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]])); }
+
+const fmt = (n, d = 0) => (n == null ? '—' : Number(n).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }));
+
+function buildReport({ communes, dvf, carb, rei, filosofi }) {
+  const N = communes.length;
+  const rows = [
+    ['Population 2023', (c) => c.pop != null],
+    ['Point intérieur (centroïde)', (c) => c.centre != null],
+    ['Loyer appartement (ANIL)', (c) => c.loyers.app != null],
+    ['Loyer appartement T1-T2', (c) => c.loyers.app12 != null],
+    ['Loyer appartement T3+', (c) => c.loyers.app3 != null],
+    ['Loyer maison (ANIL)', (c) => c.loyers.mai != null],
+    ['  dont loyer appartement fragile', (c) => c.loyers.app?.fragile.length > 0],
+    ['  dont loyer maison fragile', (c) => c.loyers.mai?.fragile.length > 0],
+    ['Prix d\'achat appartement (≥ 10 ventes)', (c) => c.achat.app.med != null],
+    ['Prix d\'achat maison (≥ 10 ventes)', (c) => c.achat.mai.med != null],
+    ['Prix médian d\'un appartement vendu', (c) => c.achat.app.prix != null],
+    ['Prix médian d\'une maison vendue', (c) => c.achat.mai.prix != null],
+    ['Revenu médian (Filosofi 2023)', (c) => c.revenu != null],
+    ['Salaire moyen EQTP de la commune (BTS)', (c) => c.salaire != null],
+    ['Salaire moyen : commune ou intercommunalité', (c) => c.salaire != null || c.salaireEpci != null],
+    ['Carburants (médiane départementale)', (c) => c.carburant?.gazole != null],
+    ['Taxe foncière (REI)', (c) => c.tfpb != null],
+  ];
+  const out = ['# Rapport de couverture des données', '', `Unités géographiques : **${fmt(N)}** (communes au 1er janvier 2025, dont les 45 arrondissements de Paris, Lyon et Marseille à la place des trois communes).`, '', '| Indicateur | Communes couvertes | % | Manquantes |', '|---|---:|---:|---:|'];
+  for (const [label, test] of rows) {
+    const n = communes.filter(test).length;
+    const miss = label.startsWith('  ') ? '' : fmt(N - n);
+    out.push(`| ${label} | ${fmt(n)} | ${fmt((100 * n) / N, 1)} % | ${miss} |`);
+  }
+  // Manquants par indicateur (aperçu)
+  const missing = (test) => communes.filter((c) => !test(c));
+  const sample = (list) => list.slice(0, 12).map((c) => `${c.code} ${c.nom}`).join(', ') + (list.length > 12 ? `… (+${list.length - 12})` : '');
+  const byDepCount = (list) => {
+    const m = {};
+    for (const c of list) m[c.dep] = (m[c.dep] ?? 0) + 1;
+    return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([d, n]) => `${d} : ${n}`).join(' · ');
+  };
+  out.push('', '## Communes manquantes (aperçu)');
+  for (const [label, test] of [
+    ['Loyers ANIL', (c) => c.loyers.app != null],
+    ['Population', (c) => c.pop != null],
+    ['Revenu médian', (c) => c.revenu != null],
+    ['Taxe foncière', (c) => c.tfpb != null],
+    ['Carburants', (c) => c.carburant?.gazole != null],
+  ]) {
+    const l = missing(test);
+    if (!l.length) { out.push(`- **${label}** : aucune`); continue; }
+    out.push(`- **${label}** (${fmt(l.length)}) — par département : ${byDepCount(l)}`, `  - ${sample(l)}`);
+  }
+  const s = dvf.stats;
+  out.push('', '## DVF : détail du filtrage',
+    `Années retenues : ${dvf.annees.join(' et ')}. Mutations lues : ${fmt(s.mutations)} ; ventes retenues : ${fmt(s.retenues)}.`,
+    `Exclusions : nature autre que vente ${fmt(s.exclu_nature)} · sans logement ${fmt(s.exclu_sans_logement)} · plusieurs logements ${fmt(s.exclu_multi_logements)} · avec local d'activité ${fmt(s.exclu_activite)} · incomplètes ${fmt(s.exclu_incomplet)} · surface hors bornes ${fmt(s.exclu_surface)} · prix au m² hors bornes ${fmt(s.exclu_prix)}.`,
+    `Ventes dont le code commune n'existe pas en géographie 2025 (non rattachées) : ${fmt(s.codes_non_rattaches)} — codes : ${Object.entries(s.exemples_non_rattaches).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([c, n]) => `${c} (${n})`).join(', ')}. Mutations non contiguës dans le fichier : ${fmt(s.mutations_non_contigues)}.`,
+    '', `Carburants : prix au ${carb.date}, relevés postérieurs au ${carb.limite} uniquement. REI : millésime ${rei.annee}. Filosofi : niveau de vie médian France métropolitaine ${fmt(filosofi.france)} €/an.`);
+  return out.join('\n');
+}
+
+function buildTests(communes, codes, meta) {
+  const ex = { salaire: 2000, surfaceApp: 45, surfaceMai: 90, km: 1000, conso: 6.5, panierBase: 1000 };
+  const out = ['# Communes test', '',
+    `Exemple de calcul (paramètres d'illustration, à valider) : salaire net ${fmt(ex.salaire)} €/mois, appartement de ${ex.surfaceApp} m² (indicateur T1-T2) ou maison de ${ex.surfaceMai} m², ${fmt(ex.km)} km/mois en voiture à ${fmt(ex.conso, 1)} L/100 km (gazole), **panier hors logement et carburant de ${fmt(ex.panierBase)} €/mois au niveau de prix de la province** (valeur provisoire, à fixer).`, ''];
+  const zones = meta.panier.zones;
+  const head = ['', ...codes.map((code) => communes.find((c) => c.code === code)?.nom ?? code)];
+  const lines = [];
+  const add = (label, fn) => lines.push([label, ...codes.map((code) => { const c = communes.find((x) => x.code === code); return c ? fn(c) : 'introuvable'; })]);
+  const frag = (l) => (l ? (l.fragile.length ? `oui (${l.fragile.join(', ')})` : 'non') : '—');
+  const niveau = { c: 'commune', e: 'EPCI', m: 'maille' };
+  add('Code Insee', (c) => c.code);
+  add('Département', (c) => c.dep);
+  add('Population 2023', (c) => fmt(c.pop));
+  add('Zone panier', (c) => zones[c.zone].libelle);
+  add('Coefficient panier', (c) => `+${fmt(zones[c.zone].ecart_pct, 1)} % (réf. ${zones[c.zone].reference === 'province' ? 'province' : 'métropole'})`);
+  for (const [k, lab] of [['app', 'appartement'], ['app12', 'appart. T1-T2'], ['app3', 'appart. T3+'], ['mai', 'maison']]) {
+    add(`Loyer ${lab} (€/m² cc)`, (c) => (c.loyers[k] ? `${fmt(c.loyers[k].pred, 2)} [${fmt(c.loyers[k].lwr, 1)} – ${fmt(c.loyers[k].upr, 1)}]` : 'donnée indisponible'));
+    add(`  R² · obs. · niveau`, (c) => (c.loyers[k] ? `${fmt(c.loyers[k].r2, 2)} · ${fmt(c.loyers[k].nbobs)} · ${niveau[c.loyers[k].niveau]}` : '—'));
+    add(`  estimation fragile`, (c) => frag(c.loyers[k]));
+  }
+  add('Prix achat appartement (€/m², médiane)', (c) => (c.achat.app.med ? `${fmt(c.achat.app.med)} (${fmt(c.achat.app.n)} ventes)` : `donnée indisponible (${c.achat.app.n} ventes)`));
+  add('Prix achat maison (€/m², médiane)', (c) => (c.achat.mai.med ? `${fmt(c.achat.mai.med)} (${fmt(c.achat.mai.n)} ventes)` : `donnée indisponible (${c.achat.mai.n} ventes)`));
+  add('Prix médian appartement vendu (€)', (c) => (c.achat.app.prix != null ? `${fmt(c.achat.app.prix)} (surface médiane ${fmt(c.achat.app.surf)} m²)` : 'donnée indisponible'));
+  add('Prix médian maison vendue (€)', (c) => (c.achat.mai.prix != null ? `${fmt(c.achat.mai.prix)} (surface médiane ${fmt(c.achat.mai.surf)} m²)` : 'donnée indisponible'));
+  add('Salaire net moyen EQTP (€/mois)', (c) => (c.salaire != null ? `${fmt(c.salaire)} (commune)` : c.salaireEpci != null ? `donnée indisponible ; intercommunalité : ${fmt(c.salaireEpci)}` : 'donnée indisponible'));
+  add('Niveau de vie médian (€/an)', (c) => (c.revenu != null ? fmt(c.revenu) : `donnée indisponible${c.revenuNote ? ' — ' + c.revenuNote : ''}`));
+  add('Gazole (€/L, médiane dép.)', (c) => fmt(c.carburant?.gazole, 3));
+  add('SP95-E10 (€/L, médiane dép.)', (c) => (c.carburant?.e10 != null ? fmt(c.carburant.e10, 3) : 'donnée indisponible'));
+  add('SP95 (€/L, médiane dép.)', (c) => (c.carburant?.sp95 != null ? fmt(c.carburant.sp95, 3) : 'donnée indisponible'));
+  add('TFPB taux communal (%)', (c) => (c.tfpb ? fmt(c.tfpb.commune, 2) : 'donnée indisponible'));
+  add('TFPB toutes collectivités (%)', (c) => (c.tfpb ? fmt(c.tfpb.total, 2) : 'donnée indisponible'));
+  // Calcul d'exemple
+  const calc = (c, type) => {
+    const l = type === 'app' ? c.loyers.app12 : c.loyers.mai;
+    if (!l || c.carburant?.gazole == null) return null;
+    const loyer = l.pred * (type === 'app' ? ex.surfaceApp : ex.surfaceMai);
+    const carbu = (ex.km * ex.conso) / 100 * c.carburant.gazole;
+    const pan = ex.panierBase * (1 + zones[c.zone].ecart_pct / 100);
+    return { loyer, carbu, pan, rav: ex.salaire - loyer - carbu - pan };
+  };
+  add(`Loyer estimé ${ex.surfaceApp} m² appart. (€/mois)`, (c) => fmt(calc(c, 'app')?.loyer));
+  add(`Loyer estimé ${ex.surfaceMai} m² maison (€/mois)`, (c) => fmt(calc(c, 'mai')?.loyer));
+  add('Carburant (€/mois)', (c) => fmt(calc(c, 'app')?.carbu));
+  add('Panier ajusté (€/mois)', (c) => fmt(calc(c, 'app')?.pan));
+  add('**Reste à vivre, appartement**', (c) => `**${fmt(calc(c, 'app')?.rav)} €**`);
+  add('**Reste à vivre, maison**', (c) => `**${fmt(calc(c, 'mai')?.rav)} €**`);
+  out.push(`| ${head.join(' | ')} |`, `|${head.map((_, i) => (i ? '---:' : '---')).join('|')}|`);
+  for (const l of lines) out.push(`| ${l.join(' | ')} |`);
+  return out.join('\n');
+}
+
+async function listSizes(dir) {
+  const files = (await fsp.readdir(dir, { recursive: true, withFileTypes: true }))
+    .filter((e) => e.isFile())
+    .map((e) => path.join(e.parentPath ?? e.path, e.name));
+  const zlib = await import('node:zlib');
+  const groups = new Map();
+  let total = 0, totalGz = 0;
+  for (const f of files) {
+    const buf = await fsp.readFile(f);
+    const gz = zlib.gzipSync(buf, { level: 9 }).length;
+    const rel = path.relative(dir, f);
+    const g = rel.includes('/') ? rel.split('/').slice(0, -1).join('/') + '/*' : rel;
+    const cur = groups.get(g) ?? { n: 0, size: 0, gz: 0, max: 0 };
+    cur.n++; cur.size += buf.length; cur.gz += gz; cur.max = Math.max(cur.max, buf.length);
+    groups.set(g, cur);
+    total += buf.length; totalGz += gz;
+  }
+  const out = ['# Fichiers produits (public/data)', '', '| Fichier(s) | Nombre | Taille | gzip | Plus gros fichier |', '|---|---:|---:|---:|---:|'];
+  for (const [g, s] of [...groups].sort()) out.push(`| ${g} | ${s.n} | ${humanSize(s.size)} | ${humanSize(s.gz)} | ${humanSize(s.max)} |`);
+  out.push(`| **Total** | ${files.length} | ${humanSize(total)} | ${humanSize(totalGz)} | |`);
+  return out.join('\n');
+}
+
+main().catch((e) => {
+  console.error('\n✖ Échec du build des données :', e.message);
+  console.error(e.stack);
+  process.exit(1);
+});

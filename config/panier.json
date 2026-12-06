@@ -1,0 +1,126 @@
+{
+  "_description": "Écarts de prix de la consommation hors loyers, enquête Insee de comparaison spatiale des prix 2022 (ECSP). Indices de Fisher, en %. Valeurs recopiées des fichiers de données officiels des publications : ne pas modifier sans source.",
+  "enquete": "Insee, enquête de comparaison spatiale des prix (ECSP), mars-avril 2022",
+  "reference_principale": "province",
+  "zones": {
+    "province": {
+      "libelle": "Province",
+      "ecart_pct": 0,
+      "reference": "province",
+      "definition": "France métropolitaine hors unité urbaine de Paris et hors Corse (définition de l'Insee Première n° 1959).",
+      "source": "Base de référence (écart nul par construction)."
+    },
+    "region_parisienne": {
+      "libelle": "Région parisienne (unité urbaine de Paris)",
+      "ecart_pct": 5.0,
+      "reference": "province",
+      "definition": "Unité urbaine de Paris (zonage 2020, code 00851), et non la région Île-de-France entière.",
+      "champ": "Ensemble hors loyers",
+      "source": "Insee Première n° 1959, juillet 2023, « En 2022, les prix en région parisienne dépassent de 7 % ceux de la province », fichier de données, figure 1, ligne « Ensemble hors loyers » (Fisher) = 5,0 %.",
+      "url": "https://www.insee.fr/fr/statistiques/7649921",
+      "fichier": "https://www.insee.fr/fr/statistiques/fichier/7649921/donnees_insee_premiere_n1959.xlsx"
+    },
+    "corse": {
+      "libelle": "Corse",
+      "ecart_pct": 7.5,
+      "reference": "province",
+      "champ": "Consommation hors loyers et hors transports ferroviaires",
+      "source": "Insee Flash Corse n° 81, juillet 2023, « En Corse, des prix supérieurs de 7 % à ceux de province », figure 1, ligne « Ensemble » = 7,46 % ; repris à 7,5 % dans le fichier de l'Insee Première n° 1959 (figure encadré).",
+      "url": "https://www.insee.fr/fr/statistiques/7635831",
+      "fichier": "https://www.insee.fr/fr/statistiques/fichier/7635831/co_inf_81.xlsx"
+    },
+    "guadeloupe": {
+      "libelle": "Guadeloupe",
+      "ecart_pct": 16.6,
+      "reference": "france_metropolitaine",
+      "champ": "Ensemble hors loyers",
+      "source": "Insee Première n° 1958, juillet 2023, « En 2022, les prix restent plus élevés dans les DOM qu'en France métropolitaine », tableau complémentaire 1, Fisher 2022, « Ensemble hors loyers » = 16,6 %.",
+      "url": "https://www.insee.fr/fr/statistiques/7648939",
+      "fichier": "https://www.insee.fr/fr/statistiques/fichier/7648939/donnees_insee_premiere_n1958.xlsx"
+    },
+    "martinique": {
+      "libelle": "Martinique",
+      "ecart_pct": 14.6,
+      "reference": "france_metropolitaine",
+      "champ": "Ensemble hors loyers",
+      "source": "Insee Première n° 1958, tableau complémentaire 1, Fisher 2022, « Ensemble hors loyers » = 14,6 %.",
+      "url": "https://www.insee.fr/fr/statistiques/7648939",
+      "fichier": "https://www.insee.fr/fr/statistiques/fichier/7648939/donnees_insee_premiere_n1958.xlsx"
+    },
+    "guyane": {
+      "libelle": "Guyane",
+      "ecart_pct": 14.0,
+      "reference": "france_metropolitaine",
+      "champ": "Ensemble hors loyers",
+      "source": "Insee Première n° 1958, tableau complémentaire 1, Fisher 2022, « Ensemble hors loyers » = 14,0 %.",
+      "url": "https://www.insee.fr/fr/statistiques/7648939",
+      "fichier": "https://www.insee.fr/fr/statistiques/fichier/7648939/donnees_insee_premiere_n1958.xlsx"
+    },
+    "la_reunion": {
+      "libelle": "La Réunion",
+      "ecart_pct": 9.1,
+      "reference": "france_metropolitaine",
+      "champ": "Ensemble hors loyers",
+      "source": "Insee Première n° 1958, tableau complémentaire 1, Fisher 2022, « Ensemble hors loyers » = 9,1 %.",
+      "url": "https://www.insee.fr/fr/statistiques/7648939",
+      "fichier": "https://www.insee.fr/fr/statistiques/fichier/7648939/donnees_insee_premiere_n1958.xlsx"
+    },
+    "mayotte": {
+      "libelle": "Mayotte",
+      "ecart_pct": 10.3,
+      "reference": "france_metropolitaine",
+      "champ": "Ensemble hors loyers (seul champ publié pour Mayotte)",
+      "source": "Insee Première n° 1958, figure 1 et tableau complémentaire 1, Fisher 2022, « Mayotte (hors loyers) » = 10,3 %.",
+      "url": "https://www.insee.fr/fr/statistiques/7648939",
+      "fichier": "https://www.insee.fr/fr/statistiques/fichier/7648939/donnees_insee_premiere_n1958.xlsx"
+    }
+  },
+  "limites": [
+    "Les écarts des DOM sont publiés par rapport à la France métropolitaine entière (unité urbaine de Paris comprise), et non par rapport à la province : ils ne sont pas convertis, faute de valeur publiée permettant de le faire.",
+    "Un seul coefficient par grande zone : les écarts de prix entre communes d'une même zone (ville et campagne, par exemple) ne sont pas mesurés par cette enquête.",
+    "Mesure de mars-avril 2022 : les écarts ont pu évoluer depuis."
+  ],
+  "mapping": {
+    "unite_urbaine_paris": "00851",
+    "departements": {
+      "2A": "corse",
+      "2B": "corse",
+      "971": "guadeloupe",
+      "972": "martinique",
+      "973": "guyane",
+      "974": "la_reunion",
+      "976": "mayotte"
+    }
+  },
+  "base_par_defaut": {
+    "valeur_mensuelle_eur": 1367,
+    "libelle": "Dépenses courantes hors loyer, charges locatives et carburant, pour une personne seule",
+    "calcul": "(17 386 − 2 270 − 808 − 577) € par an en 2017 = 13 731 € ; × 120,95 / 101,22 (IPC 2025 / IPC 2017) = 16 407 € par an ; / 12 = 1 367 € par mois.",
+    "postes_exclus": {
+      "041": "Loyers d'habitation (2 270 €) : remplacés par le loyer ANIL de la commune",
+      "044": "Autres services relatifs au logement, dont charges (808 €) : inclus dans le loyer ANIL charges comprises",
+      "0722": "Carburants et lubrifiants (577 €) : remplacés par le calcul carburant de la commune"
+    },
+    "sources": [
+      {
+        "titre": "Insee, enquête Budget de famille 2017, tableau TM105 : dépense annuelle moyenne par ménage selon le type de ménage, France métropolitaine, « Personnes seules » (total 17 386 €)",
+        "url": "https://www.insee.fr/fr/statistiques/4648319?sommaire=4648339",
+        "fichier": "https://www.insee.fr/fr/statistiques/fichier/4648319/TM105.csv"
+      },
+      {
+        "titre": "Insee, Informations rapides n° 8, janvier 2018 : indice des prix à la consommation, ensemble des ménages, France, moyenne annuelle 2017 = 101,22 (base 100 en 2015)",
+        "url": "https://www.insee.fr/fr/statistiques/3307808"
+      },
+      {
+        "titre": "Insee, Informations rapides n° 8, janvier 2026 : moyenne annuelle 2025 = 120,95 (base 100 en 2015, ensemble des ménages, France)",
+        "url": "https://www.insee.fr/fr/statistiques/8726461"
+      }
+    ],
+    "limites": [
+      "Moyenne de la France métropolitaine (unité urbaine de Paris comprise), et non de la seule province : elle surestime légèrement le niveau de prix de la province.",
+      "Les personnes seules comprennent beaucoup de retraités : leur structure de dépenses diffère de celle d'un actif.",
+      "Structure de dépenses de 2017, actualisée par l'indice général des prix et non poste par poste.",
+      "Valeur par défaut d'un champ que chaque utilisateur peut modifier."
+    ]
+  }
+}
