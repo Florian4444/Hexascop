@@ -31,12 +31,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release download donnees -p donnees.tar.gz -O "$RUNNER_TEMP/donnees.tar.gz"; then
-            rm -rf public/data && tar -xzf "$RUNNER_TEMP/donnees.tar.gz" -C public
-          else
-            echo "::warning::Release « donnees » introuvable : données du dépôt utilisées."
-            test -f public/data/meta.json
+          if ! gh release download donnees -p donnees.tar.gz -O "$RUNNER_TEMP/donnees.tar.gz"; then
+            echo "::error::Release « donnees » introuvable : lancer le workflow « Données » (onglet Actions)."
+            exit 1
           fi
+          rm -rf public/data && tar -xzf "$RUNNER_TEMP/donnees.tar.gz" -C public
       # Rien ne part en ligne si les données sont incohérentes ou si un test échoue.
       - run: npm run verifier-donnees
       - run: npm test

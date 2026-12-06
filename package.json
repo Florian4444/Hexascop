@@ -9,8 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "verifier-donnees": "node scripts/verifier-donnees.js",
-    "donnees": "node scripts/telecharger-donnees.js",
-    "verifier-sources": "node scripts/verifier-sources.js"
+    "donnees": "NODE_USE_ENV_PROXY=1 node scripts/telecharger-donnees.js",
+    "verifier-sources": "NODE_USE_ENV_PROXY=1 node scripts/verifier-sources.js"
   },
   "keywords": [],
   "author": "",

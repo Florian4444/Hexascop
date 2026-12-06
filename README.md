@@ -24,9 +24,18 @@ Uniquement des données ouvertes. Une donnée manquante s'affiche « donnée ind
 - **Carburants** : prix-carburants.gouv.fr.
 - **Taxe foncière** : REI (DGFiP).
 - **Population** : Insee, populations de référence 2023. **Contours** : Etalab, d'après IGN Admin Express COG 2025.
+- **Règles du marché locatif** : zonage A/B/C (ministère du Logement), zones tendues (liste du simulateur de
+  Service-Public.fr), encadrement des loyers (liste de Service-Public.fr recopiée dans `config/encadrement-loyers.json`).
 
-`npm run build-data` télécharge les sources, calcule les indicateurs et écrit `public/data/`, versionné ici. Il produit
-aussi `data-report.md`, le rapport de couverture des données.
+`npm run build-data` télécharge les sources, calcule les indicateurs et écrit `public/data/` ainsi que
+`data-report.md`, le rapport de couverture. Ces fichiers ne sont plus versionnés : le workflow « Données »
+(`.github/workflows/donnees.yml`) les régénère chaque lundi (et à la demande depuis l'onglet Actions), les contrôle et
+les publie dans la release [`donnees`](../../releases/tag/donnees) (version précédente conservée), puis relance la
+mise en ligne. Pour travailler sur le site, `npm run donnees` installe la dernière version publiée dans `public/data/`.
+
+Chaque mois, le workflow « Vérification des sources » (`scripts/verifier-sources.js`) signale dans un ticket
+« sources » les liens cassés, les nouvelles éditions (carte des loyers, année DVF) et toute valeur recopiée
+(barème de l'impôt, cotisations, liste de l'encadrement) qui ne figure plus sur Service-Public.fr.
 
 Les données communales sont publiées en colonnes : `communes.json` contient ce qu'il faut pour la carte du reste à
 vivre ; les prix de vente, revenus, salaires et loyers d'appartement toutes typologies sont dans des fichiers
@@ -36,14 +45,17 @@ vivre ; les prix de vente, revenus, salaires et loyers d'appartement toutes typo
 
 ```sh
 npm install
+npm run donnees     # installe les données publiées dans public/data
 npm run dev         # serveur de développement
 npm run build       # build statique dans dist/
 npm run build-data  # régénère public/data (≈ 2 min, plusieurs Go de téléchargements mis en cache dans .cache/)
 npm test            # tests (calcul, impôt, échelles, adresse)
 npm run verifier-donnees  # contrôle de public/data (structure, mention ANIL, plages, couverture)
+npm run verifier-sources  # liens, nouvelles éditions et valeurs recopiées des sources
 ```
 
 Pile : Vite, TypeScript, deck.gl, MapLibre (fond CARTO Dark Matter), D3. Le site est 100 % statique. Il est publié sur
-GitHub Pages à chaque envoi sur `main` (`.github/workflows/pages.yml`), après le contrôle des données et les tests.
+GitHub Pages à chaque envoi sur `main` (`.github/workflows/pages.yml`), avec les données de la release `donnees`,
+après leur contrôle et les tests.
 
 Les performances (chargement, fluidité, mobile) sont mesurées dans `rapport-performances.md`.
