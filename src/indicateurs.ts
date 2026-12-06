@@ -15,6 +15,8 @@ export interface Indicateur {
   commune: (i: number) => number | null;
   departement: (code: string) => number | null;
   pas: number;
+  /** Indicateur issu de DVF (indisponible en Alsace-Moselle et à Mayotte). */
+  dvf?: boolean;
 }
 
 const typeLoyer = () => {
@@ -38,21 +40,21 @@ export const INDICATEURS: Record<IndicateurId, Indicateur> = {
     departement: (c) => detailDepartement(c)?.loyerM2 ?? null,
   },
   achat: {
-    id: 'achat', groupe: 'Immobilier', court: 'Prix d’achat au m²', unite: '€/m²', pas: 100,
+    id: 'achat', groupe: 'Immobilier', court: 'Prix d’achat au m²', unite: '€/m²', pas: 100, dvf: true,
     libelle: () => `Prix de vente médian, ${etat.params.logement === 'mai' ? 'maisons' : 'appartements'}, ${etat.meta.sources.achat.annees.join('-')} (€/m²)`,
     fmt: (v) => (v == null ? eurM2(null) : `${entier(v)} €/m²`),
     commune: (i) => (etat.params.logement === 'mai' ? etat.communes!.pm[i] : etat.communes!.pa[i]),
     departement: (c) => { const d = etat.depByCode.get(c); return d ? (etat.params.logement === 'mai' ? d.achat.mai : d.achat.app) : null; },
   },
   bien: {
-    id: 'bien', groupe: 'Immobilier', court: 'Prix d’un bien vendu', unite: '€', pas: 5000,
+    id: 'bien', groupe: 'Immobilier', court: 'Prix d’un bien vendu', unite: '€', pas: 5000, dvf: true,
     libelle: () => `Prix médian d’${etat.params.logement === 'mai' ? 'une maison vendue' : 'un appartement vendu'}, ${etat.meta.sources.achat.annees.join('-')} (€)`,
     fmt: (v) => euros(v),
     commune: (i) => (etat.params.logement === 'mai' ? etat.communes!.pvm[i] : etat.communes!.pva[i]),
     departement: (c) => { const d = etat.depByCode.get(c); return d ? (etat.params.logement === 'mai' ? d.achat.mai_prix : d.achat.app_prix) ?? null : null; },
   },
   votrebien: {
-    id: 'votrebien', groupe: 'Immobilier', court: 'Prix pour votre surface', unite: '€', pas: 5000,
+    id: 'votrebien', groupe: 'Immobilier', court: 'Prix pour votre surface', unite: '€', pas: 5000, dvf: true,
     libelle: () => `Prix estimé d’${etat.params.logement === 'mai' ? 'une maison' : 'un appartement'} de ${etat.params.surface} m² (surface × prix médian au m²)`,
     fmt: (v) => euros(v),
     commune: (i) => { const m2 = INDICATEURS.achat.commune(i); return m2 == null ? null : m2 * etat.params.surface; },

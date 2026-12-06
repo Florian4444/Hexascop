@@ -1,7 +1,7 @@
 // Fiche commune : toutes les valeurs, la cascade du budget et le badge de fragilité.
 import type { Detail } from './calc';
 import type { DetailCommune, LoyerDetail } from './data';
-import { etat, detailCommune, ecartRef, esc, nomDep } from './etat';
+import { etat, detailCommune, ecartRef, esc, nomDep, HORS_DVF, raisonHorsDvf } from './etat';
 import { euros, eurosSigne, eurM2, eurL, entier, pct, INDISPO } from './format';
 import { couleurEcart } from './scale';
 import { toHex } from './oklch';
@@ -14,6 +14,13 @@ export interface OptionsCascade {
   domaine?: [number, number];
   couleurRav: string;
   ref?: { rav: number | null; libelle: string } | null;
+}
+
+const dateCourte = (iso: string) => new Date(iso.slice(0, 10)).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+/** Période des relevés de carburant retenus, d'après les métadonnées. */
+function periodeCarburant(): string {
+  const s = etat.meta.sources.carburants;
+  return s.depuis && s.date ? `relevés du ${dateCourte(s.depuis)} au ${dateCourte(s.date)}` : 'période indisponible';
 }
 
 /** Bornes de l'axe d'une cascade (pour partager l'échelle entre deux communes). */
@@ -166,7 +173,7 @@ export function renduFiche(i: number, det: DetailCommune | null): string {
 
   <section class="bloc">
     <h3>Acheter ici <span class="discret">ventes DVF ${etat.meta.sources.achat.annees.join('-')}, médianes</span></h3>
-    <table class="valeurs immo"><thead><tr><th></th><th>Appartements</th><th>Maisons</th></tr></thead><tbody>
+    ${HORS_DVF.has(c.dep[i]) ? `<p class="note">${raisonHorsDvf(c.dep[i])} Les prix de vente y sont indisponibles.</p>` : `<table class="valeurs immo"><thead><tr><th></th><th>Appartements</th><th>Maisons</th></tr></thead><tbody>
       <tr><th>Prix au m²</th><td>${achat(c.pa[i], det?.v?.app)}</td><td>${achat(c.pm[i], det?.v?.mai)}</td></tr>
       <tr><th>Prix d’un bien vendu</th><td>${c.pva[i] != null ? euros(c.pva[i]) : INDISPO}</td><td>${c.pvm[i] != null ? euros(c.pvm[i]) : INDISPO}</td></tr>
       <tr><th>Surface vendue</th><td>${det?.v?.sa != null ? `${entier(det.v.sa)} m²` : INDISPO}</td><td>${det?.v?.sm != null ? `${entier(det.v.sm)} m²` : INDISPO}</td></tr>
@@ -178,7 +185,7 @@ export function renduFiche(i: number, det: DetailCommune | null): string {
       const ans = d.salaire != null && d.salaire > 0 ? prix / (d.salaire * 12) : null;
       return `<p class="achat-votre">${p.logement === 'mai' ? 'Une maison' : 'Un appartement'} de ${p.surface} m² ici : environ <strong>${euros(Math.round(prix / 1000) * 1000)}</strong>${ans != null ? `, soit <strong>${nf1.format(ans)} années</strong> ${p.salaireMode === 'local' ? 'de salaire net moyen local' : 'de votre salaire net'}` : ''}.</p>
         <p class="note">Estimation = surface × prix médian au m², hors frais de notaire. Le prix médian d’un bien et sa surface médiane sont calculés séparément : leur rapport ne donne pas le prix au m².</p>`;
-    })()}
+    })()}`}
   </section>
 
   <section class="bloc">
@@ -196,7 +203,7 @@ export function renduFiche(i: number, det: DetailCommune | null): string {
   </section>
 
   <section class="bloc">
-    <h3>Carburant <span class="discret">prix médian du département</span></h3>
+    <h3>Carburant <span class="discret">prix médian du département, ${periodeCarburant()}</span></h3>
     <table class="valeurs"><tbody>
       <tr><th>Gazole</th><td >${eurL(carb?.gazole ?? null)}${carb?.gazole_n ? ` <span class="discret">(${entier(carb.gazole_n)} stations)</span>` : ''}</td></tr>
       <tr><th>SP95-E10</th><td >${carb?.e10 != null ? eurL(carb.e10) : carb?.sp95 != null ? `${INDISPO} <span class="discret">(SP95 : ${eurL(carb.sp95)})</span>` : INDISPO}${carb?.e10_n ? ` <span class="discret">(${entier(carb.e10_n)} stations)</span>` : ''}</td></tr>
@@ -204,7 +211,7 @@ export function renduFiche(i: number, det: DetailCommune | null): string {
   </section>
 
   <section class="bloc">
-    <h3>Dépenses courantes</h3>
+    <h3>Dépenses courantes <span class="discret">écarts de prix Insee 2022</span></h3>
     <table class="valeurs"><tbody>
       <tr><th>Zone de prix</th><td >${zone ? esc(zone.libelle) : INDISPO}</td></tr>
       <tr><th>Écart de prix hors loyers</th><td >${zone ? `${zone.ecart_pct > 0 ? '+' : ''}${pct(zone.ecart_pct)} <span class="discret">par rapport à ${zone.reference === 'province' ? 'la province' : 'la France métropolitaine'}</span>` : INDISPO}</td></tr>

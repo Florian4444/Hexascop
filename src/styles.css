@@ -353,6 +353,11 @@ dialog.methode::backdrop { background: rgba(4, 9, 22, 0.72); backdrop-filter: bl
   .panneau { max-height: 62dvh; }
   .panneau-poignee { min-height: 52px; }
 }
+/* Tablette : outre-mer en liste déroulante dans la barre d'outils, plutôt qu'une rangée de boutons sur deux lignes */
+@media (min-width: 720px) and (max-width: 1099px) {
+  .outremer { display: none; }
+  .outils-ligne #outremer-liste { display: block; flex: 1 1 auto; min-width: 0; }
+}
 @media (prefers-reduced-motion: reduce) { :root { --duree: 0ms; } }
 
 /* Fiche : immobilier */

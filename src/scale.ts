@@ -43,10 +43,11 @@ export function classesLegende(): { couleur: string; de: number | null; a: numbe
 
 export const ACCENT: RGB = [242, 193, 78];
 
-// Rampe séquentielle (indicateurs de niveau) : une seule teinte chaude, du plus clair (valeurs basses)
-// au plus foncé (valeurs hautes). Construite en OKLCH (L 0,92 → 0,46, teinte 58° → 32°), validée :
-// luminosité monotone, écart ΔL ≥ 0,06 entre classes voisines, classe la plus foncée à 2,4:1 sur #0d1830.
-export const SEQ = ['#ffd8b0', '#ffb98a', '#f39a68', '#dd7f53', '#c06949', '#9f5743', '#7c483d'];
+// Rampe séquentielle (indicateurs de niveau) : une seule teinte violette, du plus clair (valeurs basses)
+// au plus foncé (valeurs hautes). Violet plutôt qu'orange ou bleu, pour ne pas reprendre les pôles
+// « plus cher » / « moins cher » de l'échelle divergente. Construite en OKLCH (L 0,92 → 0,48, teinte 305° → 295°) :
+// luminosité monotone, écart ΔL ≈ 0,07 entre classes voisines, classe la plus foncée à 2,5:1 sur #0d1830.
+export const SEQ = ['#ebdefd', '#d6c2f4', '#c0a7ea', '#aa8ddd', '#9374cf', '#7c5cbd', '#6646a8'];
 const SEQ_RGB: RGB[] = SEQ.map((h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)) as RGB);
 
 /** Couleur séquentielle : bornes = 6 seuils croissants pour 7 classes. */

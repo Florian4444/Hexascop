@@ -8,7 +8,7 @@ import { Carte, SEUIL_ZOOM_COMMUNES, type F } from './map';
 import { classesLegende, couleurEcart, couleurSeq, BORNES, SEQ } from './scale';
 import { toHex } from './oklch';
 import { euros, eurosSigne, eurM2, entier } from './format';
-import { etat, detailCommune, detailDepartement, ecartRef, esc, nomDep, type IndicateurId } from './etat';
+import { etat, detailCommune, detailDepartement, ecartRef, esc, nomDep, HORS_DVF, raisonHorsDvf, type IndicateurId } from './etat';
 import { INDICATEURS, bornesIndicateur, optionsIndicateurs } from './indicateurs';
 import { brancherRecherche, construireIndex } from './recherche';
 import { renduFiche } from './fiche';
@@ -178,7 +178,7 @@ function construireReglages() {
   const form = $<HTMLFormElement>('reglages');
   const m2 = (v: number) => `${v} m²`;
   form.innerHTML = `
-    ${bascule('salaireMode', 'Salaire pris en compte', [['perso', 'Mon salaire'], ['local', 'Salaire moyen du lieu']])}
+    ${bascule('salaireMode', 'Salaire pris en compte', [['perso', 'Mon salaire'], ['local', 'Salaire des emplois locaux']])}
     <div id="bloc-salaire">${champNombre('salaire', 'Votre salaire mensuel net avant impôt', '€ / mois', 0, 50000, 50)}</div>
     <p class="aide" id="aide-salaire"></p>
     ${bascule('logement', 'Vous cherchez', [['app', 'Un appartement'], ['mai', 'Une maison']])}
@@ -227,7 +227,8 @@ function construireReglages() {
   majChampSalaire();
   const poignee = $<HTMLButtonElement>('poignee');
   poignee.addEventListener('click', () => poignee.setAttribute('aria-expanded', String(poignee.getAttribute('aria-expanded') !== 'true')));
-  if (mobile()) poignee.setAttribute('aria-expanded', 'false');
+  // Mobile et tablette : réglages repliés au départ, la carte d'abord (le résumé reste visible).
+  if (window.innerWidth < 1100) poignee.setAttribute('aria-expanded', 'false');
 }
 
 /** Hauteur occupée par l'en-tête et la barre d'outils : le panneau de réglages s'arrête en dessous. */
@@ -304,7 +305,7 @@ function majLegende() {
       <div class="barre seq" role="img" aria-label="Échelle de couleur séquentielle en ${SEQ.length} classes">${SEQ.map((c) => `<span style="background:${c}"></span>`).join('')}</div>
       <div class="graduations seq">${b.map((v) => `<span>${court(v)}</span>`).join('')}</div>
       <div class="poles"><span>Moins de ${court(b[0])}${ind.unite === '€' ? '€' : ` ${ind.unite}`}</span><span>${court(b[b.length - 1])}${ind.unite === '€' ? '€' : ''} et plus</span></div>
-      <p class="pied leg-detail"><span class="indispo"></span>Donnée indisponible · classes par septiles des communes · vue par ${niveau}${etat.indicateur === 'salaire' ? '<br>Commune non publiée (secret statistique) : moyenne de son intercommunalité.' : ''}</p>
+      <p class="pied leg-detail"><span class="indispo"></span>Donnée indisponible · classes par septiles des communes · vue par ${niveau}${etat.indicateur === 'salaire' ? '<br>Commune non publiée (secret statistique) : moyenne de son intercommunalité.' : ''}${ind.dvf ? '<br>Alsace-Moselle et Mayotte : non couvertes par les ventes DVF.' : ''}</p>
       ${boutonLegende()}`;
     return;
   }
@@ -340,15 +341,18 @@ function afficherInfobulle(f: F | null, x: number, y: number, niveau: 'departeme
   let d: Detail | null = null;
   let sous = '';
   let val2d: number | null = null;
+  let codeDep = '';
   const ind = INDICATEURS[etat.indicateur];
   if (niveau === 'departement') {
     d = detailDepartement(u.code);
+    codeDep = u.code;
     val2d = ind.departement(u.code);
     sous = `Département ${u.code} · moyenne des communes pondérée par la population · cliquez pour zoomer`;
   } else if (etat.communes) {
     const c = etat.communes;
     const i = etat.idx.get(u.code)!;
     d = detailCommune(i);
+    codeDep = c.dep[i];
     val2d = ind.commune(i);
     sous = `${esc(nomDep(c.dep[i]))} · ${c.pop[i] != null ? `${entier(c.pop[i])} hab.` : 'population indisponible'}`;
   }
@@ -363,6 +367,7 @@ function afficherInfobulle(f: F | null, x: number, y: number, niveau: 'departeme
        <div class="ecart"><span class="pastille" style="background:${toHex(couleurEcart(u.ecart))}"></span>${u.ecart == null ? 'Écart non calculable' : `${eurosSigne(u.ecart)} par mois par rapport à ${etat.chezMoi ? 'chez moi' : 'la référence'}`}</div>`;
   el.innerHTML = `<h3>${esc(u.nom)}</h3><p class="sous">${sous}</p>
     ${tete}
+    ${en2d && ind.dvf && val2d == null && HORS_DVF.has(codeDep) ? `<p class="sous" style="margin:6px 0 0">${raisonHorsDvf(codeDep)}</p>` : ''}
     <dl>
       ${en2d ? `<dt>Reste à vivre</dt><dd>${euros(d.rav)}</dd>` : ''}
       ${etat.params.salaireMode === 'local' ? `<dt>Salaire moyen${d.salaireSource === 'departement' ? ' (département)' : d.salaireSource === 'epci' ? ' (intercommunalité)' : ''}</dt><dd>${euros(d.salaire)}</dd>` : ''}
@@ -522,6 +527,11 @@ function margesCarte() {
     return { top: Math.round(haut + 10), bottom: bas + 10, left: 0, right: 0 };
   }
   const droite = tiroir ? (tiroir.type === 'comparateur' ? Math.min(600, w * 0.5) : 400) + 20 : Math.min(320, w * 0.22);
+  if (w < 1100 && h > w) {
+    // Tablette en portrait : la carte occupe toute la largeur sous la barre d'outils.
+    const haut = document.querySelector('.outils')!.getBoundingClientRect().bottom;
+    return { top: Math.round(haut + 10), bottom: 60, left: 20, right: tiroir ? droite : 20 };
+  }
   return { top: 70, bottom: 60, left: Math.min(380, w * 0.26), right: droite };
 }
 
