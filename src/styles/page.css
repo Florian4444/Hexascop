@@ -38,6 +38,7 @@ main .ecart { margin: 2px 0 0; color: var(--encre-2); font-size: 14px; }
 .sim-champs input, .sim-champs select { width: 100%; background: var(--surface-2); color: var(--encre); border: 1px solid var(--trait); border-radius: 8px; padding: 7px 9px; font: 500 15px var(--texte); }
 .sim-champs label.case { display: flex; align-items: center; gap: 8px; align-self: end; padding-bottom: 8px; }
 .sim-champs label.case input { width: auto; }
+.sim-champs label[hidden] { display: none; }
 .sim-hypotheses { margin: 10px 0 0; font-size: 13px; color: var(--encre-3); }
 
 /* Tableaux de communes et de départements */

@@ -24,6 +24,13 @@ describe('adresse partageable', () => {
     expect(location.search).toContain('comparer=75056,2A004');
   });
 
+  it('garde la composition du ménage et le crédit', () => {
+    const p = { ...DEFAUTS, menage: 'couple' as const, enfants: 2, salaire2: 1900, apport: 30000, duree: 20 };
+    ecrireUrl(p, 'surfaceachat', { type: 'aucune' }, false);
+    expect(location.search).toBe('?menage=couple&enfants=2&salaire-2=1900&apport=30000&duree=20&carte=surfaceachat');
+    expect({ ...DEFAUTS, ...lireUrl().params }).toEqual(p);
+  });
+
   it('ignore les valeurs invalides ou hors bornes', () => {
     aller('?salaire=abc&surface=5000&logement=chateau&carte=inconnu&commune=../x');
     const u = lireUrl();

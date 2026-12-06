@@ -6,7 +6,7 @@ import type { ContexteFiche } from './fiche';
 
 export { DEFAUTS, HORS_DVF, raisonHorsDvf, esc } from './commun';
 
-export type IndicateurId = 'rav' | 'loyer' | 'achat' | 'bien' | 'votrebien' | 'revenu' | 'salaire';
+export type IndicateurId = 'rav' | 'loyer' | 'achat' | 'bien' | 'votrebien' | 'surfaceachat' | 'annees' | 'evolution' | 'ventes' | 'revenu' | 'salaire';
 
 export const etat = {
   params: { ...DEFAUTS, ...JSON.parse(localStorage.getItem('ccvi-params') ?? '{}') } as Params,
@@ -35,7 +35,7 @@ export const nomDep = (code: string) => etat.depByCode.get(code)?.nom ?? code;
 /** Groupes de colonnes communales nécessaires à la carte pour un indicateur et un mode de salaire. */
 export function groupesRequis(indicateur: IndicateurId, salaireMode: Params['salaireMode']): Groupe[] {
   const g = new Set<Groupe>();
-  if (indicateur === 'achat' || indicateur === 'bien' || indicateur === 'votrebien') g.add('ventes');
+  if (['achat', 'bien', 'votrebien', 'surfaceachat', 'annees', 'evolution', 'ventes'].includes(indicateur)) g.add('ventes');
   if (indicateur === 'revenu') g.add('revenus');
   if (indicateur === 'salaire' || salaireMode === 'local') g.add('salaires');
   return [...g];

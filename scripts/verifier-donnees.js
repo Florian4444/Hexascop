@@ -16,13 +16,23 @@ const MENTION_ANIL = 'Estimations ANIL, à partir des données du Groupe SeLoger
 const meta = lire('meta.json');
 if (meta.sources?.loyers?.mention !== MENTION_ANIL) err(`meta.json : mention ANIL absente ou modifiée (« ${meta.sources?.loyers?.mention} »)`);
 if (Number.isNaN(Date.parse(meta.genere_le))) err('meta.json : date de génération illisible');
-for (const s of ['loyers', 'achat', 'revenu', 'salaires', 'carburants', 'taxe_fonciere', 'population', 'contours', 'zonage_abc', 'zones_tendues', 'encadrement']) {
+for (const s of ['loyers', 'achat', 'revenu', 'salaires', 'carburants', 'taxe_fonciere', 'population', 'contours', 'zonage_abc', 'zones_tendues', 'encadrement', 'credit', 'hcsf']) {
   if (!meta.sources?.[s]?.page) err(`meta.json : source « ${s} » sans page de référence`);
 }
+const dansPlage = (v, min, max) => v == null || (Number.isFinite(v) && v >= min && v <= max);
 const zones = meta.panier?.zones ?? {};
 for (const [k, z] of Object.entries(zones)) {
   if (typeof z.ecart_pct !== 'number' || Math.abs(z.ecart_pct) > 50) err(`meta.json : écart de prix invalide pour la zone ${k}`);
   if (k !== 'province' && !z.url) err(`meta.json : zone ${k} sans source`);
+}
+// Taux des crédits à l'habitat (Banque de France) et règle du HCSF
+const cr = meta.credit;
+if (!cr || !dansPlage(cr.taux, 0.1, 15) || cr.taux == null) err(`meta.json : taux des crédits à l'habitat invalide (${cr?.taux})`);
+else {
+  if (!/^\d{4}-\d{2}$/.test(cr.mois)) err(`meta.json : mois du taux de crédit illisible (${cr.mois})`);
+  const ageCredit = (Date.now() - Date.parse(`${cr.mois}-01`)) / 86_400_000;
+  if (!(ageCredit < 200)) avertissements.push(`taux des crédits à l'habitat vieux de ${Math.round(ageCredit)} jours (${cr.mois})`);
+  if (cr.taux_effort_max !== 0.35 || cr.duree_max_ans !== 25) err('meta.json : règle du HCSF modifiée (35 %, 25 ans attendus)');
 }
 const age = (Date.now() - Date.parse(meta.sources?.carburants?.date ?? '')) / 86_400_000;
 if (!(age < 45)) avertissements.push(`prix des carburants vieux de ${Math.round(age)} jours`);
@@ -31,7 +41,6 @@ if (!(age < 45)) avertissements.push(`prix des carburants vieux de ${Math.round(
 const deps = lire('departements.json');
 const codesDep = new Set(deps.map((d) => d.code));
 if (deps.length !== 101 || codesDep.size !== 101) err(`departements.json : ${deps.length} départements (${codesDep.size} codes distincts), 101 attendus`);
-const dansPlage = (v, min, max) => v == null || (Number.isFinite(v) && v >= min && v <= max);
 for (const d of deps) {
   for (const k of ['app', 'app12', 'app3', 'mai']) if (!dansPlage(d.loyer?.[k], 3, 60)) err(`département ${d.code} : loyer ${k} hors plage (${d.loyer?.[k]})`);
   if (!dansPlage(d.salaire, 1000, 8000)) err(`département ${d.code} : salaire hors plage (${d.salaire})`);
@@ -56,7 +65,7 @@ for (const f of fs.readdirSync(DIR).filter((x) => /^communes-.+\.json$/.test(x))
 const COLONNES = { nom: null, dep: null, pop: [0, 3_000_000], x: null, y: null, z: null,
   la: [2, 60], la12: [2, 60], la3: [2, 60], lm: [2, 60], fa: [0, 7], fa12: [0, 7], fa3: [0, 7], fm: [0, 7],
   pa: [meta.sources.achat.bornes.prix_m2_min, meta.sources.achat.bornes.prix_m2_max], pm: [meta.sources.achat.bornes.prix_m2_min, meta.sources.achat.bornes.prix_m2_max],
-  pva: [5_000, 20_000_000], pvm: [5_000, 20_000_000], rev: [5_000, 100_000], sal: [800, 20_000], salx: [800, 20_000],
+  pva: [5_000, 20_000_000], pvm: [5_000, 20_000_000], eva: [-90, 1000], evm: [-90, 1000], nva: [1, 200_000], nvm: [1, 200_000], rev: [5_000, 100_000], sal: [800, 20_000], salx: [800, 20_000],
   zabc: [0, 4], zt: [0, 1], enc: [0, 2] };
 for (const [k, plage] of Object.entries(COLONNES)) {
   if (!Array.isArray(c[k])) { err(`communes : colonne ${k} absente`); continue; }

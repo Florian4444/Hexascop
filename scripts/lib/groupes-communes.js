@@ -1,7 +1,7 @@
 // Colonnes communales publiées à part et chargées à la demande par le site (src/data.ts, GROUPES) :
 // le fichier principal ne garde que ce qu'il faut pour la carte du reste à vivre.
 export const GROUPES = {
-  ventes: ['pa', 'pm', 'pva', 'pvm'], // prix DVF : indicateurs Immobilier, fiche, comparateur
+  ventes: ['pa', 'pm', 'pva', 'pvm', 'eva', 'evm', 'nva', 'nvm'], // DVF : indicateurs Immobilier, fiche, comparateur
   revenus: ['rev'], // niveau de vie Filosofi
   salaires: ['sal', 'salx'], // salaire des emplois locaux : indicateur et mode « emplois locaux »
   appartements: ['la', 'fa'], // loyer appartement toutes typologies : page Méthode

@@ -28,7 +28,10 @@ const choix = (map: Record<string, string>): Pick<Champ, 'lire' | 'ecrire'> => (
 });
 
 const CHAMPS: { [K in keyof Params]: Champ } = {
+  menage: { cle: 'menage', ...choix({ seul: 'seul', couple: 'couple' }) },
+  enfants: { cle: 'enfants', lire: (v) => { const n = nombre(0, 8)(v) as number | undefined; return n == null ? undefined : Math.round(n); }, ecrire: String },
   salaire: { cle: 'salaire', lire: nombre(0, 50_000), ecrire: String },
+  salaire2: { cle: 'salaire-2', lire: nombre(0, 50_000), ecrire: String },
   salaireMode: { cle: 'salaire-de', ...choix({ perso: 'moi', local: 'emplois-locaux' }) },
   logement: { cle: 'logement', ...choix({ app: 'appartement', mai: 'maison' }) },
   surface: { cle: 'surface', lire: nombre(9, 250), ecrire: String },
@@ -36,6 +39,8 @@ const CHAMPS: { [K in keyof Params]: Champ } = {
   carburant: { cle: 'carburant', ...choix({ gazole: 'gazole', e10: 'e10' }) },
   conso: { cle: 'conso', lire: nombre(2, 20), ecrire: String },
   panierBase: { cle: 'depenses', lire: nombre(0, 10_000), ecrire: String },
+  apport: { cle: 'apport', lire: nombre(0, 5_000_000), ecrire: String },
+  duree: { cle: 'duree', lire: (v) => { const n = nombre(5, 25)(v) as number | undefined; return n == null ? undefined : Math.round(n); }, ecrire: String },
   impot: { cle: 'impot', ...choix({ true: 'oui', false: 'non' }), lire: (v) => (v === 'non' ? false : v === 'oui' ? true : undefined) },
 };
 const CLES_VUE = ['commune', 'comparer', 'classements', 'tableau', 'carte'];

@@ -1,8 +1,8 @@
 // Indicateurs affichés sur la carte (et dans les classements).
 import type { IndicateurId } from './etat';
 import { etat, detailCommune, detailDepartement } from './etat';
-import { SEUIL_T12_M2 } from './calc';
-import { euros, eurM2, entier } from './format';
+import { SEUIL_T12_M2, capaciteAchat } from './calc';
+import { euros, eurM2, entier, INDISPO } from './format';
 import { bornesQuantiles } from './scale';
 
 export interface Indicateur {
@@ -18,6 +18,16 @@ export interface Indicateur {
   /** Indicateur issu de DVF (indisponible en Alsace-Moselle et à Mayotte). */
   dvf?: boolean;
 }
+
+const nf1 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+const biens = () => (etat.params.logement === 'mai' ? 'maisons' : 'appartements');
+const periodeEvolution = () => {
+  const a = etat.meta?.sources.achat;
+  return a?.debut ? `${a.debut.join('-')} → ${a.annees.join('-')}` : 'période indisponible';
+};
+/** Revenus nets mensuels du ménage et budget d'achat (emprunt HCSF + apport) pour une commune ou un département. */
+const budget = (revenu: number | null) => capaciteAchat(revenu, etat.params, etat.meta.credit)?.budget ?? null;
+const prixM2Dep = (c: string) => { const d = etat.depByCode.get(c); return d ? (etat.params.logement === 'mai' ? d.achat.mai : d.achat.app) : null; };
 
 const typeLoyer = () => {
   const p = etat.params;
@@ -60,6 +70,34 @@ export const INDICATEURS: Record<IndicateurId, Indicateur> = {
     commune: (i) => { const m2 = INDICATEURS.achat.commune(i); return m2 == null ? null : m2 * etat.params.surface; },
     departement: (c) => { const m2 = INDICATEURS.achat.departement(c); return m2 == null ? null : m2 * etat.params.surface; },
   },
+  surfaceachat: {
+    id: 'surfaceachat', groupe: 'Immobilier', court: 'Surface achetable', unite: 'm²', pas: 5, dvf: true,
+    libelle: () => `Surface ${etat.params.logement === 'mai' ? 'de maison' : 'd’appartement'} achetable avec vos revenus (crédit sur ${Math.min(etat.params.duree, etat.meta?.credit?.duree_max_ans ?? 25)} ans, mensualité à 35 % des revenus, taux moyen ${etat.meta?.credit ? `${nf1.format(etat.meta.credit.taux)} %` : INDISPO})`,
+    fmt: (v) => (v == null ? INDISPO : `${entier(v)} m²`),
+    commune: (i) => { const m2 = INDICATEURS.achat.commune(i); const b = m2 == null ? null : budget(detailCommune(i).salaire); return b == null || m2 == null ? null : b / m2; },
+    departement: (c) => { const m2 = prixM2Dep(c); const b = m2 == null ? null : budget(detailDepartement(c)?.salaire ?? null); return b == null || m2 == null ? null : b / m2; },
+  },
+  annees: {
+    id: 'annees', groupe: 'Immobilier', court: 'Années de revenus', unite: 'ans', pas: 0.5, dvf: true,
+    libelle: () => `Années de revenus nets du ménage pour ${etat.params.logement === 'mai' ? 'une maison' : 'un appartement'} de ${etat.params.surface} m² (hors frais d’acquisition)`,
+    fmt: (v) => (v == null ? INDISPO : `${nf1.format(v)} ans`),
+    commune: (i) => { const prix = INDICATEURS.votrebien.commune(i); const r = prix == null ? null : detailCommune(i).salaire; return prix == null || !r ? null : prix / (r * 12); },
+    departement: (c) => { const prix = INDICATEURS.votrebien.departement(c); const r = prix == null ? null : detailDepartement(c)?.salaire; return prix == null || !r ? null : prix / (r * 12); },
+  },
+  evolution: {
+    id: 'evolution', groupe: 'Immobilier', court: 'Évolution des prix', unite: '%', pas: 1, dvf: true,
+    libelle: () => `Évolution du prix médian au m² des ${biens()}, ${periodeEvolution()} (%)`,
+    fmt: (v) => (v == null ? INDISPO : `${v > 0 ? '+' : v < 0 ? '−' : ''}${nf1.format(Math.abs(v))} %`),
+    commune: (i) => (etat.params.logement === 'mai' ? etat.communes!.evm[i] : etat.communes!.eva[i]),
+    departement: (c) => { const d = etat.depByCode.get(c); return d ? (etat.params.logement === 'mai' ? d.achat.mai_evol : d.achat.app_evol) ?? null : null; },
+  },
+  ventes: {
+    id: 'ventes', groupe: 'Immobilier', court: 'Ventes par an', unite: 'ventes/an', pas: 1, dvf: true,
+    libelle: () => `Ventes ${etat.params.logement === 'mai' ? 'de maisons' : 'd’appartements'} par an (moyenne ${etat.meta?.sources.achat.annees.join('-') ?? ''}, ventes retenues)`,
+    fmt: (v) => (v == null ? INDISPO : `${nf1.format(v)} par an`),
+    commune: (i) => { const n = etat.params.logement === 'mai' ? etat.communes!.nvm[i] : etat.communes!.nva[i]; return n == null ? null : n / (etat.meta.sources.achat.annees.length || 1); },
+    departement: (c) => { const d = etat.depByCode.get(c); return d ? (etat.params.logement === 'mai' ? d.achat.mai_n : d.achat.app_n) / (etat.meta.sources.achat.annees.length || 1) : null; },
+  },
   revenu: {
     id: 'revenu', groupe: 'Revenus', court: 'Niveau de vie médian', unite: '€/an', pas: 500,
     libelle: () => 'Niveau de vie médian des habitants (€ par an)',
@@ -82,9 +120,9 @@ const cacheBornes = new Map<string, number[]>();
 export function bornesIndicateur(id: IndicateurId): number[] {
   const p = etat.params;
   const cle = id === 'loyer' ? `loyer-${p.logement}-${p.surface < SEUIL_T12_M2}`
-    : id === 'achat' || id === 'bien' ? `${id}-${p.logement}`
+    : id === 'achat' || id === 'bien' || id === 'evolution' || id === 'ventes' ? `${id}-${p.logement}`
     : id === 'votrebien' ? `${id}-${p.logement}-${p.surface}`
-    : id === 'rav' ? `rav-${JSON.stringify(p)}` : id;
+    : id === 'rav' || id === 'surfaceachat' || id === 'annees' ? `${id}-${JSON.stringify(p)}` : id;
   if (!cacheBornes.has(cle) && etat.communes) {
     const ind = INDICATEURS[id];
     const v: number[] = [];

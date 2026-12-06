@@ -31,7 +31,18 @@ function demarrer(d: DonneesIle, meta: Meta, form: HTMLFormElement) {
     return Number.isFinite(v) && v >= min && v <= max ? v : defaut;
   };
 
+  const majVisibles = () => {
+    champ<HTMLInputElement>('salaire').disabled = params.salaireMode === 'local';
+    // En mode « salaire local », le conjoint perçoit lui aussi le salaire moyen local s'il travaille (salaire2 > 0).
+    (form.querySelector('.sim-conjoint') as HTMLElement).hidden = params.menage !== 'couple';
+    champ<HTMLInputElement>('salaire2').disabled = params.salaireMode === 'local';
+  };
   const remplir = () => {
+    champ<HTMLSelectElement>('menage').value = params.menage;
+    champ<HTMLInputElement>('enfants').value = String(params.enfants);
+    champ<HTMLInputElement>('salaire2').value = String(params.salaire2);
+    champ<HTMLInputElement>('apport').value = String(params.apport);
+    champ<HTMLInputElement>('duree').value = String(params.duree);
     champ<HTMLInputElement>('salaire').value = String(params.salaire);
     champ<HTMLSelectElement>('salaireMode').value = params.salaireMode;
     champ<HTMLSelectElement>('logement').value = params.logement;
@@ -39,11 +50,16 @@ function demarrer(d: DonneesIle, meta: Meta, form: HTMLFormElement) {
     champ<HTMLInputElement>('km').value = String(params.km);
     champ<HTMLSelectElement>('carburant').value = params.carburant;
     champ<HTMLInputElement>('impot').checked = params.impot;
-    champ<HTMLInputElement>('salaire').disabled = params.salaireMode === 'local';
+    majVisibles();
   };
   const lire = (): Params => ({
     ...params,
+    menage: champ<HTMLSelectElement>('menage').value === 'couple' ? 'couple' : 'seul',
+    enfants: Math.round(nombre('enfants', 0, 8, params.enfants)),
     salaire: nombre('salaire', 0, 50_000, params.salaire),
+    salaire2: nombre('salaire2', 0, 50_000, params.salaire2),
+    apport: nombre('apport', 0, 5_000_000, params.apport),
+    duree: Math.round(nombre('duree', 5, 25, params.duree)),
     salaireMode: champ<HTMLSelectElement>('salaireMode').value === 'local' ? 'local' : 'perso',
     logement: champ<HTMLSelectElement>('logement').value === 'mai' ? 'mai' : 'app',
     surface: nombre('surface', 9, 250, params.surface),
@@ -65,7 +81,7 @@ function demarrer(d: DonneesIle, meta: Meta, form: HTMLFormElement) {
   rendre();
   form.addEventListener('input', () => {
     params = lire();
-    champ<HTMLInputElement>('salaire').disabled = params.salaireMode === 'local';
+    majVisibles();
     try { localStorage.setItem(CLE, JSON.stringify({ ...lus, ...params })); } catch { /* stockage indisponible */ }
     rendre();
   });

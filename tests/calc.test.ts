@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { calcCommune, calcDepartement, SEUIL_T12_M2, type Params } from '../src/calc';
-import { impotMensuel } from '../src/impot';
+import { calcCommune, calcDepartement, capaciteAchat, SEUIL_T12_M2, unitesConsommation, type Params } from '../src/calc';
+import { impotMensuel, impotMensuelFoyer } from '../src/impot';
 import type { Communes, Departement, Meta } from '../src/data';
 
 // Jeu d'essai synthétique (valeurs arbitraires, pas des données réelles).
@@ -13,7 +13,7 @@ const communes = {
   zones: ['province', 'paris'], code: ['99001', '99002'], dep: ['99', '99'], z: [0, 1],
   la12: [15, null], la3: [12, 13], lm: [10, 11], sal: [2400, null], salx: [null, 2200],
 } as unknown as Communes;
-const P: Params = { salaire: 2500, salaireMode: 'perso', logement: 'app', surface: 40, km: 0, carburant: 'gazole', conso: 6.5, panierBase: 1000, impot: true };
+const P: Params = { menage: 'seul', enfants: 0, salaire: 2500, salaire2: 2000, salaireMode: 'perso', logement: 'app', surface: 40, km: 0, carburant: 'gazole', conso: 6.5, panierBase: 1000, impot: true, apport: 0, duree: 25 };
 
 describe('reste à vivre d’une commune', () => {
   it('retranche impôt, loyer, carburant et dépenses courantes', () => {
@@ -60,5 +60,58 @@ describe('reste à vivre d’une commune', () => {
 describe('reste à vivre d’un département', () => {
   it('pondère le coefficient de prix par la population des zones', () => {
     expect(calcDepartement(dep, meta, P).panier).toBeCloseTo(1000 * (0.5 * 1 + 0.5 * 1.05), 9);
+  });
+});
+
+describe('ménage', () => {
+  it('compte les unités de consommation de l’Insee', () => {
+    expect(unitesConsommation({ menage: 'seul', enfants: 0 })).toBe(1);
+    expect(unitesConsommation({ menage: 'couple', enfants: 0 })).toBe(1.5);
+    expect(unitesConsommation({ menage: 'couple', enfants: 2 })).toBeCloseTo(2.1, 9);
+    expect(unitesConsommation({ menage: 'seul', enfants: 1 })).toBeCloseTo(1.3, 9);
+  });
+  it('additionne les deux salaires d’un couple et calcule l’impôt du foyer', () => {
+    const p = { ...P, menage: 'couple' as const, enfants: 2 };
+    const d = calcCommune(0, communes, dep, meta, p);
+    expect(d.salaire).toBe(4500);
+    expect(d.salaires).toEqual([2500, 2000]);
+    expect(d.impot).toBeCloseTo(impotMensuelFoyer([2500, 2000], { couple: true, enfants: 2 }), 9);
+    expect(d.panier).toBeCloseTo(1000 * 2.1, 9);
+    expect(d.rav).toBeCloseTo(4500 - d.impot! - 600 - 2100, 9);
+  });
+  it('compte un conjoint sans revenu', () => {
+    const d = calcCommune(0, communes, dep, meta, { ...P, menage: 'couple', salaire2: 0 });
+    expect(d.salaires).toEqual([2500]);
+    expect(d.salaire).toBe(2500);
+  });
+  it('en mode local, chaque adulte qui travaille perçoit le salaire moyen local', () => {
+    const d = calcCommune(0, communes, dep, meta, { ...P, menage: 'couple', salaireMode: 'local' });
+    expect(d.salaires).toEqual([2400, 2400]);
+    expect(calcCommune(0, communes, dep, meta, { ...P, menage: 'couple', salaireMode: 'local', salaire2: 0 }).salaires).toEqual([2400]);
+  });
+  it('ignore le salaire du conjoint pour une personne seule', () => {
+    expect(calcCommune(0, communes, dep, meta, P).salaire).toBe(2500);
+  });
+});
+
+describe('capacité d’achat (HCSF)', () => {
+  const credit = { taux: 3.6, mois: '2026-10', serie: [], taux_effort_max: 0.35, duree_max_ans: 25 } as NonNullable<Meta['credit']>;
+  it('emprunte avec une mensualité de 35 % des revenus nets', () => {
+    const c = capaciteAchat(3000, { apport: 0, duree: 25 }, credit)!;
+    expect(c.mensualite).toBe(1050);
+    // Formule des mensualités constantes : M = K × r / (1 − (1 + r)^−n)
+    const r = 0.036 / 12;
+    expect((c.emprunt * r) / (1 - (1 + r) ** -300)).toBeCloseTo(1050, 6);
+    expect(c.emprunt).toBeGreaterThan(207_000);
+    expect(c.emprunt).toBeLessThan(208_000);
+  });
+  it('ajoute l’apport et plafonne la durée à 25 ans', () => {
+    const c = capaciteAchat(3000, { apport: 20_000, duree: 30 }, credit)!;
+    expect(c.duree).toBe(25);
+    expect(c.budget - c.emprunt).toBe(20_000);
+  });
+  it('est indisponible sans taux ou sans revenus', () => {
+    expect(capaciteAchat(3000, { apport: 0, duree: 25 }, undefined)).toBeNull();
+    expect(capaciteAchat(null, { apport: 0, duree: 25 }, credit)).toBeNull();
   });
 });

@@ -86,7 +86,8 @@ for (const [cle, s] of Object.entries(sources)) {
 // 5. Valeurs recopiées depuis des pages officielles : elles doivent toujours y figurer.
 const PAGES = [
   { titre: 'Barème de l’impôt sur le revenu (src/impot.ts)', url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F1419', valeurs: ['11 600 €', '29 579 €', '84 577 €', '181 917 €', '11 %', '30 %', '41 %', '45 %'] },
-  { titre: 'Décote et seuil de recouvrement (src/impot.ts)', url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F34328', valeurs: ['897 €', '45,25 %', '1 982 €', '61 €'] },
+  { titre: 'Décote, plafonnement et seuil de recouvrement (src/impot.ts)', url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F34328', valeurs: ['897 €', '45,25 %', '1 982 €', '61 €', '1 483 €', '3 277 €', '1 807 €', '4 262 €'] },
+  { titre: 'Parts de quotient familial d’un couple (src/impot.ts)', url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F2705', valeurs: ['1 807 €', 'Par enfant supplémentaire'] },
   { titre: 'Déduction forfaitaire de 10 % (src/impot.ts)', url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F1989', valeurs: ['509 €', '14 555 €'] },
   { titre: 'Cotisations salariales (src/impot.ts)', url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F2302', valeurs: ['4 005 €', '6,90 %', '0,40 %', '3,15 %', '0,86 %', '8,64 %', '1,08 %', '0,14 %'] },
   { titre: 'CSG et CRDS (src/impot.ts)', url: 'https://www.service-public.gouv.fr/particuliers/vosdroits/F2971', valeurs: ['9,2 %', '6,8 %', '0,5 %', '98,25 %'] },

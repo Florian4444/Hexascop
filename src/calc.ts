@@ -1,12 +1,20 @@
-// Calcul du « reste à vivre » : salaire − impôt sur le revenu − loyer − carburant − panier ajusté selon la zone.
+// Calcul du « reste à vivre » d'un ménage : salaires − impôt sur le revenu − loyer − carburant − dépenses courantes
+// (ajustées selon la zone de prix et la taille du ménage). Capacité d'achat immobilier selon la règle du HCSF.
 import type { Communes, Departement, Meta } from './data';
-import { impotMensuel } from './impot';
+import { impotMensuelFoyer } from './impot';
 
 export type Logement = 'app' | 'mai';
 export type Carburant = 'gazole' | 'e10';
 
+export type Menage = 'seul' | 'couple';
+
 export interface Params {
+  /** Composition du ménage : une personne seule ou un couple (marié ou pacsé pour l'impôt), et ses enfants à charge. */
+  menage: Menage;
+  enfants: number;
   salaire: number;
+  /** Salaire net du second adulte d'un couple (0 : sans revenu d'activité) ; en mode « local », celui des emplois locaux. */
+  salaire2: number;
   /** « perso » : le salaire saisi ; « local » : le salaire net moyen de chaque lieu (Insee). */
   salaireMode: 'perso' | 'local';
   logement: Logement;
@@ -15,15 +23,35 @@ export interface Params {
   carburant: Carburant;
   conso: number; // L/100 km
   panierBase: number; // €/mois au niveau de prix de référence
-  /** Déduire l'impôt sur le revenu estimé (personne seule, barème le plus récent). */
+  /** Déduire l'impôt sur le revenu estimé (foyer du ménage, barème le plus récent). */
   impot: boolean;
+  /** Achat : apport personnel (€) et durée du crédit (années, 25 au plus selon le HCSF). */
+  apport: number;
+  duree: number;
+}
+
+/** Échelle d'équivalence de l'Insee (OCDE modifiée) : 1 pour le premier adulte, 0,5 pour le second,
+ * 0,3 par enfant de moins de 14 ans. Les dépenses courantes d'une personne seule sont multipliées par ce nombre. */
+export function unitesConsommation(p: Pick<Params, 'menage' | 'enfants'>): number {
+  return 1 + (p.menage === 'couple' ? 0.5 : 0) + 0.3 * Math.max(0, p.enfants);
+}
+
+/** Libellé court du ménage : « personne seule », « couple avec 2 enfants »… */
+export function libelleMenage(p: Pick<Params, 'menage' | 'enfants'>): string {
+  const e = p.enfants > 0 ? ` avec ${p.enfants} enfant${p.enfants > 1 ? 's' : ''}` : ' sans enfant';
+  return p.menage === 'couple' ? `couple${e}` : p.enfants > 0 ? `parent seul${e}` : 'personne seule';
 }
 
 /** Seuil retenu pour choisir l'indicateur ANIL T1-T2 ou T3 et plus. */
 export const SEUIL_T12_M2 = 55;
 
 export interface Detail {
+  /** Revenus d'activité nets du ménage (somme des salaires). */
   salaire: number | null;
+  /** Salaire de chaque adulte qui en perçoit un. */
+  salaires: number[] | null;
+  /** Unités de consommation appliquées aux dépenses courantes. */
+  uc: number;
   salaireSource: 'perso' | 'commune' | 'epci' | 'departement' | null;
   /** Impôt sur le revenu mensuel moyen ; 0 si le calcul est désactivé. */
   impot: number | null;
@@ -39,10 +67,20 @@ export interface Detail {
   manque: string[];
 }
 
+/** Salaires du ménage à partir du salaire du premier adulte (saisi ou local). */
+function salairesMenage(p: Params, s1: number | null): number[] | null {
+  if (s1 == null) return null;
+  if (p.menage !== 'couple') return [s1];
+  const s2 = p.salaireMode === 'local' ? (p.salaire2 > 0 ? s1 : 0) : p.salaire2;
+  return s2 > 0 ? [s1, s2] : [s1];
+}
+
 function finish(p: Params, sal: { v: number | null; src: Detail['salaireSource'] }, loyerM2: number | null, indicateur: Detail['indicateur'], carb: Departement['carburant'], coef: number | null): Detail {
   const manque: string[] = [];
   if (sal.v == null) manque.push('salaire');
-  const impot = sal.v == null ? null : p.impot ? impotMensuel(sal.v) : 0;
+  const salaires = salairesMenage(p, sal.v);
+  const total = salaires ? salaires.reduce((a, b) => a + b, 0) : null;
+  const impot = salaires == null ? null : p.impot ? impotMensuelFoyer(salaires, { couple: p.menage === 'couple', enfants: p.enfants }) : 0;
   const loyer = loyerM2 != null ? loyerM2 * p.surface : null;
   if (loyer == null) manque.push('loyer');
 
@@ -59,10 +97,11 @@ function finish(p: Params, sal: { v: number | null; src: Detail['salaireSource']
   const carbu = p.km > 0 ? (carbuPrix != null ? (p.km * p.conso * carbuPrix) / 100 : null) : 0;
   if (carbu == null) manque.push('carburant');
 
-  const panier = coef != null ? p.panierBase * coef : null;
+  const uc = unitesConsommation(p);
+  const panier = coef != null ? p.panierBase * coef * uc : null;
   if (panier == null) manque.push('panier');
-  const rav = manque.length ? null : sal.v! - impot! - loyer! - carbu! - panier!;
-  return { salaire: sal.v, salaireSource: sal.v == null ? null : sal.src, impot, loyerM2, loyer, indicateur, carbuPrix, carbuLibelle, carbu, panierCoef: coef, panier, rav, manque };
+  const rav = manque.length ? null : total! - impot! - loyer! - carbu! - panier!;
+  return { salaire: total, salaires, uc, salaireSource: sal.v == null ? null : sal.src, impot, loyerM2, loyer, indicateur, carbuPrix, carbuLibelle, carbu, panierCoef: coef, panier, rav, manque };
 }
 
 const indicateurOf = (p: Params): Detail['indicateur'] =>
@@ -94,4 +133,29 @@ export function calcDepartement(d: Departement, meta: Meta, p: Params): Detail {
 export function fragilite(i: number, c: Communes, p: Params): number | null {
   const ind = indicateurOf(p);
   return ind === 'mai' ? c.fm[i] : ind === 'app12' ? c.fa12[i] : c.fa3[i];
+}
+
+// ——— Achat : capacité d'emprunt selon la règle du HCSF ———
+
+export interface CapaciteAchat {
+  /** Mensualité maximale : taux d'effort maximal × revenus nets mensuels. */
+  mensualite: number;
+  emprunt: number;
+  /** Emprunt + apport, hors frais d'acquisition. */
+  budget: number;
+  taux: number;
+  duree: number;
+}
+
+/**
+ * Capacité d'achat d'un ménage : mensualité au plus égale à 35 % de ses revenus nets avant impôt (assurance comprise,
+ * ici non déduite faute de donnée), sur la durée choisie (25 ans au plus), au taux moyen des crédits à l'habitat.
+ */
+export function capaciteAchat(revenuMensuel: number | null, p: Pick<Params, 'apport' | 'duree'>, credit: Meta['credit']): CapaciteAchat | null {
+  if (revenuMensuel == null || !credit) return null;
+  const duree = Math.min(Math.max(1, p.duree), credit.duree_max_ans);
+  const mensualite = Math.max(0, revenuMensuel) * credit.taux_effort_max;
+  const r = credit.taux / 100 / 12, n = duree * 12;
+  const emprunt = r > 0 ? (mensualite * (1 - (1 + r) ** -n)) / r : mensualite * n;
+  return { mensualite, emprunt, budget: emprunt + Math.max(0, p.apport), taux: credit.taux, duree };
 }

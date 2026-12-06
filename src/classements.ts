@@ -22,6 +22,10 @@ const LIB_ORDRE: Record<IndicateurId, [string, string]> = {
   bien: ['Biens les plus chers', 'Biens les moins chers'],
   votrebien: ['Où votre logement coûte le plus', 'Où votre logement coûte le moins'],
   salaire: ['Salaires les plus élevés', 'Salaires les plus bas'],
+  surfaceachat: ['Où vous achetez le plus grand', 'Où vous achetez le plus petit'],
+  annees: ['Où il faut le plus d’années de revenus', 'Où il en faut le moins'],
+  evolution: ['Plus fortes hausses de prix', 'Plus fortes baisses de prix'],
+  ventes: ['Marchés les plus actifs', 'Marchés les moins actifs'],
 };
 
 export function renduClassements(): string {

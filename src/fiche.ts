@@ -1,6 +1,6 @@
 // Fiche commune : toutes les valeurs, la cascade du budget et le badge de fragilité.
 // Sans état global : la même fonction sert au tiroir de la carte et aux pages communes statiques.
-import { calcCommune, type Detail, type Params } from './calc';
+import { calcCommune, capaciteAchat, libelleMenage, type Detail, type Params } from './calc';
 import type { Communes, Departement, DetailCommune, LoyerDetail, Meta } from './data';
 import { esc, HORS_DVF, raisonHorsDvf, cheminCommune, racine } from './commun';
 import { euros, eurosSigne, eurM2, eurL, entier, pct, INDISPO } from './format';
@@ -28,6 +28,7 @@ export interface OptionsCascade {
   ref?: { rav: number | null; libelle: string } | null;
 }
 
+const moisLong = (m: string) => new Date(`${m}-15`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
 const dateCourte = (iso: string) => new Date(iso.slice(0, 10)).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
 /** Période des relevés de carburant retenus, d'après les métadonnées. */
 function periodeCarburant(meta: Meta): string {
@@ -80,8 +81,9 @@ export function cascade(d: Detail, p: Params, o: OptionsCascade): string {
   const x = (v: number) => Math.round((gauche + ((v - min) / (max - min || 1)) * plotW) * 10) / 10;
   const etapes: { lib: string; sous?: string; de: number | null; a: number | null; val: number | null; type: 'base' | 'dep' | 'rav' }[] = [];
   let cumul: number | null = salaire;
+  const deux = (d.salaires?.length ?? 0) > 1;
   etapes.push({
-    lib: d.salaireSource === 'perso' || d.salaireSource == null ? 'Salaire net' : 'Salaire moyen local',
+    lib: d.salaireSource === 'perso' || d.salaireSource == null ? (deux ? 'Salaires nets' : 'Salaire net') : deux ? 'Salaires moyens locaux' : 'Salaire moyen local',
     sous: d.salaireSource === 'commune' ? 'emplois de la commune' : d.salaireSource === 'epci' ? 'moyenne de l’intercommunalité' : d.salaireSource === 'departement' ? 'moyenne du département' : d.salaireSource == null && p.salaireMode === 'local' ? 'non publié ici' : undefined,
     de: salaire == null ? null : 0, a: salaire, val: salaire, type: 'base' });
   const retire = (lib: string, sous: string, v: number | null) => {
@@ -90,10 +92,10 @@ export function cascade(d: Detail, p: Params, o: OptionsCascade): string {
     etapes.push({ lib, sous, de, a, val: v == null ? null : -v, type: 'dep' });
     cumul = a;
   };
-  if (p.impot) retire('Impôt sur le revenu', 'estimé, personne seule', d.impot);
+  if (p.impot) retire('Impôt sur le revenu', `estimé, ${libelleMenage(p)}`, d.impot);
   retire('Loyer', d.loyerM2 != null ? `${p.surface} m² × ${nf1.format(d.loyerM2)} €` : 'estimation absente', d.loyer);
   retire('Carburant', p.km ? `${entier(p.km)} km, ${d.carbuLibelle}` : 'pas de voiture', d.carbu);
-  retire('Dépenses courantes', d.panierCoef != null ? `ajustées ${d.panierCoef >= 1 ? '+' : ''}${nf1.format((d.panierCoef - 1) * 100)} % (zone)` : '', d.panier);
+  retire('Dépenses courantes', d.panierCoef != null ? `zone ${d.panierCoef >= 1 ? '+' : ''}${nf1.format((d.panierCoef - 1) * 100)} %${d.uc !== 1 ? `, × ${nf1.format(d.uc)} UC` : ''}` : '', d.panier);
   etapes.push({ lib: 'Reste à vivre', de: 0, a: d.rav, val: d.rav, type: 'rav' });
 
   const H = haut + etapes.length * ligne + 16;
@@ -194,6 +196,10 @@ export function sectionsFiche(i: number, det: DetailCommune | null, ctx: Context
   };
   const niveauLoyer = lUse ? NIVEAU[lUse[5]] ?? lUse[5] : null;
 
+  const periode = (a: number[] | undefined) => (a?.length ? a.join('-') : '');
+  const evol = (v: number | null | undefined, n: number | null | undefined) => v == null ? INDISPO
+    : `${v > 0 ? '+' : v < 0 ? '−' : ''}${nf1.format(Math.abs(v))} %${n != null && n < 30 ? ' <span class="sous-val">peu de ventes : à prendre avec prudence</span>' : ''}`;
+  const parAn = (n: number | null | undefined) => (n ? `${nf1.format(n / (meta.sources.achat.annees.length || 1))}` : INDISPO);
   const achat = (med: number | null, n: number | undefined) =>
     med != null ? `${entier(med)} €/m² <span class="sous-val">${entier(n ?? 0)} ventes</span>`
       : `${INDISPO}${n != null ? ` <span class="sous-val">${entier(n)} vente${n > 1 ? "s" : ""} (minimum ${meta.sources.achat.min_ventes})</span>` : ""}`;
@@ -220,13 +226,21 @@ export function sectionsFiche(i: number, det: DetailCommune | null, ctx: Context
       <tr><th>Prix au m²</th><td>${achat(c.pa[i], det?.v?.app)}</td><td>${achat(c.pm[i], det?.v?.mai)}</td></tr>
       <tr><th>Prix d’un bien vendu</th><td>${c.pva[i] != null ? euros(c.pva[i]) : INDISPO}</td><td>${c.pvm[i] != null ? euros(c.pvm[i]) : INDISPO}</td></tr>
       <tr><th>Surface vendue</th><td>${det?.v?.sa != null ? `${entier(det.v.sa)} m²` : INDISPO}</td><td>${det?.v?.sm != null ? `${entier(det.v.sm)} m²` : INDISPO}</td></tr>
+      ${c.eva ? `<tr><th>Évolution du prix au m² <span class="sous-val">${periode(meta.sources.achat.debut)} → ${periode(meta.sources.achat.annees)}</span></th><td>${evol(c.eva[i], c.nva[i])}</td><td>${evol(c.evm[i], c.nvm[i])}</td></tr>
+      <tr><th>Ventes par an</th><td>${parAn(c.nva[i])}</td><td>${parAn(c.nvm[i])}</td></tr>` : ''}
     </tbody></table>
     ${(() => {
       const m2 = p.logement === 'mai' ? c.pm[i] : c.pa[i];
       if (m2 == null) return `<p class="note">Prix pour votre logement non calculable : moins de ${meta.sources.achat.min_ventes} ventes ${p.logement === 'mai' ? 'de maisons' : 'd’appartements'} dans la commune sur la période.</p>`;
       const prix = m2 * p.surface;
+      const deux = (d.salaires?.length ?? 0) > 1;
       const ans = d.salaire != null && d.salaire > 0 ? prix / (d.salaire * 12) : null;
-      return `<p class="achat-votre">${p.logement === 'mai' ? 'Une maison' : 'Un appartement'} de ${p.surface} m² ici : environ <strong>${euros(Math.round(prix / 1000) * 1000)}</strong>${ans != null ? `, soit <strong>${nf1.format(ans)} années</strong> ${p.salaireMode === 'local' ? 'de salaire net moyen local' : 'de votre salaire net'}` : ''}.</p>
+      const cap = capaciteAchat(d.salaire, p, meta.credit);
+      const cr = meta.credit;
+      return `<p class="achat-votre">${p.logement === 'mai' ? 'Une maison' : 'Un appartement'} de ${p.surface} m² ici : environ <strong>${euros(Math.round(prix / 1000) * 1000)}</strong>${ans != null ? `, soit <strong>${nf1.format(ans)} années</strong> ${p.salaireMode === 'local' ? `de salaire${deux ? 's' : ''} net${deux ? 's' : ''} moyen${deux ? 's' : ''} local${deux ? 'aux' : ''}` : deux ? 'de vos salaires nets' : 'de votre salaire net'}` : ''}.</p>
+        ${cap ? `<p class="achat-votre">Avec ${deux ? 'vos revenus' : 'votre revenu'}, vous pourriez emprunter environ <strong>${euros(Math.round(cap.emprunt / 1000) * 1000)}</strong>${p.apport > 0 ? ` (budget de ${euros(Math.round(cap.budget / 1000) * 1000)} avec l’apport)` : ''} : de quoi acheter <strong>${entier(cap.budget / m2)} m²</strong> ${p.logement === 'mai' ? 'de maison' : 'd’appartement'} ici.</p>
+        <p class="note">Mensualité de ${euros(cap.mensualite)} (35 % des revenus nets) sur ${cap.duree} ans au taux moyen de ${nf2.format(cap.taux)} % (crédits nouveaux à l’habitat, ${moisLong(cr!.mois)}, Banque de France), règle du Haut Conseil de stabilité financière. Assurance emprunteur, frais de notaire et de garantie non déduits : le budget réel est plus faible.</p>`
+          : `<p class="note">Capacité d’emprunt non calculable : ${d.salaire == null ? 'revenus indisponibles' : 'taux des crédits à l’habitat indisponible'}.</p>`}
         <p class="note">Estimation = surface × prix médian au m², hors frais de notaire. Le prix médian d’un bien et sa surface médiane sont calculés séparément : leur rapport ne donne pas le prix au m².</p>`;
     })()}`}
   </section>
@@ -258,7 +272,7 @@ export function sectionsFiche(i: number, det: DetailCommune | null, ctx: Context
     <table class="valeurs"><tbody>
       <tr><th>Zone de prix</th><td >${zone ? esc(zone.libelle) : INDISPO}</td></tr>
       <tr><th>Écart de prix hors loyers</th><td >${zone ? `${zone.ecart_pct > 0 ? '+' : ''}${pct(zone.ecart_pct)} <span class="discret">par rapport à ${zone.reference === 'province' ? 'la province' : 'la France métropolitaine'}</span>` : INDISPO}</td></tr>
-      <tr><th>Montant retenu</th><td >${euros(d.panier)} <span class="discret">(base ${euros(p.panierBase)})</span></td></tr>
+      <tr><th>Montant retenu</th><td >${euros(d.panier)} <span class="discret">(base ${euros(p.panierBase)} pour une personne seule${d.uc !== 1 ? `, × ${nf1.format(d.uc)} unités de consommation` : ''})</span></td></tr>
     </tbody></table>
   </section>
 

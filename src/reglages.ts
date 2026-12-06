@@ -1,7 +1,7 @@
 // Panneau de réglages, résumé de l'en-tête et « chez moi ».
-import type { Params } from './calc';
+import { libelleMenage, type Params } from './calc';
 import { euros, entier } from './format';
-import { etat, esc } from './etat';
+import { etat, esc, DEFAUTS } from './etat';
 import { $ } from './dom';
 import { majValeurs } from './maj';
 import { synchroniserUrl } from './adresse';
@@ -25,19 +25,27 @@ export function construireReglages() {
   const form = $<HTMLFormElement>('reglages');
   const m2 = (v: number) => `${v} m²`;
   form.innerHTML = `
+    ${bascule('menage', 'Votre ménage', [['seul', 'Seul'], ['couple', 'En couple']])}
+    ${champNombre('enfants', 'Enfants à charge', 'enfant(s)', 0, 8, 1)}
     ${bascule('salaireMode', 'Salaire pris en compte', [['perso', 'Mon salaire'], ['local', 'Salaire des emplois locaux']])}
     <div id="bloc-salaire">${champNombre('salaire', 'Votre salaire mensuel net avant impôt', '€ / mois', 0, 50000, 50)}</div>
+    <div id="bloc-salaire2">${champNombre('salaire2', 'Salaire net de votre conjoint', '€ / mois', 0, 50000, 50, '0 si votre conjoint n’a pas de revenu d’activité.')}</div>
+    <div id="bloc-actif2">${bascule('salaire2', 'Votre conjoint', [['actif', 'Travaille'], ['inactif', 'Sans emploi']])}</div>
     <p class="aide" id="aide-salaire"></p>
     ${bascule('logement', 'Vous cherchez', [['app', 'Un appartement'], ['mai', 'Une maison']])}
     ${champCurseur('surface', 'Surface', 9, 250, 1, m2)}
     ${champCurseur('km', 'Kilomètres en voiture par mois', 0, 4000, 50, (v) => (v ? `${entier(v)} km` : 'aucun'))}
     <details class="avance"><summary>Hypothèses de calcul</summary><div>
       ${bascule('impot', 'Impôt sur le revenu', [['true', 'Déduit'], ['false', 'Non déduit']])}
-      <p class="aide">Estimé pour une personne seule sans enfant, salariée du privé : barème 2026 (revenus 2025), déduction forfaitaire de 10 % et décote. Le prélèvement à la source réel peut différer.</p>
+      <p class="aide">Estimé pour des salariés du privé, imposés ensemble s’ils sont en couple (mariés ou pacsés) : barème 2026 (revenus 2025), quotient familial et son plafonnement, déduction forfaitaire de 10 %, décote. Les prestations sociales (allocations familiales, aides au logement, prime d’activité) ne sont pas comptées.</p>
       ${bascule('carburant', 'Carburant', [['gazole', 'Gazole'], ['e10', 'SP95-E10']])}
       ${champNombre('conso', 'Consommation', 'L / 100 km', 2, 20, 0.1)}
       ${champNombre('panierBase', 'Dépenses courantes (hors logement et carburant)', '€ / mois', 0, 10000, 10,
-        'Valeur par défaut : dépenses d’une personne seule (Insee, Budget de famille 2017, hors loyer, charges et carburant), actualisées par l’indice des prix 2025. Ajustée ensuite selon la zone (Insee, écarts de prix 2022).')}
+        'Pour une personne seule. Valeur par défaut : dépenses d’une personne seule (Insee, Budget de famille 2017, hors loyer, charges et carburant), actualisées par l’indice des prix 2025. Ajustée ensuite selon la zone (Insee, écarts de prix 2022), puis multipliée par les unités de consommation du ménage (Insee : 1 pour le premier adulte, 0,5 pour le second, 0,3 par enfant de moins de 14 ans).')}
+    </div></details>
+    <details class="avance"><summary>Achat immobilier</summary><div>
+      ${champNombre('apport', 'Apport personnel', '€', 0, 5000000, 1000)}
+      ${champNombre('duree', 'Durée du crédit', 'ans', 5, 25, 1, 'Règle du Haut Conseil de stabilité financière : mensualité d’au plus 35 % des revenus nets, assurance comprise, sur 25 ans au plus. Taux : moyenne des crédits nouveaux à l’habitat (Banque de France).')}
     </div></details>
     <div class="chezmoi" id="chezmoi"></div>`;
 
@@ -45,8 +53,10 @@ export function construireReglages() {
     const t = ev.target as HTMLInputElement;
     const k = t.name as keyof Params;
     if (!k) return;
-    const v = Number(t.value);
+    let v = Number(t.value);
     if (!Number.isFinite(v)) return;
+    if (k === 'enfants') v = Math.min(8, Math.max(0, Math.round(v)));
+    if (k === 'duree') v = Math.min(25, Math.max(5, Math.round(v)));
     (etat.params as any)[k] = v;
     const out = document.getElementById(`${k}-out`);
     if (out) out.textContent = k === 'surface' ? `${v} m²` : v ? `${entier(v)} km` : 'aucun';
@@ -58,9 +68,13 @@ export function construireReglages() {
     const groupe = b.parentElement!;
     const k = groupe.dataset.champ as keyof Params;
     const v = b.dataset.valeur;
-    (etat.params as any)[k] = v === 'true' ? true : v === 'false' ? false : v;
+    if (k === 'salaire2') {
+      // Mode « emplois locaux » : seul compte le fait que le conjoint travaille ou non.
+      etat.params.salaire2 = v === 'actif' ? (etat.params.salaire2 > 0 ? etat.params.salaire2 : DEFAUTS.salaire2) : 0;
+      $<HTMLInputElement>('salaire2').value = String(etat.params.salaire2);
+    } else (etat.params as any)[k] = v === 'true' ? true : v === 'false' ? false : v;
     groupe.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    if (k === 'salaireMode') majChampSalaire();
+    if (k === 'salaireMode' || k === 'menage') majChampSalaire();
     if (k === 'logement') {
       // Surface type ANIL de chaque bien de référence
       const s = b.dataset.valeur === 'mai' ? 90 : 45;
@@ -86,9 +100,13 @@ export function majHautOutils() {
 
 export function majChampSalaire() {
   const local = etat.params.salaireMode === 'local';
+  const couple = etat.params.menage === 'couple';
   $('bloc-salaire').hidden = local;
+  $('bloc-salaire2').hidden = local || !couple;
+  $('bloc-actif2').hidden = !local || !couple;
+  document.querySelectorAll('#bloc-actif2 button').forEach((x) => x.setAttribute('aria-pressed', String((x as HTMLElement).dataset.valeur === (etat.params.salaire2 > 0 ? 'actif' : 'inactif'))));
   $('aide-salaire').textContent = local
-    ? 'Chaque commune est calculée avec le salaire net mensuel moyen (équivalent temps plein) des emplois du privé qui y sont situés (Insee, Base Tous salariés). Sans valeur publiée pour la commune (secret statistique) : moyenne de l’intercommunalité, sinon du département, signalée comme telle.'
+    ? `Chaque commune est calculée avec le salaire net mensuel moyen (équivalent temps plein) des emplois du privé qui y sont situés (Insee, Base Tous salariés)${couple ? ', pour chaque adulte qui travaille' : ''}. Sans valeur publiée pour la commune (secret statistique) : moyenne de l’intercommunalité, sinon du département, signalée comme telle.`
     : '';
 }
 
@@ -106,10 +124,15 @@ export function planifierMaj() {
 export function majResume() {
   const p = etat.params;
   const type = p.logement === 'app' ? 'appartement' : 'maison';
-  const sal = p.salaireMode === 'local' ? '<b>salaire moyen local</b>' : `<b>${euros(p.salaire)}</b> net`;
-  $('resume').innerHTML = `${sal} · ${type} ${p.surface} m²${p.km ? ` · ${entier(p.km)} km` : ''}`;
-  const avec = p.salaireMode === 'local' ? 'Avec <strong>le salaire moyen de chaque commune</strong>' : `Avec <strong>${euros(p.salaire)} net par mois</strong>`;
-  $('dek').innerHTML = `${avec}, on ne vit pas de la même façon partout. La carte montre ce qu’il vous reste chaque mois, une fois payés l’impôt sur le revenu, le loyer, le carburant et les dépenses courantes.`;
+  const couple = p.menage === 'couple';
+  const deux = couple && p.salaire2 > 0;
+  const sal = p.salaireMode === 'local' ? `<b>salaire${deux ? 's' : ''} moyen${deux ? 's' : ''} local${deux ? 'aux' : ''}</b>` : `<b>${euros(p.salaire + (couple ? p.salaire2 : 0))}</b> net`;
+  const menage = couple || p.enfants ? ` · ${libelleMenage(p)}` : '';
+  $('resume').innerHTML = `${sal}${menage} · ${type} ${p.surface} m²${p.km ? ` · ${entier(p.km)} km` : ''}`;
+  const avec = p.salaireMode === 'local'
+    ? `Avec <strong>${deux ? 'deux salaires moyens' : 'le salaire moyen'} de chaque commune</strong>`
+    : `Avec <strong>${euros(p.salaire + (couple ? p.salaire2 : 0))} net par mois</strong>`;
+  $('dek').innerHTML = `${avec}${couple || p.enfants ? ` pour un ménage « ${libelleMenage(p)} »` : ''}, on ne vit pas de la même façon partout. La carte montre ce qu’il vous reste chaque mois, une fois payés l’impôt sur le revenu, le loyer, le carburant et les dépenses courantes.`;
   requestAnimationFrame(majHautOutils);
   const cm = $('chezmoi');
   cm.innerHTML = etat.chezMoi

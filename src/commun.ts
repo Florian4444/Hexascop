@@ -2,7 +2,10 @@
 // aucun accès au DOM ni au stockage local ici.
 import type { Params } from './calc';
 
-export const DEFAUTS: Params = { salaire: 2500, salaireMode: 'perso', logement: 'app', surface: 45, km: 0, carburant: 'gazole', conso: 6.5, panierBase: 1367, impot: true };
+export const DEFAUTS: Params = {
+  menage: 'seul', enfants: 0, salaire: 2500, salaire2: 2500, salaireMode: 'perso', logement: 'app', surface: 45, km: 0,
+  carburant: 'gazole', conso: 6.5, panierBase: 1367, impot: true, apport: 0, duree: 25,
+};
 
 /** Départements absents de DVF : Alsace-Moselle (livre foncier, géré à part) et Mayotte. */
 export const HORS_DVF = new Set(['57', '67', '68', '976']);

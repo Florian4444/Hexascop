@@ -74,62 +74,83 @@ async function readYear(file, bornes, stats) {
   return { ventes, months };
 }
 
+/** Médiane du prix au m² d'une liste de ventes, ou null sous le seuil de ventes. */
+const medianeSi = (pm2, min) => (pm2.length >= min ? Math.round(median(pm2)) : null);
+
 export async function loadDvf(src, mapCode) {
   const years = await listYears(src.index);
-  const last = years[years.length - 1];
-  const retained = [];
-  const allVentes = [];
   const stats = {
     mutations: 0, retenues: 0, exclu_nature: 0, exclu_sans_logement: 0, exclu_multi_logements: 0,
     exclu_activite: 0, exclu_incomplet: 0, exclu_surface: 0, exclu_prix: 0, mutations_non_contigues: 0,
     codes_non_rattaches: 0, exemples_non_rattaches: {},
   };
-  // Deux dernières années complètes (12 mois présents).
-  for (let y = last; y >= years[0] && retained.length < 2; y--) {
+  // Toutes les années complètes (12 mois présents) : les deux dernières donnent les prix actuels,
+  // les deux premières la période de comparaison pour l'évolution, chacune une série annuelle.
+  const parAnnee = new Map(); // année → ventes
+  const statsAnnees = new Map();
+  for (const y of years) {
     const file = await download(src.fichier_annuel.replace('{annee}', y), `dvf/dvf-${y}.csv.gz`);
     log(`DVF ${y} : lecture…`);
-    const { ventes, months } = await readYear(file, src.bornes, stats);
+    const statsAnnee = Object.fromEntries(Object.keys(stats).filter((k) => typeof stats[k] === 'number').map((k) => [k, 0]));
+    const { ventes, months } = await readYear(file, src.bornes, statsAnnee);
     if (months.size < 12 || ![...months].some((m) => m.endsWith('-12'))) {
       warn(`DVF ${y} incomplet (${months.size} mois) : ignoré`);
       continue;
     }
-    retained.push(y);
-    for (const v of ventes) allVentes.push(v);
+    parAnnee.set(y, ventes);
+    statsAnnees.set(y, statsAnnee);
   }
-  retained.sort();
+  const completes = [...parAnnee.keys()].sort();
+  const retained = completes.slice(-2);
+  const debut = completes.length >= 4 ? completes.slice(0, 2) : null;
+  // Les statistiques d'exclusion décrivent les deux années retenues.
+  for (const y of retained) for (const [k, v] of Object.entries(statsAnnees.get(y))) stats[k] += v;
 
-  const byCom = new Map(); // code → {Appartement: [], Maison: []}
+  const TYPE = { Appartement: 'app', Maison: 'mai' };
+  const vide = () => ({ app: { pm2: [], valeur: [], surface: [], debut: [], annees: {} }, mai: { pm2: [], valeur: [], surface: [], debut: [], annees: {} } });
+  const byCom = new Map();
   const byDep = new Map();
-  for (const [code0, type, pm2, valeur, surface] of allVentes) {
-    const code = mapCode(code0);
-    if (!code) {
-      stats.codes_non_rattaches++;
-      stats.exemples_non_rattaches[code0] = (stats.exemples_non_rattaches[code0] ?? 0) + 1;
-      continue;
+  for (const y of completes) {
+    const recente = retained.includes(y);
+    const ancienne = debut?.includes(y);
+    for (const [code0, type, pm2, valeur, surface] of parAnnee.get(y)) {
+      const code = mapCode(code0);
+      if (!code) {
+        if (recente) {
+          stats.codes_non_rattaches++;
+          stats.exemples_non_rattaches[code0] = (stats.exemples_non_rattaches[code0] ?? 0) + 1;
+        }
+        continue;
+      }
+      const dep = code.startsWith('97') ? code.slice(0, 3) : code.slice(0, 2);
+      for (const [m, k] of [[byCom, code], [byDep, dep]]) {
+        if (!m.has(k)) m.set(k, vide());
+        const t = m.get(k)[TYPE[type]];
+        (t.annees[y] ??= []).push(pm2);
+        if (recente) { t.pm2.push(pm2); t.valeur.push(valeur); t.surface.push(surface); }
+        if (ancienne) t.debut.push(pm2);
+      }
     }
-    const vide = () => ({ Appartement: [[], [], []], Maison: [[], [], []] });
-    if (!byCom.has(code)) byCom.set(code, vide());
-    const c = byCom.get(code)[type];
-    c[0].push(pm2); c[1].push(valeur); c[2].push(surface);
-    const dep = code.startsWith('97') ? code.slice(0, 3) : code.slice(0, 2);
-    if (!byDep.has(dep)) byDep.set(dep, vide());
-    const d = byDep.get(dep)[type];
-    d[0].push(pm2); d[1].push(valeur); d[2].push(surface);
   }
-  // Médianes du prix au m², du prix du bien entier et de sa surface (chacune calculée séparément).
-  const summarize = ([pm2, valeur, surface]) => {
-    const ok = pm2.length >= src.min_ventes;
+  // Médianes du prix au m², du prix du bien entier et de sa surface (chacune calculée séparément),
+  // évolution entre les deux premières et les deux dernières années, série annuelle [année, médiane, ventes].
+  const summarize = (t) => {
+    const ok = t.pm2.length >= src.min_ventes;
+    const med = medianeSi(t.pm2, src.min_ventes);
+    const avant = debut ? medianeSi(t.debut, src.min_ventes) : null;
     return {
-      n: pm2.length,
-      med: ok ? Math.round(median(pm2)) : null,
-      prix: ok ? Math.round(median(valeur) / 1000) * 1000 : null,
-      surf: ok ? Math.round(median(surface)) : null,
+      n: t.pm2.length,
+      med,
+      prix: ok ? Math.round(median(t.valeur) / 1000) * 1000 : null,
+      surf: ok ? Math.round(median(t.surface)) : null,
+      evol: med != null && avant != null ? Math.round((med / avant - 1) * 1000) / 10 : null,
+      serie: completes.map((y) => [y, medianeSi(t.annees[y] ?? [], src.min_ventes), (t.annees[y] ?? []).length]),
     };
   };
   const communes = new Map();
-  for (const [code, t] of byCom) communes.set(code, { app: summarize(t.Appartement), mai: summarize(t.Maison) });
+  for (const [code, t] of byCom) communes.set(code, { app: summarize(t.app), mai: summarize(t.mai) });
   const departements = new Map();
-  for (const [dep, t] of byDep) departements.set(dep, { app: summarize(t.Appartement), mai: summarize(t.Maison) });
-  log(`DVF : années ${retained.join(', ')}, ${stats.retenues} ventes retenues sur ${stats.mutations} mutations`);
-  return { communes, departements, annees: retained, stats };
+  for (const [dep, t] of byDep) departements.set(dep, { app: summarize(t.app), mai: summarize(t.mai) });
+  log(`DVF : années ${retained.join(', ')} (évolution depuis ${debut?.join('-') ?? '—'}), ${stats.retenues} ventes retenues`);
+  return { communes, departements, annees: retained, debut, toutes: completes, stats };
 }

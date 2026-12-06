@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ABATTEMENT, brutDepuisNet, impotAnnuel, impotApresDecote, impotBareme, impotMensuel, netImposable, prelevementsSalarie } from '../src/impot';
+import { ABATTEMENT, brutDepuisNet, impotAnnuel, impotAnnuelFoyer, impotApresDecote, impotBareme, impotBrutFoyer, impotFoyer, impotMensuel, impotMensuelFoyer, netImposable, partsFoyer, prelevementsSalarie } from '../src/impot';
 
 describe('barème 2026 (revenus 2025), une part', () => {
   it('ne taxe pas la première tranche', () => {
@@ -67,5 +67,48 @@ describe('impôt mensuel', () => {
   });
   it('est le douzième de l’impôt annuel', () => {
     expect(impotMensuel(3_000)).toBeCloseTo(impotAnnuel(netImposable(3_000) * 12) / 12, 6);
+  });
+});
+
+describe('foyer : parts, plafonnement et décote (exemples de Service-Public.fr, F34328 et F2705)', () => {
+  it('compte les parts', () => {
+    expect(partsFoyer({ couple: false, enfants: 0 }).parts).toBe(1);
+    expect(partsFoyer({ couple: true, enfants: 0 }).parts).toBe(2);
+    expect(partsFoyer({ couple: true, enfants: 1 }).parts).toBe(2.5);
+    expect(partsFoyer({ couple: true, enfants: 2 }).parts).toBe(3);
+    expect(partsFoyer({ couple: true, enfants: 3 }).parts).toBe(4);
+    expect(partsFoyer({ couple: true, enfants: 4 }).parts).toBe(5);
+    expect(partsFoyer({ couple: false, enfants: 1 }).parts).toBe(2); // ½ part de parent isolé
+  });
+  it('couple sans enfant, 60 000 € : 4 207,98 €', () => {
+    expect(impotFoyer(60_000, { couple: true, enfants: 0 })).toBeCloseTo(4207.98, 2);
+  });
+  it('couple avec 1 enfant, 60 000 € : 3 410 €', () => {
+    expect(impotFoyer(60_000, { couple: true, enfants: 1 })).toBeCloseTo(3410, 0);
+  });
+  it('couple avec 1 enfant, 80 000 € : plafonnement (avantage limité à 1 807 €)', () => {
+    const sans = impotFoyer(80_000, { couple: true, enfants: 0 });
+    expect(sans - impotFoyer(80_000, { couple: true, enfants: 1 })).toBeCloseTo(1807, 0);
+  });
+  it('parent isolé avec 1 enfant, 30 000 € : impôt brut 748 €', () => {
+    expect(impotBrutFoyer(30_000, { couple: false, enfants: 1 })).toBeCloseTo(748, 0);
+  });
+  it('parent isolé : avantage de la première part limité à 4 262 €', () => {
+    const sans = impotFoyer(150_000, { couple: false, enfants: 0 });
+    expect(sans - impotFoyer(150_000, { couple: false, enfants: 1 })).toBeCloseTo(4262, 0);
+  });
+  it('décote d’un couple : 1 483 € − 45,25 % de l’impôt brut (exemple : 2 800 € → 2 584 €)', () => {
+    expect(impotApresDecote(2800, true)).toBeCloseTo(2584, 0);
+    expect(impotApresDecote(3300, true)).toBe(3300);
+  });
+  it('une personne seule sans enfant retrouve le calcul à une part', () => {
+    expect(impotMensuelFoyer([2500], { couple: false, enfants: 0 })).toBe(impotMensuel(2500));
+    expect(impotAnnuelFoyer([30_000], { couple: false, enfants: 0 })).toBeCloseTo(impotAnnuel(30_000), 6);
+  });
+  it('hors décote, un couple à deux salaires égaux paie le double d’une personne seule', () => {
+    expect(impotMensuelFoyer([4000, 4000], { couple: true, enfants: 0 })).toBeCloseTo(2 * impotMensuel(4000), 6);
+  });
+  it('la décote d’un couple est moins favorable que deux décotes individuelles', () => {
+    expect(impotMensuelFoyer([2500, 2500], { couple: true, enfants: 0 })).toBeGreaterThan(2 * impotMensuel(2500));
   });
 });

@@ -20,6 +20,8 @@ export interface Meta {
   revenu_france: number | null;
   salaire_france: number | null;
   couverture?: { tfpb: number };
+  /** Taux moyen des crédits nouveaux à l'habitat (Banque de France) et règle du HCSF. Absent des données antérieures. */
+  credit?: { taux: number; mois: string; serie: [string, number][]; taux_effort_max: number; duree_max_ans: number };
   panier: {
     zones: Record<string, Zone>;
     enquete: string;
@@ -38,6 +40,9 @@ export interface Departement {
   achat: {
     app: number | null; app_n: number; mai: number | null; mai_n: number;
     app_prix?: number | null; mai_prix?: number | null; app_surf?: number | null; mai_surf?: number | null;
+    /** Évolution du prix médian au m² (%) et série annuelle [année, médiane, ventes]. */
+    app_evol?: number | null; mai_evol?: number | null;
+    app_serie?: SerieDvf | null; mai_serie?: SerieDvf | null;
   };
   revenu: number | null;
   salaire: number | null;
@@ -45,6 +50,9 @@ export interface Departement {
   zones: Record<string, number>;
   tfpb: number | null;
 }
+
+/** Série annuelle DVF : [année, prix médian au m² (null sous le seuil de ventes), nombre de ventes]. */
+export type SerieDvf = [number, number | null, number][];
 
 /** Données communales en colonnes (une entrée par commune, même indice partout). */
 export interface Communes {
@@ -68,6 +76,12 @@ export interface Communes {
   pm: (number | null)[];
   pva: (number | null)[];
   pvm: (number | null)[];
+  /** Évolution du prix médian au m² entre les deux premières et les deux dernières années DVF (%). */
+  eva: (number | null)[];
+  evm: (number | null)[];
+  /** Ventes retenues sur les deux dernières années. */
+  nva: (number | null)[];
+  nvm: (number | null)[];
   rev: (number | null)[];
   sal: (number | null)[];
   salx: (number | null)[];
@@ -85,7 +99,7 @@ export type CommunesBrutes = Omit<Communes, 'code'> & { v: number; cs: number[];
  * présentes dans `Communes` qu'une fois leur groupe chargé par `chargerGroupes`.
  */
 export const GROUPES = {
-  ventes: ['pa', 'pm', 'pva', 'pvm'],
+  ventes: ['pa', 'pm', 'pva', 'pvm', 'eva', 'evm', 'nva', 'nvm'],
   revenus: ['rev'],
   salaires: ['sal', 'salx'],
   appartements: ['la', 'fa'],
@@ -162,7 +176,7 @@ export function loadCommuneShapes(dep: string): Promise<Shapes> {
 export type LoyerDetail = [pred: number, lwr: number, upr: number, r2: number, nbobs: number, niveau: 'c' | 'e' | 'm' | string];
 export interface DetailCommune {
   l: Partial<Record<'app' | 'app12' | 'app3' | 'mai', LoyerDetail | null>> | null;
-  v: { app: number; mai: number; sa?: number | null; sm?: number | null } | null;
+  v: { app: number; mai: number; sa?: number | null; sm?: number | null; ea?: SerieDvf | null; em?: SerieDvf | null } | null;
   rn: string | null;
   ep: [code: string, nom: string | null, salaire: number | null] | null;
   tf: { commune: number | null; interco: number | null; total: number | null; niveau?: string } | null;

@@ -12,6 +12,7 @@ import {
 import { loadZonageAbc, loadZonesTendues, loadEncadrement } from './steps/zonages.js';
 import { loadLoyers, FRAGILITE } from './steps/loyers.js';
 import { loadDvf } from './steps/dvf.js';
+import { loadCredit } from './steps/credit.js';
 import { loadFilosofi, loadCarburants, loadRei, loadSalaires } from './steps/autres.js';
 import { buildGeo } from './steps/geo.js';
 
@@ -43,6 +44,7 @@ async function main() {
   const { loyers, meta: loyersMeta } = await loadLoyers(sources.anil_loyers);
   const mapDvf = makeCodeMapper(events, validCodes, '2025-01-01');
   const dvf = await loadDvf(sources.dvf, mapDvf);
+  const credit = await loadCredit(sources.credit_habitat);
   const filosofi = await loadFilosofi(sources.filosofi);
   const carb = await loadCarburants(sources.carburants);
   const rei = await loadRei(sources.rei);
@@ -92,7 +94,7 @@ async function main() {
       pop: pop.get(code) ?? null,
       zone: zoneOf(code, dep),
       loyers: Object.fromEntries(Object.keys(loyers).map((k) => [k, loyers[k].get(code) ?? null])),
-      achat: dvf.communes.get(code) ?? { app: { n: 0, med: null, prix: null, surf: null }, mai: { n: 0, med: null, prix: null, surf: null } },
+      achat: dvf.communes.get(code) ?? { app: { n: 0, med: null, prix: null, surf: null, evol: null, serie: null }, mai: { n: 0, med: null, prix: null, surf: null, evol: null, serie: null } },
       revenu, revenuNote,
       salaire: salCommune, salaireEpci: salEpci, epci, epciNom: epci ? sal.nomEpci.get(epci) ?? null : null,
       carburant: c ? { gazole: c.gazole, e10: c.e10, sp95: c.sp95 } : null,
@@ -125,7 +127,7 @@ async function main() {
     champs: {
       la: 'loyer appartement toutes typologies (€/m² cc)', la12: 'loyer T1-T2', la3: 'loyer T3+', lm: 'loyer maison',
       fa: 'fragilité ANIL (bits : 1 R² < 0,5 ; 2 < 30 obs. ; 4 IP large)',
-      pa: 'prix médian appartement (€/m²)', pm: 'prix médian maison (€/m²)', pva: 'prix médian d’un appartement vendu (€)', pvm: 'prix médian d’une maison vendue (€)', rev: 'niveau de vie médian (€/an)', sal: 'salaire net mensuel moyen EQTP de la commune (€)', salx: 'à défaut, celui de l’intercommunalité (€)',
+      pa: 'prix médian appartement (€/m²)', pm: 'prix médian maison (€/m²)', pva: 'prix médian d’un appartement vendu (€)', pvm: 'prix médian d’une maison vendue (€)', eva: 'évolution du prix médian au m² des appartements (%)', evm: 'idem, maisons (%)', nva: 'ventes d’appartements retenues sur la période', nvm: 'idem, maisons', rev: 'niveau de vie médian (€/an)', sal: 'salaire net mensuel moyen EQTP de la commune (€)', salx: 'à défaut, celui de l’intercommunalité (€)',
       z: 'indice de zone panier',
       zabc: `zonage A/B/C : indice dans ${JSON.stringify(sources.zonage_abc.zones)}`, zt: 'zone tendue (1) ou non (0)', enc: 'encadrement des loyers : 0 non, 1 toute la commune, 2 une partie',
       cs: 'code Insee = dep + suffixe sur 5 − longueur(dep) chiffres ; suffixe en écart avec la commune précédente du même département (sinon valeur absolue)',
@@ -151,6 +153,10 @@ async function main() {
     pm: col((c) => c.achat.mai.med),
     pva: col((c) => c.achat.app.prix),
     pvm: col((c) => c.achat.mai.prix),
+    eva: col((c) => c.achat.app.evol),
+    evm: col((c) => c.achat.mai.evol),
+    nva: col((c) => c.achat.app.n || null),
+    nvm: col((c) => c.achat.mai.n || null),
     rev: col((c) => c.revenu),
     sal: col((c) => c.salaire),
     salx: col((c) => (c.salaire == null ? c.salaireEpci : null)),
@@ -172,7 +178,7 @@ async function main() {
     const L = (l) => (l ? [l.pred, l.lwr, l.upr, l.r2, l.nbobs, l.niveau] : null);
     byDep.get(c.dep)[c.code] = {
       l: { app: L(c.loyers.app), app12: L(c.loyers.app12), app3: L(c.loyers.app3), mai: L(c.loyers.mai) },
-      v: { app: c.achat.app.n, mai: c.achat.mai.n, sa: c.achat.app.surf, sm: c.achat.mai.surf },
+      v: { app: c.achat.app.n, mai: c.achat.mai.n, sa: c.achat.app.surf, sm: c.achat.mai.surf, ea: c.achat.app.serie, em: c.achat.mai.serie },
       rn: c.revenuNote,
       ep: c.epci ? [c.epci, c.epciNom, c.salaireEpci] : null,
       tf: c.tfpb,
@@ -201,6 +207,7 @@ async function main() {
       achat: {
         app: dv?.app.med ?? null, app_n: dv?.app.n ?? 0, mai: dv?.mai.med ?? null, mai_n: dv?.mai.n ?? 0,
         app_prix: dv?.app.prix ?? null, mai_prix: dv?.mai.prix ?? null, app_surf: dv?.app.surf ?? null, mai_surf: dv?.mai.surf ?? null,
+        app_evol: dv?.app.evol ?? null, mai_evol: dv?.mai.evol ?? null, app_serie: dv?.app.serie ?? null, mai_serie: dv?.mai.serie ?? null,
       },
       revenu: filosofi.departements.get(dep) ?? null,
       salaire: sal.departements.get(dep) ?? null,
@@ -215,7 +222,7 @@ async function main() {
     genere_le: new Date().toISOString(),
     sources: {
       loyers: { ...pick(sources.anil_loyers, ['titre', 'producteur', 'page', 'mention', 'geographie']), fichiers: loyersMeta, fragilite: FRAGILITE },
-      achat: { ...pick(sources.dvf, ['titre', 'producteur', 'page', 'min_ventes', 'bornes']), annees: dvf.annees, regle: 'Mutations de type « Vente » portant sur un seul logement (maison ou appartement), sans local d\'activité ; prix = valeur foncière / surface réelle bâtie.' },
+      achat: { ...pick(sources.dvf, ['titre', 'producteur', 'page', 'min_ventes', 'bornes']), annees: dvf.annees, debut: dvf.debut, toutes: dvf.toutes, regle: 'Mutations de type « Vente » portant sur un seul logement (maison ou appartement), sans local d\'activité ; prix = valeur foncière / surface réelle bâtie.' },
       revenu: pick(sources.filosofi, ['titre', 'producteur', 'page', 'libelle', 'geographie']),
       salaires: { ...pick(sources.salaires, ['titre', 'producteur', 'page', 'page_fichier', 'fichier', 'libelle', 'epci_page']), annee: sal.annee },
       carburants: { ...pick(sources.carburants, ['titre', 'producteur', 'page', 'fraicheur_jours']), date: carb.date, depuis: carb.limite },
@@ -226,7 +233,10 @@ async function main() {
       zonage_abc: { ...pick(sources.zonage_abc, ['titre', 'producteur', 'page', 'definition', 'zones']), vigueur: zabc.vigueur },
       zones_tendues: { ...pick(sources.zones_tendues, ['titre', 'producteur', 'page', 'definition', 'simulateur']), rattaches: zt.rattaches },
       encadrement: enc.meta,
+      credit: pick(sources.credit_habitat, ['titre', 'producteur', 'page', 'serie']),
+      hcsf: pick(sources.hcsf, ['titre', 'producteur', 'page', 'regle']),
     },
+    credit: { taux: credit.dernier.taux, mois: credit.dernier.mois, serie: credit.serie.map((o) => [o.mois, o.taux]), taux_effort_max: sources.hcsf.taux_effort_max, duree_max_ans: sources.hcsf.duree_max_ans },
     panier,
     revenu_france: filosofi.france,
     salaire_france: sal.france,
@@ -263,6 +273,8 @@ function buildReport({ communes, dvf, carb, rei, filosofi }) {
     ['Prix d\'achat maison (≥ 10 ventes)', (c) => c.achat.mai.med != null],
     ['Prix médian d\'un appartement vendu', (c) => c.achat.app.prix != null],
     ['Prix médian d\'une maison vendue', (c) => c.achat.mai.prix != null],
+    ['Évolution du prix des appartements', (c) => c.achat.app.evol != null],
+    ['Évolution du prix des maisons', (c) => c.achat.mai.evol != null],
     ['Revenu médian (Filosofi 2023)', (c) => c.revenu != null],
     ['Salaire moyen EQTP de la commune (BTS)', (c) => c.salaire != null],
     ['Salaire moyen : commune ou intercommunalité', (c) => c.salaire != null || c.salaireEpci != null],
@@ -300,7 +312,7 @@ function buildReport({ communes, dvf, carb, rei, filosofi }) {
   }
   const s = dvf.stats;
   out.push('', '## DVF : détail du filtrage',
-    `Années retenues : ${dvf.annees.join(' et ')}. Mutations lues : ${fmt(s.mutations)} ; ventes retenues : ${fmt(s.retenues)}.`,
+    `Années retenues : ${dvf.annees.join(' et ')} ; évolution mesurée depuis ${dvf.debut?.join(' et ') ?? '— (moins de quatre années complètes)'} ; séries annuelles ${dvf.toutes.join(', ')}. Mutations lues : ${fmt(s.mutations)} ; ventes retenues : ${fmt(s.retenues)}.`,
     `Exclusions : nature autre que vente ${fmt(s.exclu_nature)} · sans logement ${fmt(s.exclu_sans_logement)} · plusieurs logements ${fmt(s.exclu_multi_logements)} · avec local d'activité ${fmt(s.exclu_activite)} · incomplètes ${fmt(s.exclu_incomplet)} · surface hors bornes ${fmt(s.exclu_surface)} · prix au m² hors bornes ${fmt(s.exclu_prix)}.`,
     `Ventes dont le code commune n'existe pas en géographie 2025 (non rattachées) : ${fmt(s.codes_non_rattaches)} — codes : ${Object.entries(s.exemples_non_rattaches).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([c, n]) => `${c} (${n})`).join(', ')}. Mutations non contiguës dans le fichier : ${fmt(s.mutations_non_contigues)}.`,
     '', `Carburants : prix au ${carb.date}, relevés postérieurs au ${carb.limite} uniquement. REI : millésime ${rei.annee}. Filosofi : niveau de vie médian France métropolitaine ${fmt(filosofi.france)} €/an.`);

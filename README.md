@@ -10,9 +10,10 @@ par exemple [Bordeaux](https://florian4444.github.io/Hexascop/commune/bordeaux-3
 
 ![Carte de l'Île-de-France, fiche de Bussy-Saint-Georges ouverte](captures/carte-2d.png)
 
-**reste à vivre = salaire net − impôt sur le revenu − loyer − carburant − dépenses courantes ajustées par zone**
+**reste à vivre = salaires nets du ménage − impôt sur le revenu − loyer − carburant − dépenses courantes ajustées par zone et par taille de ménage**
 
-Le salaire est le vôtre, ou le salaire net moyen du lieu (Insee, Base Tous salariés). La page « Méthode et sources »
+Le ménage est une personne seule ou un couple, avec ou sans enfants. Les salaires sont les vôtres, ou le salaire net moyen du lieu
+(Insee, Base Tous salariés). La carte donne aussi la capacité d'achat immobilier (règle du HCSF, taux moyen de la Banque de France). La page « Méthode et sources »
 de l'application détaille chaque hypothèse, la couverture réelle des données et les limites.
 
 ## Données
@@ -21,7 +22,10 @@ Uniquement des données ouvertes. Une donnée manquante s'affiche « donnée ind
 
 - **Loyers** : carte des loyers 2025 (ANIL, ministère de la Transition écologique). Estimations ANIL, à partir des données du Groupe
   SeLoger et de leboncoin.
-- **Prix de vente** : DVF, demandes de valeurs foncières 2024-2025 (DGFiP, Etalab).
+- **Prix de vente** : DVF, demandes de valeurs foncières (DGFiP, Etalab) : prix des deux dernières années, évolution depuis les
+  deux premières années publiées, ventes par an.
+- **Crédit immobilier** : taux moyen des crédits nouveaux à l'habitat (Banque de France, série MIR diffusée par la BCE) ; règle
+  d'octroi du Haut Conseil de stabilité financière (35 % des revenus, 25 ans).
 - **Salaires** : Insee, Base Tous salariés 2024.
 - **Revenus** : Insee, Filosofi 2023. **Écarts de prix par zone** : Insee, écarts de prix 2022. **Unités urbaines** : Insee.
 - **Carburants** : prix-carburants.gouv.fr.

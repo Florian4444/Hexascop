@@ -141,5 +141,20 @@
     "liste": "PlusDe50000",
     "definition": "Communes des zones d'urbanisation continue de plus de 50 000 habitants listées par le décret n° 2013-392 modifié (dernière modification : décret n° 2023-822 du 25 août 2023). C'est la liste qu'utilise le simulateur officiel de Service-Public.fr. Selon ce simulateur, la zone détermine, pour un logement loué, le droit du locataire à un préavis d'un mois (logement vide) et l'application de l'encadrement des loyers.",
     "simulateur": "https://www.service-public.fr/particuliers/vosdroits/R49131"
+  },
+  "credit_habitat": {
+    "titre": "Taux d'intérêt des crédits nouveaux à l'habitat aux ménages (France, taux annuel moyen, toutes durées de fixation)",
+    "producteur": "Banque de France (statistiques MIR des taux d'intérêt bancaires), diffusées par la Banque centrale européenne",
+    "page": "https://data.ecb.europa.eu/data/datasets/MIR/MIR.M.FR.B.A2C.A.R.A.2250.EUR.N",
+    "url": "https://data-api.ecb.europa.eu/service/data/MIR/M.FR.B.A2C.A.R.A.2250.EUR.N?lastNObservations=36&format=csvdata",
+    "serie": "MIR.M.FR.B.A2C.A.R.A.2250.EUR.N"
+  },
+  "hcsf": {
+    "titre": "Décision n° D-HCSF-2021-7 du 29 septembre 2021 du Haut Conseil de stabilité financière (conditions d'octroi des crédits immobiliers), foire aux questions",
+    "producteur": "Haut Conseil de stabilité financière",
+    "page": "https://www.economie.gouv.fr/files/files/directions_services/hcsf/HCSF_FAQ_decisions_octroi_credits_immobiliers.pdf",
+    "taux_effort_max": 0.35,
+    "duree_max_ans": 25,
+    "regle": "Taux d'effort (charges d'emprunt, assurance comprise, rapportées aux revenus nets avant impôt) d'au plus 35 % et durée d'au plus 25 ans ; les banques peuvent y déroger pour 20 % de leur production trimestrielle."
   }
 }
