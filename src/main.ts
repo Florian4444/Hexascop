@@ -15,6 +15,7 @@ import { renduFiche } from './fiche';
 import { renduComparateur } from './comparateur';
 import { renduClassements, optionsClassement } from './classements';
 import { renduMethode } from './methode';
+import { lireUrl, ecrireUrl, type EtatUrl, type Vue } from './url';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const mobile = () => window.innerWidth < 720;
@@ -252,6 +253,7 @@ function planifierMaj() {
   maj = requestAnimationFrame(() => {
     localStorage.setItem('ccvi-params', JSON.stringify(etat.params));
     majValeurs();
+    synchroniserUrl();
   });
 }
 
@@ -280,7 +282,7 @@ function definirChezMoi(c: { code: string; nom: string } | null) {
 function construireOutils() {
   const sel = $<HTMLSelectElement>('indicateur');
   sel.innerHTML = optionsIndicateurs(etat.indicateur);
-  sel.addEventListener('change', () => { etat.indicateur = sel.value as IndicateurId; majValeurs(); });
+  sel.addEventListener('change', () => { etat.indicateur = sel.value as IndicateurId; majValeurs(); synchroniserUrl(); });
   brancherRecherche($<HTMLInputElement>('recherche'), $('suggestions'), (i) => ouvrirFiche(i, true));
   $('btn-classements').addEventListener('click', () => ouvrirTiroir({ type: 'classements' }));
   const ouvrirMethode = () => { $('methode-contenu').innerHTML = renduMethode(); $<HTMLDialogElement>('methode').showModal(); };
@@ -389,6 +391,38 @@ type ContenuTiroir = { type: 'fiche'; i: number } | { type: 'comparateur'; a: nu
 let tiroir: ContenuTiroir | null = null;
 let jetonFiche = 0;
 
+// ——— Adresse (URL) : réglages, indicateur et panneau ouvert ———
+let appliqueUrl = false;
+function vueCourante(): Vue {
+  const code = (i: number | null) => (i == null || !etat.communes ? null : etat.communes.code[i]);
+  if (!tiroir) return { type: 'aucune' };
+  if (tiroir.type === 'fiche') return { type: 'fiche', code: code(tiroir.i)! };
+  if (tiroir.type === 'comparateur') return { type: 'comparateur', a: code(tiroir.a), b: code(tiroir.b) };
+  return { type: 'classements' };
+}
+/** Écrit l'état courant dans l'adresse ; `etape` ajoute une entrée à l'historique (bouton Retour). */
+function synchroniserUrl(etape = false) {
+  if (appliqueUrl || !etat.communes) return;
+  ecrireUrl(etat.params, etat.indicateur, vueCourante(), etape);
+}
+/** Ouvre le panneau décrit par l'adresse (au chargement, ou au retour arrière). */
+function appliquerVue(v: Vue, voler: boolean) {
+  appliqueUrl = true;
+  const i = (code: string | null) => (code == null ? null : etat.idx.get(code) ?? null);
+  if (v.type === 'fiche' && i(v.code) != null) ouvrirFiche(i(v.code)!, voler);
+  else if (v.type === 'comparateur' && i(v.a) != null) ouvrirTiroir({ type: 'comparateur', a: i(v.a), b: i(v.b) });
+  else if (v.type === 'classements') ouvrirTiroir({ type: 'classements' });
+  else if (tiroir) fermerTiroir();
+  appliqueUrl = false;
+}
+function appliquerIndicateur(u: EtatUrl) {
+  const ind = u.indicateur ?? 'rav';
+  if (ind === etat.indicateur) return;
+  etat.indicateur = ind;
+  $<HTMLSelectElement>('indicateur').value = ind;
+  majValeurs();
+}
+
 /** Sur mobile, le tiroir s'ouvre à mi-hauteur (la commune reste visible au-dessus) et se déplie par sa poignée. */
 let tiroirDeplie = false;
 function deplierTiroir(v: boolean) {
@@ -411,6 +445,7 @@ function ouvrirTiroir(c: ContenuTiroir) {
   $('infobulle').hidden = true;
   rafraichirTiroir(true);
   carte.map.setPadding(margesCarte());
+  synchroniserUrl(true);
 }
 
 function fermerTiroir() {
@@ -419,6 +454,7 @@ function fermerTiroir() {
   document.body.classList.remove('tiroir-ouvert', 'tiroir-large');
   carte.setSelection([]);
   carte.map.setPadding(margesCarte());
+  synchroniserUrl(true);
 }
 
 function largeurTiroir() {
@@ -447,8 +483,8 @@ async function rafraichirTiroir(focus = false) {
       : loadDetail(c.dep[i]).then((d) => d[c.code[i]] ?? null).catch(() => null)))) as [DetailCommune | null, DetailCommune | null];
     if (jeton !== jetonFiche || tiroir !== t) return;
     zone.innerHTML = renduComparateur(t.a, t.b, largeurTiroir(), det);
-    brancherRecherche($<HTMLInputElement>('cmp-a'), $('cmp-a-liste'), (i) => { t.a = i; rafraichirTiroir(); });
-    brancherRecherche($<HTMLInputElement>('cmp-b'), $('cmp-b-liste'), (i) => { t.b = i; rafraichirTiroir(); });
+    brancherRecherche($<HTMLInputElement>('cmp-a'), $('cmp-a-liste'), (i) => { t.a = i; rafraichirTiroir(); synchroniserUrl(); });
+    brancherRecherche($<HTMLInputElement>('cmp-b'), $('cmp-b-liste'), (i) => { t.b = i; rafraichirTiroir(); synchroniserUrl(); });
     carte.setSelection([t.a, t.b].filter((x): x is number => x != null).map((x) => etat.communes!.code[x]));
     if (focus && t.b == null) $<HTMLInputElement>('cmp-b').focus();
   } else {
@@ -496,7 +532,7 @@ function brancherTiroir() {
         ouvrirTiroir({ type: 'comparateur', a: cm != null && cm !== i ? cm : i, b: cm != null && cm !== i ? i : null });
       }
     } else if (tiroir?.type === 'comparateur') {
-      if (action === 'inverser') { [tiroir.a, tiroir.b] = [tiroir.b, tiroir.a]; rafraichirTiroir(); }
+      if (action === 'inverser') { [tiroir.a, tiroir.b] = [tiroir.b, tiroir.a]; rafraichirTiroir(); synchroniserUrl(); }
     } else if (tiroir?.type === 'classements') {
       const li = t.closest('button[data-i]') as HTMLElement | null;
       if (li) { ouvrirFiche(Number(li.dataset.i), true); return; }
@@ -564,6 +600,10 @@ function construireOutremer() {
 
 // ——— Démarrage ———
 async function demarrer() {
+  // L'adresse prime sur les réglages enregistrés : un lien partagé s'ouvre tel qu'il a été copié.
+  const depuisUrl = lireUrl();
+  Object.assign(etat.params, depuisUrl.params);
+  if (depuisUrl.indicateur) etat.indicateur = depuisUrl.indicateur;
   construireReglages();
   construireOutremer();
   construireOutils();
@@ -571,7 +611,7 @@ async function demarrer() {
   brancherLegende();
   const [m, d, shapes] = await Promise.all([loadMeta(), loadDepartements(), loadDepShapes(), carte.init()]);
   etat.meta = m;
-  if (!localStorage.getItem('ccvi-params')) etat.params.panierBase = m.panier.base_par_defaut.valeur_mensuelle_eur;
+  if (!localStorage.getItem('ccvi-params') && depuisUrl.params.panierBase == null) etat.params.panierBase = m.panier.base_par_defaut.valeur_mensuelle_eur;
   $<HTMLInputElement>('panierBase').value = String(etat.params.panierBase);
   etat.deps = d;
   etat.depByCode = new Map(d.map((x) => [x.code, x]));
@@ -601,6 +641,13 @@ async function demarrer() {
   if (r.value && document.activeElement === r) r.dispatchEvent(new Event('input'));
   (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200)))(() => construireIndex());
   if (carte.zoom >= SEUIL_ZOOM_COMMUNES - 0.4) chargerCommunesVisibles(carte.zoneUtile());
+  appliquerVue(depuisUrl.vue, true);
+  synchroniserUrl();
+  window.addEventListener('popstate', () => {
+    const u = lireUrl();
+    appliquerIndicateur(u);
+    appliquerVue(u.vue, true);
+  });
   if (import.meta.env.DEV || location.search.includes('mesure')) (window as any).__app = { etat, ouvrirFiche, ouvrirTiroir };
 }
 

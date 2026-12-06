@@ -1,0 +1,82 @@
+// État de l'application dans l'adresse : réglages, indicateur et panneau ouvert, pour partager un lien
+// et revenir en arrière avec le bouton du navigateur. Seules les valeurs différentes des défauts sont écrites.
+import type { Params } from './calc';
+import { DEFAUTS, type IndicateurId } from './etat';
+import { INDICATEURS } from './indicateurs';
+
+export type Vue =
+  | { type: 'aucune' }
+  | { type: 'fiche'; code: string }
+  | { type: 'comparateur'; a: string | null; b: string | null }
+  | { type: 'classements' };
+
+export interface EtatUrl {
+  params: Partial<Params>;
+  indicateur: IndicateurId | null;
+  vue: Vue;
+}
+
+type Champ = { cle: string; lire: (v: string) => unknown; ecrire: (v: any) => string };
+const nombre = (min: number, max: number): Champ['lire'] => (v) => {
+  const n = Number(v.replace(',', '.'));
+  return Number.isFinite(n) && n >= min && n <= max ? n : undefined;
+};
+const choix = (map: Record<string, string>): Pick<Champ, 'lire' | 'ecrire'> => ({
+  lire: (v) => Object.entries(map).find(([, u]) => u === v)?.[0],
+  ecrire: (v) => map[v],
+});
+
+const CHAMPS: { [K in keyof Params]: Champ } = {
+  salaire: { cle: 'salaire', lire: nombre(0, 50_000), ecrire: String },
+  salaireMode: { cle: 'salaire-de', ...choix({ perso: 'moi', local: 'emplois-locaux' }) },
+  logement: { cle: 'logement', ...choix({ app: 'appartement', mai: 'maison' }) },
+  surface: { cle: 'surface', lire: nombre(9, 250), ecrire: String },
+  km: { cle: 'km', lire: nombre(0, 4000), ecrire: String },
+  carburant: { cle: 'carburant', ...choix({ gazole: 'gazole', e10: 'e10' }) },
+  conso: { cle: 'conso', lire: nombre(2, 20), ecrire: String },
+  panierBase: { cle: 'depenses', lire: nombre(0, 10_000), ecrire: String },
+  impot: { cle: 'impot', ...choix({ true: 'oui', false: 'non' }), lire: (v) => (v === 'non' ? false : v === 'oui' ? true : undefined) },
+};
+const CLES_VUE = ['commune', 'comparer', 'classements', 'carte'];
+const CODE = /^[0-9AB]{5}$/;
+
+export function lireUrl(): EtatUrl {
+  const q = new URLSearchParams(location.search);
+  const params: Partial<Params> = {};
+  for (const [k, ch] of Object.entries(CHAMPS) as [keyof Params, Champ][]) {
+    const v = q.get(ch.cle);
+    if (v == null) continue;
+    const x = ch.lire(v);
+    if (x !== undefined) (params as any)[k] = x;
+  }
+  const ind = q.get('carte');
+  const indicateur = ind && ind in INDICATEURS ? (ind as IndicateurId) : null;
+  let vue: Vue = { type: 'aucune' };
+  const commune = q.get('commune');
+  const comparer = q.get('comparer');
+  if (commune && CODE.test(commune)) vue = { type: 'fiche', code: commune };
+  else if (comparer != null) {
+    const [a, b] = comparer.split(',').map((x) => (CODE.test(x) ? x : null));
+    if (a) vue = { type: 'comparateur', a, b: b ?? null };
+  } else if (q.has('classements')) vue = { type: 'classements' };
+  return { params, indicateur, vue };
+}
+
+/** Met l'adresse à jour ; `nouvelleEntree` crée une étape d'historique (ouverture ou fermeture d'un panneau). */
+export function ecrireUrl(params: Params, indicateur: IndicateurId, vue: Vue, nouvelleEntree: boolean) {
+  const q = new URLSearchParams(location.search);
+  for (const ch of Object.values(CHAMPS)) q.delete(ch.cle);
+  for (const k of CLES_VUE) q.delete(k);
+  for (const [k, ch] of Object.entries(CHAMPS) as [keyof Params, Champ][]) {
+    if (params[k] !== DEFAUTS[k]) q.set(ch.cle, ch.ecrire(params[k]));
+  }
+  if (indicateur !== 'rav') q.set('carte', indicateur);
+  if (vue.type === 'fiche') q.set('commune', vue.code);
+  else if (vue.type === 'comparateur' && vue.a) q.set('comparer', vue.b ? `${vue.a},${vue.b}` : vue.a);
+  else if (vue.type === 'classements') q.set('classements', '');
+  const s = q.toString().replace(/=(?=&|$)/g, '');
+  const url = `${location.pathname}${s ? `?${s}` : ''}${location.hash}`;
+  if (url === `${location.pathname}${location.search}${location.hash}`) return;
+  if (nouvelleEntree) history.pushState(null, '', url);
+  else history.replaceState(null, '', url);
+}
