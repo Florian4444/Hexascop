@@ -20,11 +20,10 @@ html, body { margin: 0; height: 100%; background: var(--nuit); color: var(--encr
 #app { position: fixed; inset: 0; overflow: hidden; }
 
 #carte.carte, #carte.maplibregl-map { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* Horizon de la vue 3D : fondu vers le bleu nuit (les communes au-delà du quart supérieur ne sont pas dessinées)
-   qui sert aussi de fond lisible au chapeau. */
-#carte::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 32%; z-index: 1; pointer-events: none;
-  background: linear-gradient(#0a1428 0%, rgba(10, 20, 40, 0.88) 38%, rgba(10, 20, 40, 0) 100%); transition: opacity var(--duree); }
-body.mode-2d #carte::after { opacity: 0; }
+/* Voile bleu nuit derrière le chapeau : texte lisible même au-dessus des communes claires. */
+#carte::after { content: ''; position: absolute; left: 0; top: 0; width: 900px; height: 600px; z-index: 1; pointer-events: none;
+  background: radial-gradient(900px 600px at 0 0, rgba(10, 20, 40, 0.95) 0%, rgba(10, 20, 40, 0.9) 55%, rgba(10, 20, 40, 0) 100%); }
+@media (max-width: 719px) { #carte::after { width: 100%; height: 200px; background: linear-gradient(rgba(10, 20, 40, 0.92), rgba(10, 20, 40, 0)); } }
 .maplibregl-ctrl-attrib { background: rgba(10, 20, 40, 0.7) !important; color: var(--encre-3); }
 .maplibregl-ctrl-attrib a { color: var(--encre-2); }
 .maplibregl-ctrl-group { background: var(--surface-2) !important; border: 1px solid var(--trait); box-shadow: none !important; }
@@ -42,11 +41,10 @@ h1 { margin: 0; font-family: var(--titre); font-weight: 600; font-size: clamp(30
 .dek strong { color: var(--encre); font-weight: 600; }
 .visuel-masque { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* Barre d'outils : recherche, 3D/2D, indicateur, classements, méthode */
+/* Barre d'outils : recherche, indicateur, classements, méthode */
 .outils { pointer-events: auto; margin-top: 16px; width: 330px; display: grid; gap: 8px; text-shadow: none; }
 .outils-ligne { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.outils-ligne .bascule { flex: none; }
-.outils-ligne .bascule button { padding: 5px 12px; }
+.outils-ligne select { flex: 1 1 100%; min-width: 0; }
 .recherche { position: relative; }
 .recherche input {
   width: 100%; background: color-mix(in srgb, var(--surface-2) 94%, transparent); border: 1px solid var(--trait); border-radius: 8px;
@@ -85,7 +83,8 @@ select {
 .panneau-poignee {
   position: sticky; top: 0; z-index: 1; background: var(--surface);
   display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px;
-  background: none; border: 0; color: var(--encre); padding: 12px 16px; font: inherit; cursor: pointer; text-align: left;
+  border: 0; color: var(--encre); padding: 12px 16px; font: inherit; cursor: pointer; text-align: left;
+  border-radius: var(--rayon) var(--rayon) 0 0;
 }
 .resume { font-size: 13px; color: var(--encre-2); }
 .resume b { color: var(--encre); font-weight: 600; }
@@ -130,9 +129,6 @@ details.avance > div { display: grid; gap: 14px; margin-top: 12px; }
 .legende .barre span:last-child { border-radius: 0 4px 4px 0; }
 .legende .poles { display: flex; justify-content: space-between; margin-top: 6px; }
 .legende .graduations { display: flex; justify-content: space-between; margin-top: 2px; font-variant-numeric: tabular-nums; color: var(--encre-3); font-size: 10.5px; }
-.legende .hauteurs { display: flex; align-items: flex-end; gap: 14px; margin-top: 14px; }
-.legende .hauteurs svg { flex: none; }
-.legende .hauteurs p { margin: 0; }
 .legende .ref { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--trait); }
 .legende .ref b { color: var(--encre); }
 .legende .indispo { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #343c4e; vertical-align: -1px; margin-right: 4px; }
@@ -155,7 +151,7 @@ details.avance > div { display: grid; gap: 14px; margin-top: 12px; }
 .pastille { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
 
 /* Légende repliable et poignée du tiroir : mobile seulement */
-.legende-bascule, .tiroir-poignee, .outremer select { display: none; }
+.legende-bascule, .tiroir-poignee, #outremer-liste { display: none; }
 
 /* Outre-mer */
 .outremer { position: absolute; z-index: 3; bottom: 40px; right: 60px; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 440px); }
@@ -307,11 +303,9 @@ dialog.methode::backdrop { background: rgba(4, 9, 22, 0.72); backdrop-filter: bl
   .panneau { left: 0; right: 0; bottom: 0; width: auto; border-radius: 16px 16px 0 0; border-bottom: 0; max-height: 62vh; overflow: auto; padding-bottom: env(safe-area-inset-bottom); }
   .panneau-poignee { position: sticky; top: 0; background: var(--surface); padding-top: 18px; }
   .panneau-poignee::before { content: ''; position: absolute; top: 7px; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: 2px; background: var(--trait); }
-  .legende { left: 10px; right: auto; bottom: auto; top: 126px; width: 220px; padding: 10px 12px; font-size: 11px; }
+  .legende { left: 10px; right: 10px; top: auto; bottom: 62px; width: auto; padding: 10px 12px; font-size: 11px; }
   .legende .pied { display: none; }
-  .legende { width: 236px; }
   .legende h2 { margin-bottom: 6px; font-size: 11.5px; }
-  .legende .hauteurs { display: none; }
   .legende .poles { font-size: 10.5px; white-space: nowrap; margin-top: 4px; }
   .legende .ref { margin-top: 6px; padding-top: 6px; font-size: 10.5px; }
   .legende .ref p { margin: 0; }
@@ -325,17 +319,14 @@ dialog.methode::backdrop { background: rgba(4, 9, 22, 0.72); backdrop-filter: bl
   h1 { font-size: 22px; }
   .recherche input { min-height: 44px; font-size: 16px; }
   input, select, textarea { font-size: 16px; }
-  .outils-ligne .bascule { padding: 2px; }
-  .outils-ligne .bascule button { min-height: 44px; min-width: 48px; }
   .outils-ligne .bouton, .outils-ligne select { min-height: 48px; }
   .bascule button { min-height: 44px; }
   .fermer { width: 44px; height: 44px; top: 4px; margin: 4px 6px 0 0; }
 
   /* Légende : sous la barre d'outils, repliée par défaut */
-  .legende { top: calc(var(--haut-outils, 150px) + 8px); }
+  /* Légende en bas, au-dessus des réglages : la carte garde l'espace entre la barre d'outils et la légende. */
   body.tiroir-ouvert .legende { display: none; }
   .legende:not(.ouverte) .leg-detail { display: none; }
-  .legende.ouverte .leg-detail .hauteurs { display: flex; margin-top: 10px; }
   .legende.ouverte .pied { display: block; }
   .legende-bascule { display: block; width: calc(100% + 24px); margin: 4px -12px -10px; min-height: 44px; padding: 0 12px; background: none; border: 0; border-top: 1px solid var(--trait);
     color: var(--encre-2); font: 500 12px var(--texte); text-align: left; cursor: pointer; }
@@ -352,13 +343,13 @@ dialog.methode::backdrop { background: rgba(4, 9, 22, 0.72); backdrop-filter: bl
   .tiroir-contenu { padding-top: 26px; }
 
   /* Outre-mer : liste déroulante */
-  .outremer { bottom: 66px; right: auto; }
-  .outremer button { display: none; }
-  .outremer select { display: block; min-height: 44px; max-width: 70vw; background: var(--surface-2); }
+  /* Outre-mer : liste déroulante dans la barre d'outils */
+  .outremer { display: none; }
+  #outremer-liste { display: block; flex: 1 1 0; min-width: 0; min-height: 48px; }
 
-  /* En 2D, la liste des indicateurs passe sur sa propre ligne plutôt que de pousser les boutons hors de l'écran. */
-  body.mode-2d .outils-ligne { flex-wrap: wrap; }
-  body.mode-2d .outils-ligne select { order: 5; flex: 1 1 100%; }
+  /* La liste des indicateurs a sa propre ligne plutôt que de pousser les boutons hors de l'écran. */
+  .outils-ligne { flex-wrap: wrap; }
+  .outils-ligne select { order: -1; flex: 1 1 100%; }
   .panneau { max-height: 62dvh; }
   .panneau-poignee { min-height: 52px; }
 }

@@ -37,7 +37,7 @@ export function renduMethode(): string {
       <li><strong>Salaire</strong> = celui que vous saisissez, ou, en mode « salaire moyen du lieu », le salaire net mensuel moyen des emplois situés dans chaque commune.</li>
       <li><strong>Carburant</strong> = kilomètres par mois × consommation (6,5 L/100 km par défaut, réglable) × prix médian du carburant choisi dans le département.</li>
       <li><strong>Dépenses courantes</strong> = montant de base (${entier(base.valeur_mensuelle_eur)} € par mois par défaut, réglable) × (1 + écart de prix hors loyers de la zone).</li>
-      <li><strong>Couleur</strong> : écart entre le reste à vivre de la commune et celui de la référence (votre « chez moi », ou à défaut la commune où vit le Français médian, pondération par la population). <strong>Hauteur</strong> : le reste à vivre lui-même, nul s’il est négatif.</li>
+      <li><strong>Couleur</strong> : écart entre le reste à vivre de la commune et celui de la référence (votre « chez moi », ou à défaut la commune où vit le Français médian, pondération par la population). Les autres indicateurs (loyers, prix, salaires, revenus) se choisissent dans la liste au-dessus de la carte.</li>
       <li>En vue nationale, chaque département agrège ses communes : loyers moyens pondérés par la population, coefficient de prix pondéré par la population de chaque zone.</li>
     </ul>
 

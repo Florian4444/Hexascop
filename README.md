@@ -1,11 +1,11 @@
 # Combien coûte la vie ici ?
 
 Avec votre salaire, combien vous reste-t-il chaque mois une fois payés le loyer, le carburant et les dépenses courantes ?
-Carte interactive des 34 917 communes françaises : 3D, 2D, recherche, fiche par commune, comparateur, classements.
+Carte interactive des 34 917 communes françaises : choix de l'indicateur, recherche, fiche par commune, comparateur, classements.
 
 **En ligne : https://florian4444.github.io/Hexascop/**
 
-![Vue 3D, communes autour de Lyon](captures/etape4-horizon.png)
+![Carte de l'Île-de-France, fiche de Bussy-Saint-Georges ouverte](captures/carte-2d.png)
 
 **reste à vivre = salaire net − loyer − carburant − dépenses courantes ajustées par zone**
 

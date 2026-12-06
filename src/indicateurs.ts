@@ -1,4 +1,4 @@
-// Indicateurs de la vue 2D (et des classements).
+// Indicateurs affichés sur la carte (et dans les classements).
 import type { IndicateurId } from './etat';
 import { etat, detailCommune, detailDepartement } from './etat';
 import { SEUIL_T12_M2 } from './calc';

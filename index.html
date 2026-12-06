@@ -18,7 +18,7 @@
       <header class="masthead">
         <p class="kicker">Data-story · Coût de la vie</p>
         <h1>Combien coûte la vie ici&nbsp;?</h1>
-        <p class="dek" id="dek">Avec le même salaire, on ne vit pas de la même façon partout. La hauteur de chaque colonne montre ce qu’il vous reste chaque mois, une fois payés le loyer, le carburant et le reste des dépenses courantes.</p>
+        <p class="dek" id="dek">Avec le même salaire, on ne vit pas de la même façon partout. La carte montre ce qu’il vous reste chaque mois, une fois payés le loyer, le carburant et le reste des dépenses courantes.</p>
         <div class="outils" role="search">
           <div class="recherche">
             <label for="recherche" class="visuel-masque">Chercher une commune</label>
@@ -26,19 +26,15 @@
             <ul id="suggestions" class="suggestions" hidden></ul>
           </div>
           <div class="outils-ligne">
-            <div class="bascule" role="group" aria-label="Type de carte" id="mode">
-              <button type="button" data-valeur="3d" aria-pressed="true">3D</button>
-              <button type="button" data-valeur="2d" aria-pressed="false">2D</button>
-            </div>
-            <label class="visuel-masque" for="indicateur">Indicateur de la carte 2D</label>
-            <select id="indicateur" hidden></select>
+            <label class="visuel-masque" for="indicateur">Indicateur affiché sur la carte</label>
+            <select id="indicateur"></select>
             <button type="button" class="bouton" id="btn-classements">Classements</button>
             <button type="button" class="bouton" id="btn-methode">Méthode</button>
           </div>
         </div>
       </header>
 
-      <main id="carte" class="carte" aria-label="Carte 3D du reste à vivre par commune"></main>
+      <main id="carte" class="carte" aria-label="Carte du reste à vivre par commune"></main>
 
       <section class="panneau" id="panneau" aria-label="Vos paramètres">
         <button class="panneau-poignee" id="poignee" aria-expanded="true" aria-controls="reglages">

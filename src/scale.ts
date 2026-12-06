@@ -1,4 +1,4 @@
-// Échelles : couleur divergente (écart au « chez moi ») et hauteur (reste à vivre).
+// Échelles de couleur : divergente (écart de reste à vivre avec la référence) et séquentielle (indicateurs).
 import { oklchToRgb, toHex, type RGB } from './oklch';
 
 // Rampe divergente construite en OKLCH : luminosité monotone sur chaque bras,
@@ -41,15 +41,9 @@ export function classesLegende(): { couleur: string; de: number | null; a: numbe
   return out;
 }
 
-/** Hauteur en « euros » : le reste à vivre, nul s'il est négatif. Multipliée par l'échelle du calque. */
-export const hauteur = (rav: number | null) => (rav == null ? 0 : Math.max(0, rav));
-
-/** Mètres par euro selon le niveau d'agrégation (la légende indique la correspondance). */
-export const ECHELLE = { departement: 140, commune: 10 };
-
 export const ACCENT: RGB = [242, 193, 78];
 
-// Rampe séquentielle (vue 2D, indicateurs de niveau) : une seule teinte chaude, luminosité croissante.
+// Rampe séquentielle (indicateurs de niveau) : une seule teinte chaude, luminosité croissante.
 // Construite en OKLCH (L 0,46 → 0,92, teinte 32° → 58°), validée : luminosité monotone,
 // écart ΔL ≥ 0,06 entre classes voisines, classe la plus sombre à 2,4:1 sur #0d1830.
 export const SEQ = ['#7c483d', '#9f5743', '#c06949', '#dd7f53', '#f39a68', '#ffb98a', '#ffd8b0'];

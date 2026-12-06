@@ -4,7 +4,6 @@ import { calcCommune, calcDepartement, type Detail, type Params } from './calc';
 
 export const DEFAUTS: Params = { salaire: 2500, salaireMode: 'perso', logement: 'app', surface: 45, km: 0, carburant: 'gazole', conso: 6.5, panierBase: 1367 };
 
-export type Mode = '3d' | '2d';
 export type IndicateurId = 'rav' | 'loyer' | 'achat' | 'bien' | 'votrebien' | 'revenu' | 'salaire';
 
 export const etat = {
@@ -16,7 +15,6 @@ export const etat = {
   idx: new Map<string, number>(),
   chezMoi: JSON.parse(localStorage.getItem('ccvi-chezmoi') ?? 'null') as { code: string; nom: string } | null,
   reference: { rav: null as number | null, libelle: '' },
-  mode: '3d' as Mode,
   indicateur: 'rav' as IndicateurId,
 };
 

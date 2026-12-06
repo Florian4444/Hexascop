@@ -1,5 +1,10 @@
 # Étape 4 : performances et mobile
 
+> **Mise à jour : la vue 3D a été retirée après cette étape.** La carte est désormais uniquement à plat (aplats de
+> couleur, sans relief, inclinaison ni rotation), avec moins de géométrie à dessiner que dans les mesures 3D
+> ci-dessous. Les transitions animées ont aussi été retirées : les couper en cours de route effaçait les couleurs
+> quand on bougeait un curseur.
+
 Mesures faites sur le build de production (`npm run build`), servi en gzip comme sur GitHub Pages ou Netlify,
 avec Chromium piloté par Playwright. Chaque mesure part d'un cache vide.
 

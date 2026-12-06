@@ -4,11 +4,11 @@ import './styles.css';
 import type { Geometry } from 'geojson';
 import { loadMeta, loadDepartements, loadDepShapes, loadCommunes, loadCommuneShapes, loadDetail, type DetailCommune } from './data';
 import { fragilite, type Params, type Detail } from './calc';
-import { Carte, SEUIL_ZOOM_COMMUNES, VUE_FRANCE, type F } from './map';
-import { classesLegende, couleurEcart, couleurSeq, hauteur, BORNES, ECHELLE, SEQ } from './scale';
+import { Carte, SEUIL_ZOOM_COMMUNES, type F } from './map';
+import { classesLegende, couleurEcart, couleurSeq, BORNES, SEQ } from './scale';
 import { toHex } from './oklch';
 import { euros, eurosSigne, eurM2, entier } from './format';
-import { etat, detailCommune, detailDepartement, ecartRef, esc, nomDep, type IndicateurId, type Mode } from './etat';
+import { etat, detailCommune, detailDepartement, ecartRef, esc, nomDep, type IndicateurId } from './etat';
 import { INDICATEURS, bornesIndicateur, optionsIndicateurs } from './indicateurs';
 import { brancherRecherche, construireIndex } from './recherche';
 import { renduFiche } from './fiche';
@@ -90,46 +90,43 @@ function calculerReference() {
   etat.reference = { rav, libelle: 'la commune du Français médian' };
 }
 
-/** Couleur et hauteur selon le mode (3D : reste à vivre ; 2D : indicateur choisi). */
+/** Couleur selon l'indicateur : écart de reste à vivre (divergente) ou indicateur choisi (séquentielle). */
 function encodage() {
   const ind = INDICATEURS[etat.indicateur];
-  const seq = etat.mode === '2d' && etat.indicateur !== 'rav';
+  const seq = etat.indicateur !== 'rav';
   const bornes = seq ? bornesIndicateur(etat.indicateur) : [];
   return {
     ind,
     couleur: (rav: number | null, v: number | null) => (seq ? couleurSeq(v, bornes) : couleurEcart(ecartRef(rav))),
-    h: (rav: number | null) => (etat.mode === '3d' ? hauteur(rav) : 0),
   };
 }
 
-/** Calcule u (valeurs, couleur, hauteur) pour des communes affichées. */
+/** Calcule u (valeurs, couleur) pour des communes affichées. */
 function majUnites(features: F[]) {
   const c = etat.communes;
   if (!c) return;
-  const { ind, couleur, h } = encodage();
+  const { ind, couleur } = encodage();
   for (const f of features) {
     const i = etat.idx.get(f.properties.code);
     if (i == null) { f.properties.u = undefined; continue; }
     const r = Number.isNaN(ravs[i]) ? null : ravs[i];
-    const v = etat.mode === '2d' ? ind.commune(i) : r;
-    f.properties.u = { code: c.code[i], nom: c.nom[i], rav: r, ecart: ecartRef(r), fragile: fragilite(i, c, etat.params), rgb: couleur(r, v), h: h(r) };
+    f.properties.u = { code: c.code[i], nom: c.nom[i], rav: r, ecart: ecartRef(r), fragile: fragilite(i, c, etat.params), rgb: couleur(r, ind.commune(i)) };
   }
 }
 
-/** Recalcule toute la carte (paramètres, mode, indicateur ou référence modifiés). */
-function majValeurs(animer = true) {
+/** Recalcule toute la carte (paramètres, indicateur ou référence modifiés). */
+function majValeurs() {
   const t0 = performance.now();
   calculerRavs();
   calculerReference();
-  const { ind, couleur, h } = encodage();
+  const { ind, couleur } = encodage();
   for (const f of depFeatures) {
     const code = f.properties.code;
     const r = detailDepartement(code)?.rav ?? null;
-    const v = etat.mode === '2d' ? ind.departement(code) : r;
-    f.properties.u = { code, nom: nomDep(code), rav: r, ecart: ecartRef(r), fragile: null, rgb: couleur(r, v), h: h(r) };
+    f.properties.u = { code, nom: nomDep(code), rav: r, ecart: ecartRef(r), fragile: null, rgb: couleur(r, ind.departement(code)) };
   }
   majUnites(communeFeatures);
-  carte.refresh(animer);
+  carte.refresh();
   majLegende();
   majResume();
   rafraichirTiroir();
@@ -204,7 +201,7 @@ function construireReglages() {
     (etat.params as any)[k] = v;
     const out = document.getElementById(`${k}-out`);
     if (out) out.textContent = k === 'surface' ? `${v} m²` : v ? `${entier(v)} km` : 'aucun';
-    planifierMaj(false);
+    planifierMaj();
   });
   form.addEventListener('click', (ev) => {
     const b = (ev.target as HTMLElement).closest('.bascule button') as HTMLButtonElement | null;
@@ -221,7 +218,7 @@ function construireReglages() {
       $<HTMLInputElement>('surface').value = String(s);
       $('surface-out').textContent = `${s} m²`;
     }
-    planifierMaj(true);
+    planifierMaj();
   });
   form.addEventListener('submit', (e) => e.preventDefault());
   majChampSalaire();
@@ -245,15 +242,12 @@ function majChampSalaire() {
 }
 
 let maj = 0;
-let majAnimee = false;
-/** Regroupe les saisies dans une mise à jour par image. animer = false pour les saisies continues (curseurs, chiffres). */
-function planifierMaj(animer: boolean) {
-  majAnimee ||= animer;
+/** Regroupe les saisies (curseurs, chiffres, boutons) dans une mise à jour par image. */
+function planifierMaj() {
   cancelAnimationFrame(maj);
   maj = requestAnimationFrame(() => {
     localStorage.setItem('ccvi-params', JSON.stringify(etat.params));
-    majValeurs(majAnimee);
-    majAnimee = false;
+    majValeurs();
   });
 }
 
@@ -263,9 +257,7 @@ function majResume() {
   const sal = p.salaireMode === 'local' ? '<b>salaire moyen local</b>' : `<b>${euros(p.salaire)}</b> net`;
   $('resume').innerHTML = `${sal} · ${type} ${p.surface} m²${p.km ? ` · ${entier(p.km)} km` : ''}`;
   const avec = p.salaireMode === 'local' ? 'Avec <strong>le salaire moyen de chaque commune</strong>' : `Avec <strong>${euros(p.salaire)} net par mois</strong>`;
-  $('dek').innerHTML = etat.mode === '3d'
-    ? `${avec}, on ne vit pas de la même façon partout. La hauteur de chaque colonne montre ce qu’il vous reste chaque mois, une fois payés le loyer, le carburant et les dépenses courantes.`
-    : `${avec}, on ne vit pas de la même façon partout. La carte à plat permet de comparer les communes indicateur par indicateur.`;
+  $('dek').innerHTML = `${avec}, on ne vit pas de la même façon partout. La carte montre ce qu’il vous reste chaque mois, une fois payés le loyer, le carburant et les dépenses courantes.`;
   requestAnimationFrame(majHautOutils);
   const cm = $('chezmoi');
   cm.innerHTML = etat.chezMoi
@@ -280,16 +272,11 @@ function definirChezMoi(c: { code: string; nom: string } | null) {
   majValeurs();
 }
 
-// ——— Mode 3D / 2D et indicateur ———
+// ——— Barre d'outils : indicateur, recherche, classements, méthode ———
 function construireOutils() {
   const sel = $<HTMLSelectElement>('indicateur');
   sel.innerHTML = optionsIndicateurs(etat.indicateur);
   sel.addEventListener('change', () => { etat.indicateur = sel.value as IndicateurId; majValeurs(); });
-  $('mode').addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest('button');
-    if (!b) return;
-    definirMode(b.dataset.valeur as Mode);
-  });
   brancherRecherche($<HTMLInputElement>('recherche'), $('suggestions'), (i) => ouvrirFiche(i, true));
   $('btn-classements').addEventListener('click', () => ouvrirTiroir({ type: 'classements' }));
   const ouvrirMethode = () => { $('methode-contenu').innerHTML = renduMethode(); $<HTMLDialogElement>('methode').showModal(); };
@@ -299,22 +286,12 @@ function construireOutils() {
   $('methode').addEventListener('click', (e) => { if (e.target === e.currentTarget) $<HTMLDialogElement>('methode').close(); });
 }
 
-function definirMode(m: Mode) {
-  etat.mode = m;
-  $('mode').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.valeur === m)));
-  $('indicateur').hidden = m === '3d';
-  document.body.classList.toggle('mode-2d', m === '2d');
-  majHautOutils();
-  carte.setMode(m);
-  majValeurs();
-}
-
-// ——— Légende : couleur et hauteur reliées ———
+// ——— Légende ———
 function majLegende() {
   const zoomCommunes = carte.zoom >= SEUIL_ZOOM_COMMUNES;
   const niveau = zoomCommunes ? 'commune' : 'département';
   const refTxt = `<div class="ref"><p>Référence : <b>${esc(etat.reference.libelle)}</b>, reste à vivre ${eurosSigne(etat.reference.rav)}.</p></div>`;
-  if (etat.mode === '2d' && etat.indicateur !== 'rav') {
+  if (etat.indicateur !== 'rav') {
     const ind = INDICATEURS[etat.indicateur];
     const b = bornesIndicateur(etat.indicateur);
     const court = (v: number) => (ind.unite === '€/m²' && ind.pas < 1 ? new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(v)
@@ -329,28 +306,20 @@ function majLegende() {
     return;
   }
   const cl = classesLegende();
-  const echelle = zoomCommunes ? ECHELLE.commune : ECHELLE.departement;
-  const pas = [500, 1000, 1500];
-  const hMax = 54;
-  const svg = `<svg width="92" height="${hMax + 16}" viewBox="0 0 92 ${hMax + 16}" aria-hidden="true">
-    ${pas.map((v, k) => { const h = (v / 1500) * hMax; return `<rect x="${k * 30 + 4}" y="${hMax - h}" width="16" height="${h}" rx="2" fill="#5b6478"/><text x="${k * 30 + 12}" y="${hMax + 12}" fill="#a3afc6" font-size="9.5" text-anchor="middle">${entier(v)}</text>`; }).join('')}
-  </svg>`;
-  const hauteurs = etat.mode === '3d'
-    ? `<div class="hauteurs">${svg}<p><b style="color:var(--encre)">Hauteur : reste à vivre</b> par mois. À plat : nul ou négatif.<br><span class="indispo"></span>Donnée indisponible<br><span style="color:var(--encre-3)">Vue par ${niveau} · 1 000 € = ${entier(echelle)} km</span></p></div>`
-    : `<p class="pied"><span class="indispo"></span>Donnée indisponible · vue par ${niveau}</p>`;
+  const pied = `<p class="pied"><span class="indispo"></span>Donnée indisponible · vue par ${niveau}</p>`;
   $('legende').innerHTML = `
     <h2>Couleur : écart de reste à vivre avec ${etat.chezMoi ? 'chez moi' : 'la référence'}</h2>
     <div class="barre" role="img" aria-label="Échelle de couleur divergente, de l’orange (plus cher) au bleu (moins cher)">${cl.map((c) => `<span style="background:${c.couleur}"></span>`).join('')}</div>
     <div class="graduations"><span>−${BORNES[4]} €</span><span>−${BORNES[2]}</span><span>±${BORNES[0]}</span><span>+${BORNES[2]}</span><span>+${BORNES[4]} €</span></div>
     <div class="poles"><span>◀ Plus cher${etat.chezMoi ? ' que chez moi' : ''}</span><span>Moins cher ▶</span></div>
-    <div class="leg-detail">${hauteurs}${refTxt}</div>
+    <div class="leg-detail">${pied}${refTxt}</div>
     ${boutonLegende()}`;
 }
 
 // Sur mobile, la légende se replie : titre, barre de couleurs et pôles restent visibles, le détail se déplie.
 let legendeOuverte = false;
 const boutonLegende = () =>
-  `<button type="button" class="legende-bascule" id="legende-bascule" aria-expanded="${legendeOuverte}" aria-controls="legende">${legendeOuverte ? 'Moins de détails' : 'Hauteur, référence et détails'}</button>`;
+  `<button type="button" class="legende-bascule" id="legende-bascule" aria-expanded="${legendeOuverte}" aria-controls="legende">${legendeOuverte ? 'Moins de détails' : 'Référence et détails'}</button>`;
 function brancherLegende() {
   $('legende').addEventListener('click', (e) => {
     if (!(e.target as HTMLElement).closest('#legende-bascule')) return;
@@ -384,7 +353,7 @@ function afficherInfobulle(f: F | null, x: number, y: number, niveau: 'departeme
   const frag = u.fragile ?? 0;
   const badge = niveau === 'commune' && frag
     ? `<span class="badge ${frag & 5 ? 'fort' : ''}">Estimation de loyer fragile${frag & 5 ? '' : ' (peu d’annonces)'}</span>` : '';
-  const en2d = etat.mode === '2d' && etat.indicateur !== 'rav';
+  const en2d = etat.indicateur !== 'rav';
   const tete = en2d
     ? `<div class="grand">${ind.fmt(val2d)}</div><div class="ecart"><span class="pastille" style="background:${toHex(u.rgb)}"></span>${esc(ind.court)}${etat.indicateur === 'salaire' && niveau === 'commune' && etat.communes && etat.communes.sal[etat.idx.get(u.code)!] == null && val2d != null ? ' (moyenne de l’intercommunalité)' : ''}</div>`
     : `<div class="grand">${d.rav == null ? 'Donnée indisponible' : euros(d.rav)}</div>
@@ -484,7 +453,7 @@ async function rafraichirTiroir(focus = false) {
 function ouvrirFiche(i: number, voler: boolean) {
   const c = etat.communes!;
   ouvrirTiroir({ type: 'fiche', i });
-  if (voler && c.x[i] != null && c.y[i] != null) carte.flyTo([c.x[i]!, c.y[i]!], etat.mode === '3d' ? 9 : 9.6);
+  if (voler && c.x[i] != null && c.y[i] != null) carte.flyTo([c.x[i]!, c.y[i]!], 9.6);
 }
 
 function brancherTiroir() {
@@ -543,30 +512,34 @@ function brancherTiroir() {
 function margesCarte() {
   const w = window.innerWidth, h = window.innerHeight;
   if (mobile()) {
-    // Sous la barre d'outils, et sous la légende quand elle est affichée (elle se masque quand le tiroir est ouvert).
-    const haut = tiroir ? document.querySelector('.outils')!.getBoundingClientRect().bottom : $('legende').getBoundingClientRect().bottom;
-    return { top: Math.round(haut + 12), bottom: tiroir ? Math.round(h * 0.5) : 90, left: 0, right: 0 };
+    // Entre la barre d'outils et la légende (en bas), ou le tiroir quand il est ouvert (la légende se masque alors).
+    const haut = document.querySelector('.outils')!.getBoundingClientRect().bottom;
+    const bas = tiroir ? Math.round(h * 0.5) : Math.round(h - $('legende').getBoundingClientRect().top);
+    return { top: Math.round(haut + 10), bottom: bas + 10, left: 0, right: 0 };
   }
   const droite = tiroir ? (tiroir.type === 'comparateur' ? Math.min(600, w * 0.5) : 400) + 20 : Math.min(320, w * 0.22);
   return { top: 70, bottom: 60, left: Math.min(380, w * 0.26), right: droite };
 }
 
 // ——— Outre-mer ———
-const OUTREMER: [string, [number, number], number][] = [
-  ['France métropolitaine', VUE_FRANCE.center, VUE_FRANCE.zoom],
-  ['Guadeloupe', [-61.55, 16.2], 8.6],
-  ['Martinique', [-61.0, 14.65], 9],
-  ['Guyane', [-53.1, 4.0], 6.6],
-  ['La Réunion', [55.53, -21.13], 9],
-  ['Mayotte', [45.15, -12.82], 9.6],
+const OUTREMER: [string, string | null][] = [
+  ['France métropolitaine', null],
+  ['Guadeloupe', '971'],
+  ['Martinique', '972'],
+  ['Guyane', '973'],
+  ['La Réunion', '974'],
+  ['Mayotte', '976'],
 ];
 function construireOutremer() {
   const nav = $('outremer');
   // Boutons sur grand écran ; liste déroulante native sur mobile (cible tactile confortable, une seule ligne).
-  nav.innerHTML = OUTREMER.map(([n], k) => `<button type="button" data-k="${k}">${n}</button>`).join('')
-    + `<label class="visuel-masque" for="outremer-liste">Aller à</label><select id="outremer-liste">
-      <option value="" selected disabled>Aller en outre-mer…</option>${OUTREMER.map(([n], k) => `<option value="${k}">${n}</option>`).join('')}</select>`;
-  const aller = (k: number) => { const [, c, z] = OUTREMER[k]; carte.flyTo(c, z); };
+  nav.innerHTML = OUTREMER.map(([n], k) => `<button type="button" data-k="${k}">${n}</button>`).join('');
+  document.querySelector('.outils-ligne')!.insertAdjacentHTML('beforeend', `<label class="visuel-masque" for="outremer-liste">Aller à</label>
+    <select id="outremer-liste"><option value="" selected disabled>Outre-mer…</option>${OUTREMER.map(([n], k) => `<option value="${k}">${n}</option>`).join('')}</select>`);
+  const aller = (k: number) => {
+    const b = OUTREMER[k][1] ? depBbox.get(OUTREMER[k][1]!) : null;
+    if (b) carte.cadrer(b); else carte.cadrerFrance();
+  };
   nav.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button');
     if (b) aller(Number(b.dataset.k));
@@ -596,6 +569,7 @@ async function demarrer() {
   // Marges calculées une fois l'en-tête et la légende remplis (sur mobile, la carte se place en dessous).
   majHautOutils();
   carte.map.setPadding(margesCarte());
+  carte.cadrerFrance(false);
   $('chargement').classList.add('fini');
   requestAnimationFrame(() => requestAnimationFrame(() => performance.mark('ccvi:carte-prete')));
   carte.map.on('zoomend', majLegende);
@@ -613,7 +587,7 @@ async function demarrer() {
   if (r.value && document.activeElement === r) r.dispatchEvent(new Event('input'));
   (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200)))(() => construireIndex());
   if (carte.zoom >= SEUIL_ZOOM_COMMUNES - 0.4) chargerCommunesVisibles(carte.zoneUtile());
-  if (import.meta.env.DEV || location.search.includes('mesure')) (window as any).__app = { etat, ouvrirFiche, ouvrirTiroir, definirMode };
+  if (import.meta.env.DEV || location.search.includes('mesure')) (window as any).__app = { etat, ouvrirFiche, ouvrirTiroir };
 }
 
 demarrer().catch((e) => {

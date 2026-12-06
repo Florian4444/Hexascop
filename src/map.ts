@@ -1,4 +1,4 @@
-// Carte 3D : fond MapLibre sombre (sans clé) + calques deck.gl extrudés.
+// Carte à plat : fond MapLibre sombre (sans clé) + aplats de couleur deck.gl (choroplèthe).
 import maplibregl from 'maplibre-gl';
 import type { StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -6,10 +6,10 @@ import { MapboxOverlay } from '@deck.gl/mapbox';
 import { GeoJsonLayer, PathLayer } from '@deck.gl/layers';
 import type { Feature, Geometry } from 'geojson';
 import type { RGB } from './oklch';
-import { ACCENT, ECHELLE, INDISPO_RGB } from './scale';
+import { ACCENT, INDISPO_RGB } from './scale';
 
 export const SEUIL_ZOOM_COMMUNES = 7;
-export const VUE_FRANCE = { center: [2.45, 46.35] as [number, number], zoom: 5.25, pitch: 56, bearing: -12 };
+export const VUE_FRANCE = { center: [2.45, 46.35] as [number, number], zoom: 5.25 };
 
 /** Marges de la carte pour que la France reste dans la zone libre entre les panneaux. */
 export function marges() {
@@ -21,7 +21,7 @@ export function marges() {
 const PIXEL_RATIO = Math.min(window.devicePixelRatio || 1, 2);
 const STYLE_URL = 'https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json';
 
-/** Recolore le fond CARTO Dark Matter en bleu nuit, discret sous les colonnes. */
+/** Recolore le fond CARTO Dark Matter en bleu nuit, discret sous les aplats. */
 // Le style est demandé dès l'évaluation du module (et préchargé par index.html), en parallèle des données.
 const styleBrut: Promise<StyleSpecification> = fetch(STYLE_URL).then((r) => r.json());
 
@@ -48,9 +48,8 @@ export interface Unite {
   rav: number | null;
   ecart: number | null;
   fragile: number | null;
-  /** Couleur et hauteur (en €) calculées selon le mode et l'indicateur. */
+  /** Couleur calculée selon l'indicateur. */
   rgb: RGB;
-  h: number;
 }
 
 export type Props = { code: string; u?: Unite };
@@ -75,7 +74,6 @@ export class Carte {
    *  les autres le seront quand ils y reviendront. */
   private versionAppliquee = new Map<string, number>();
   private version = 0;
-  private mode: '3d' | '2d' = '3d';
   private selection: string[] = [];
   private reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -89,9 +87,13 @@ export class Carte {
       style,
       center: VUE_FRANCE.center,
       zoom: mobile ? VUE_FRANCE.zoom - 0.9 : VUE_FRANCE.zoom,
-      pitch: VUE_FRANCE.pitch,
-      bearing: VUE_FRANCE.bearing,
-      maxPitch: 70,
+      // Carte à plat : ni inclinaison ni rotation.
+      pitch: 0,
+      bearing: 0,
+      maxPitch: 0,
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
       minZoom: 3.5,
       maxZoom: 12,
       attributionControl: { compact: true },
@@ -100,10 +102,11 @@ export class Carte {
       pixelRatio: PIXEL_RATIO,
     } as any);
     this.map.setPadding(marges());
-    this.map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
+    this.map.touchZoomRotate.disableRotation();
+    this.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
     this.overlay = new MapboxOverlay({ interleaved: true, layers: [], useDevicePixels: PIXEL_RATIO });
     this.map.addControl(this.overlay as any);
-    // Inutile d'attendre les tuiles du fond (événement « load ») : les colonnes s'affichent dès que le style est prêt.
+    // Inutile d'attendre les tuiles du fond (événement « load ») : les aplats s'affichent dès que le style est prêt.
     await new Promise<void>((res) => (this.map.isStyleLoaded() ? res() : this.map.once('style.load', () => res())));
     if (import.meta.env.DEV || location.search.includes('mesure')) (window as any).__carte = this; // banc de mesure
     const emit = () => {
@@ -127,62 +130,54 @@ export class Carte {
     this.render();
   }
   get nbCommunes() { let n = 0; for (const f of this.communes.values()) n += f.length; return n; }
-  /** Les valeurs (u) ont changé. animer : transitions de hauteur et de couleur.
-   *  Elles sont coupées pendant les saisies continues (curseurs) : chaque relance d'une transition deck.gl relit
-   *  les tampons du GPU de façon synchrone, ce qui bloque le fil principal à chaque pas. */
-  refresh(animer = true) { this.version++; this.animer = animer; this.render(); }
-  private animer = true;
-
-  /** Bascule 3D ↔ 2D : la caméra se redresse pendant que les colonnes s'aplatissent. */
-  setMode(mode: '3d' | '2d') {
-    this.mode = mode;
-    const opts = { pitch: mode === '3d' ? VUE_FRANCE.pitch : 0, bearing: mode === '3d' ? VUE_FRANCE.bearing : 0, duration: this.reduceMotion ? 0 : 550 };
-    this.map.easeTo(opts);
-    this.map.dragRotate[mode === '3d' ? 'enable' : 'disable']();
-    this.refresh();
-  }
+  /** Les valeurs (u) ont changé : deck.gl recalcule les couleurs des calques à l'écran.
+   *  Pas de transition animée : couper ou relancer une transition deck.gl en cours de route effaçait les couleurs
+   *  (curseurs), et chaque relance relisait les tampons du GPU. */
+  refresh() { this.version++; this.render(); }
 
   /** Communes mises en évidence (fiche ouverte, comparaison). */
   setSelection(codes: string[]) { this.selection = codes; this.render(); }
 
+  /** Cadre une emprise [ouest, sud, est, nord] dans l'espace libre, quelle que soit la taille d'écran
+   *  (les marges de la carte, panneaux et légende, s'ajoutent à ce léger retrait). */
+  cadrer(b: [number, number, number, number], anime = true) {
+    this.map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 8, duration: anime && !this.reduceMotion ? 900 : 0 });
+  }
+  cadrerFrance(anime = true) { this.cadrer([-5.2, 41.3, 9.6, 51.1], anime); }
+
   flyTo(center: [number, number], zoom: number) {
-    const opts = { center, zoom, pitch: this.mode === '3d' ? 58 : 0, speed: 0.9, curve: 1.5 };
+    const opts = { center, zoom, speed: 0.9, curve: 1.5 };
     if (this.reduceMotion) this.map.jumpTo(opts);
     else this.map.flyTo(opts);
   }
 
   private layer(id: string, data: F[], niveau: 'departement' | 'commune', visible: boolean, version = this.version) {
-    const duree = this.reduceMotion || !this.animer ? 0 : 550;
     return new GeoJsonLayer<Props>({
       id,
       data: data as any,
       visible,
-      extruded: true,
-      wireframe: false,
       filled: true,
-      stroked: false,
+      // Fin liseré entre communes pour lire les limites (couleur fixe : jamais recalculé).
+      stroked: niveau === 'commune',
+      getLineColor: [10, 20, 40, 150],
+      lineWidthUnits: 'pixels',
+      getLineWidth: 0.5,
       pickable: true,
       autoHighlight: true,
-      highlightColor: [...ACCENT, 255],
-      elevationScale: niveau === 'departement' ? ECHELLE.departement : ECHELLE.commune,
-      getElevation: (f: any) => f.properties.u?.h ?? 0,
-      getFillColor: (f: any) => [...(f.properties.u?.rgb ?? INDISPO_RGB), 235] as [number, number, number, number],
-      material: { ambient: 0.55, diffuse: 0.6, shininess: 24, specularColor: [40, 50, 70] },
-      transitions: duree ? { getElevation: { duration: duree, easing: easeInOut }, getFillColor: { duration: duree } } : {},
-      updateTriggers: { getElevation: version, getFillColor: version },
+      highlightColor: [...ACCENT, 200],
+      getFillColor: (f: any) => [...(f.properties.u?.rgb ?? INDISPO_RGB), 240] as [number, number, number, number],
+      updateTriggers: { getFillColor: version },
       onHover: (info: any) => this.cb.onHover(info.object ?? null, info.x, info.y, niveau),
       onClick: (info: any) => info.object && this.cb.onClick(info.object, niveau),
     });
   }
 
-  /** Emprise géographique utile de l'écran. En vue inclinée, le haut de l'écran file jusqu'à l'horizon : on s'arrête
-   *  au quart supérieur, au-delà duquel les communes ne font plus que quelques pixels mais coûtent autant de triangles. */
+  /** Emprise géographique de l'écran (sert au chargement et à l'affichage des communes). */
   zoneUtile(): [number, number, number, number] {
     // Dimensions tenues par MapLibre (lire clientWidth forcerait un recalcul de mise en page).
     const { width: W, height: H } = (this.map as any).transform as { width: number; height: number };
-    const haut = this.map.getPitch() > 20 ? H * 0.22 : 0;
     let w = 180, s = 90, e = -180, n = -90;
-    for (const fx of [0, 0.5, 1]) for (const y of [haut, (haut + H) / 2, H]) {
+    for (const fx of [0, 1]) for (const y of [0, H]) {
       const p = this.map.unproject([fx * W, y]);
       w = Math.min(w, p.lng); e = Math.max(e, p.lng); s = Math.min(s, p.lat); n = Math.max(n, p.lat);
     }
@@ -208,35 +203,21 @@ export class Carte {
     if (!this.overlay) return;
     const communes = this.zoom >= SEUIL_ZOOM_COMMUNES && this.communes.size > 0;
     const affiches = this.departementsAffiches(communes);
-    const plat = this.mode === '2d';
     const contours = new GeoJsonLayer({
       id: 'contours-dep',
       data: this.deps as any,
       filled: false,
       stroked: true,
       getLineColor: [10, 20, 40, 230],
-      lineWidthMinPixels: plat ? 1.2 : 0.6,
-      visible: communes || plat,
-      updateTriggers: { getLineColor: plat },
+      lineWidthMinPixels: 1.2,
     });
-    // En 2D, fin liseré entre communes pour lire les limites.
-    const contoursCom = [...this.communes].map(([dep, f]) => new GeoJsonLayer({
-      id: `contours-com-${dep}`,
-      data: f as any,
-      filled: false,
-      stroked: true,
-      getLineColor: [10, 20, 40, 150],
-      lineWidthMinPixels: 0.4,
-      visible: plat && affiches.has(dep),
-    }));
-    // Contour de la sélection, posé au sommet de la colonne et toujours visible (pas de test de profondeur).
+    // Contour de la sélection (fiche ouverte, comparaison).
     const sel = communes ? this.selection.map((c) => this.parCode.get(c)).filter((f): f is F => !!f) : [];
     const chemins: { path: number[][] }[] = [];
     for (const f of sel) {
-      const z = plat ? 0 : (f.properties.u?.h ?? 0) * ECHELLE.commune;
       const g = f.geometry as any;
       const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
-      for (const poly of polys) chemins.push({ path: poly[0].map((c: number[]) => [c[0], c[1], z + 30]) });
+      for (const poly of polys) chemins.push({ path: poly[0] });
     }
     const selection = new PathLayer({
       id: 'selection',
@@ -246,13 +227,11 @@ export class Carte {
       getWidth: 3,
       widthUnits: 'pixels',
       jointRounded: true,
-      parameters: { depthCompare: 'always' } as any,
     });
     this.overlay.setProps({
       layers: [
         this.layer('departements', this.deps, 'departement', !communes),
         ...[...this.communes].map(([dep, f]) => this.layer(`communes-${dep}`, f, 'commune', affiches.has(dep), this.versionCalque(dep, affiches.has(dep)))),
-        ...contoursCom,
         contours,
         selection,
       ],
@@ -270,5 +249,4 @@ function emprise(f: F[]): [number, number, number, number] {
   return [w, s, e, n];
 }
 
-const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 export type { RGB };
