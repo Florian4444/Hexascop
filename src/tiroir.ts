@@ -3,6 +3,7 @@ import { chargerGroupes, groupesPresents, loadDetail, TOUS_GROUPES, type DetailC
 import { etat, contexteFiche } from './etat';
 import { brancherRecherche } from './recherche';
 import { renduFiche } from './fiche';
+import { activerOnglets } from './onglets';
 import { renduComparateur } from './comparateur';
 import { renduClassements, optionsClassement } from './classements';
 import { renduTableau } from './tableau';
@@ -75,9 +76,11 @@ export async function rafraichirTiroir(focus = false) {
     const jeton = ++jetonFiche;
     const dep = etat.communes.dep[i];
     zone.innerHTML = renduFiche(i, null, contexteFiche());
+    activerOnglets(zone);
     const det = await loadDetail(dep).catch(() => null);
     if (jeton !== jetonFiche || !tiroir || tiroir.type !== 'fiche') return;
     zone.innerHTML = renduFiche(i, det?.[etat.communes.code[i]] ?? null, contexteFiche());
+    activerOnglets(zone);
     carte.setSelection([etat.communes.code[i]]);
   } else if (tiroir.type === 'comparateur') {
     const t = tiroir;

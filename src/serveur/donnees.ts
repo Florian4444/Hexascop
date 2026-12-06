@@ -1,6 +1,7 @@
 // Données lues à la compilation (pages statiques) depuis public/data, une seule fois pour toutes les pages.
 import fs from 'node:fs';
 import path from 'node:path';
+import { centilesCommune, type ColonneRang } from '../rangs';
 import { decoderCommunes, GROUPES, type Communes, type CommunesBrutes, type Departement, type DetailCommune, type Meta } from '../data';
 import { calcCommune, calcDepartement, type Detail, type Params } from '../calc';
 import { medianePonderee } from '../stats';
@@ -117,6 +118,7 @@ export interface DonneesIle {
   /** Code Insee : le détail de la commune (detail/{dep}.json) n'est chargé qu'au premier changement de réglage. */
   code: string;
   reference: number | null;
+  centiles: Partial<Record<ColonneRang, number>>;
 }
 export function donneesIle(i: number): DonneesIle {
   const { c, reference, depByCode } = donnees();
@@ -127,5 +129,5 @@ export function donneesIle(i: number): DonneesIle {
   // Du département, la fiche et le calcul n'utilisent que le nom, le salaire moyen (repli) et les carburants.
   const d = depByCode.get(c.dep[i]);
   const dep = d ? ({ code: d.code, nom: d.nom, salaire: d.salaire, carburant: d.carburant } as Departement) : null;
-  return { c: un as unknown as Communes, dep, code: c.code[i], reference: reference.rav };
+  return { c: un as unknown as Communes, dep, code: c.code[i], reference: reference.rav, centiles: centilesCommune(c, i) };
 }

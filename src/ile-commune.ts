@@ -83,7 +83,7 @@ function demarrer(d: DonneesIle, meta: Meta, form: HTMLFormElement) {
   const rendreAvec = (det: DetailCommune | null) => {
     // L'écart à la référence (commune du Français médian) n'est connu que pour les réglages par défaut.
     const defaut = parDefaut(params);
-    const ctx: ContexteFiche = { c: d.c, meta, params, dep: () => d.dep ?? undefined, reference: { rav: defaut ? d.reference : null, libelle: '' }, chezMoi: null };
+    const ctx: ContexteFiche = { c: d.c, meta, params, dep: () => d.dep ?? undefined, reference: { rav: defaut ? d.reference : null, libelle: '' }, chezMoi: null, centiles: d.centiles };
     resultat.innerHTML = syntheseFiche(0, det, ctx, { largeur: Math.max(300, Math.min(resultat.clientWidth || 520, 560)), ecart: defaut });
     sections.innerHTML = sectionsFiche(0, det, ctx, 'h2');
     document.getElementById('sim-reinit')!.hidden = defaut;

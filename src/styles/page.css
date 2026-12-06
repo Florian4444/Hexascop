@@ -28,6 +28,10 @@ main .note { font-size: 12.5px; }
 main .phrase { font-size: 18px; }
 main .ecart { margin: 2px 0 0; color: var(--encre-2); font-size: 14px; }
 .carte-cta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.sommaire { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 28px 0 0; padding: 10px 0; border-block: 1px solid var(--trait); font-size: 14px; }
+.sommaire a { color: var(--encre-2); }
+.sommaire a:hover { color: var(--encre); }
+.theme { scroll-margin-top: 16px; }
 
 /* Simulateur de la page commune */
 .simulateur { margin-top: 28px; padding: 18px 20px 20px; background: var(--surface); border: 1px solid var(--trait); border-radius: var(--rayon); }
