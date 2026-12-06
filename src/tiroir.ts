@@ -12,7 +12,7 @@ import { renduTrouver, csvTrouver, optionsTrouver } from './trouver';
 import { filtres } from './filtres';
 import { majFiltres } from './maj';
 import { $ } from './dom';
-import { carte, margesCarte, depBbox } from './vue-carte';
+import { carte, margesCarte, depBbox, cadrerUnite } from './vue-carte';
 import { definirChezMoi } from './reglages';
 import { synchroniserUrl } from './adresse';
 
@@ -179,8 +179,9 @@ export function brancherTiroir() {
           () => { $('cmp-statut').textContent = `Copie impossible : ${location.href}`; });
       }
     } else if (tiroir?.type === 'tableau') {
-      const b = t.closest('button[data-i], button[data-dep]') as HTMLElement | null;
+      const b = t.closest('button[data-i], button[data-dep], button[data-code]') as HTMLElement | null;
       if (b?.dataset.i) ouvrirFiche(Number(b.dataset.i), true);
+      else if (b?.dataset.code) cadrerUnite(b.dataset.niveau as 'region' | 'epci', b.dataset.code);
       else if (b?.dataset.dep) {
         const e = depBbox.get(b.dataset.dep);
         if (e) carte.cadrer(e);

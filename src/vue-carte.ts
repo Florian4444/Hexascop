@@ -1,8 +1,8 @@
 // Carte : instance, couches départements et communes, calcul des valeurs affichées, marges.
 import type { Geometry } from 'geojson';
-import { loadCommuneShapes } from './data';
+import { loadCommuneShapes, loadRegionShapes, loadEpciShapes, chargerGroupes } from './data';
 import { fragilite } from './calc';
-import { Carte, SEUIL_ZOOM_COMMUNES, type F } from './map';
+import { Carte, SEUIL_ZOOM_COMMUNES, type F, type ModeNiveau } from './map';
 import { couleurEcart, couleurSeq } from './scale';
 import { etat, detailCommune, detailDepartement, ecartRef } from './etat';
 import { INDICATEURS, bornesIndicateur } from './indicateurs';
@@ -10,12 +10,17 @@ import { medianePonderee } from './stats';
 import { $, mobile } from './dom';
 import { afficherInfobulle } from './infobulle';
 import { ouvrirFiche, tiroir } from './tiroir';
-import { estompee, selectionActive } from './filtres';
+import { estompee, selectionActive, cleEpci, valeurs, uniteEstompee } from './filtres';
+import { nomRegion } from './regions';
 
 export const depFeatures: F[] = [];
 export const communeFeatures: F[] = [];
 export const depBbox = new Map<string, [number, number, number, number]>();
 export const depsCharges = new Set<string>();
+export const regionFeatures: F[] = [];
+export const epciFeatures: F[] = [];
+/** Emprise de chaque région et intercommunalité (clé « niveau:code »), pour zoomer au clic. */
+const emprises = new Map<string, [number, number, number, number]>();
 
 export const carte = new Carte($('carte'), {
   onHover: (f, x, y, niveau) => afficherInfobulle(f, x, y, niveau),
@@ -23,6 +28,9 @@ export const carte = new Carte($('carte'), {
     if (niveau === 'departement') {
       const b = depBbox.get(f.properties.code);
       if (b) carte.flyTo([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], 8);
+    } else if (niveau === 'region' || niveau === 'epci') {
+      const b = emprises.get(`${niveau}:${f.properties.code}`);
+      if (b) carte.cadrer(b);
     } else {
       const i = etat.idx.get(f.properties.code);
       if (i != null) ouvrirFiche(i, false);
@@ -81,6 +89,71 @@ export function majUnites(features: F[]) {
     const r = Number.isNaN(ravs[i]) ? null : ravs[i];
     f.properties.u = { code: c.code[i], nom: c.nom[i], rav: r, ecart: ecartRef(r), fragile: fragilite(i, c, etat.params), rgb: couleur(r, ind.commune(i)), estompe: selectionActive() && estompee(i) };
   }
+}
+
+// ——— Régions et intercommunalités ———
+export interface Agregat { nom: string; rav: number | null; v: number | null; pop: number; n: number }
+/** Valeurs des régions et intercommunalités : moyennes des communes (ou des départements) pondérées par la population. */
+export const agregats = { region: new Map<string, Agregat>(), epci: new Map<string, Agregat>() };
+
+function moyennes(cles: Iterable<[string, string, number, number, number]>): Map<string, Agregat> {
+  const acc = new Map<string, { nom: string; sr: number; wr: number; sv: number; wv: number; pop: number; n: number }>();
+  for (const [k, nom, pop, rav, v] of cles) {
+    let a = acc.get(k);
+    if (!a) acc.set(k, (a = { nom, sr: 0, wr: 0, sv: 0, wv: 0, pop: 0, n: 0 }));
+    a.n++; a.pop += pop;
+    if (!Number.isNaN(rav)) { a.sr += rav * pop; a.wr += pop; }
+    if (!Number.isNaN(v)) { a.sv += v * pop; a.wv += pop; }
+  }
+  return new Map([...acc].map(([k, a]) => [k, { nom: a.nom, rav: a.wr ? a.sr / a.wr : null, v: a.wv ? a.sv / a.wv : null, pop: a.pop, n: a.n }]));
+}
+
+/** Recalcule les valeurs et couleurs des régions et intercommunalités. */
+export function majAgregats() {
+  const { ind, couleur } = encodage();
+  const rav = etat.indicateur === 'rav';
+  agregats.region = moyennes(etat.deps.map((d) => [d.reg, nomRegion(d.reg), d.pop ?? 0, detailDepartement(d.code)?.rav ?? NaN, ind.departement(d.code) ?? NaN]));
+  const c = etat.communes;
+  if (c?.ep && valeurs.length === c.code.length) {
+    const noms = new Map((etat.meta.epcis ?? []).map(([k, n]) => [k, n]));
+    agregats.epci = moyennes((function* () {
+      for (let i = 0; i < c.code.length; i++) {
+        const k = cleEpci(i);
+        const p = c.pop[i] ?? 0;
+        yield [k, noms.get(k) ?? c.nom[i], p, ravs[i], rav ? ravs[i] : valeurs[i]] as [string, string, number, number, number];
+      }
+    })());
+  }
+  for (const [niveau, fs] of [['region', regionFeatures], ['epci', epciFeatures]] as const) {
+    for (const f of fs) {
+      const code = f.properties.code;
+      const a = agregats[niveau].get(code);
+      if (!a) { f.properties.u = undefined; continue; }
+      f.properties.u = { code, nom: a.nom, rav: a.rav, ecart: ecartRef(a.rav), fragile: null, rgb: couleur(a.rav, a.v), estompe: uniteEstompee(niveau, code, a.rav, a.v) };
+    }
+  }
+}
+
+export function cadrerUnite(niveau: 'region' | 'epci', code: string) {
+  const b = emprises.get(`${niveau}:${code}`);
+  if (b) carte.cadrer(b);
+}
+
+/** Choisit le niveau de la carte ; charge au besoin les contours et la colonne d'intercommunalité. */
+export async function choisirNiveau(m: ModeNiveau, apres: () => void) {
+  if (m === 'region' && !regionFeatures.length) {
+    const fc = await loadRegionShapes();
+    for (const f of fc.features as unknown as F[]) { emprises.set(`region:${f.properties.code}`, bbox(f.geometry)); regionFeatures.push(f); }
+    carte.setRegions(regionFeatures);
+  }
+  if (m === 'epci' && !epciFeatures.length) {
+    const [fc] = await Promise.all([loadEpciShapes(), etat.communes ? chargerGroupes(etat.communes, ['epci']) : null]);
+    for (const f of fc.features as unknown as F[]) { emprises.set(`epci:${f.properties.code}`, bbox(f.geometry)); epciFeatures.push(f); }
+    carte.setEpcis(epciFeatures);
+  }
+  etat.niveau = m;
+  carte.setMode(m);
+  apres();
 }
 
 // ——— Chargement progressif des communes ———

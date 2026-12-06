@@ -8,6 +8,7 @@ export const GROUPES = {
   marche: ['zabc', 'zt', 'enc'], // zonage A/B/C, zone tendue, encadrement des loyers : fiche, comparateur
   territoire: ['rs', 'vac', 'prop', 'hlm', 'cho', 'ice', 'eve', 'evp'], // recensement : logement, emploi, population
   cadre: ['apl', 'fib', 'cat', 'jtc', 'rad', 'gar', 'tc'], // services, risques, mobilité : indicateurs et fiche
+  epci: ['ep'], // intercommunalité de rattachement : carte par intercommunalité
 };
 
 /** Sépare l'objet communes complet en fichier principal + un fichier par groupe. */

@@ -1,6 +1,7 @@
 // Info-bulle au survol (ou à l'appui sur écran tactile).
 import type { Detail } from './calc';
-import type { F } from './map';
+import type { F, Niveau } from './map';
+import { agregats } from './vue-carte';
 import { couleurEcart } from './scale';
 import { toHex } from './oklch';
 import { euros, eurosSigne, eurM2, entier } from './format';
@@ -13,10 +14,36 @@ import { classeEcart, classeSeq } from './scale';
 import { bornesIndicateur } from './indicateurs';
 
 // ——— Info-bulle ———
-export function afficherInfobulle(f: F | null, x: number, y: number, niveau: 'departement' | 'commune') {
+function placer(el: HTMLElement, x: number, y: number) {
+  el.hidden = false;
+  if (mobile()) return;
+  const w = el.offsetWidth, h = el.offsetHeight;
+  el.style.left = `${Math.min(x, window.innerWidth - w - 30)}px`;
+  el.style.top = `${Math.min(y, window.innerHeight - h - 30)}px`;
+}
+
+export function afficherInfobulle(f: F | null, x: number, y: number, niveau: Niveau) {
   const el = $('infobulle');
   if (!f || !f.properties.u || !colonnesPretes()) { el.hidden = true; marquerClasse(null); return; }
   const u = f.properties.u;
+  if (niveau === 'region' || niveau === 'epci') {
+    // Région, intercommunalité : moyenne des communes (des départements pour une région) pondérée par la population.
+    const a = agregats[niveau].get(u.code);
+    if (!a) { el.hidden = true; return; }
+    const ind = INDICATEURS[etat.indicateur];
+    const en2d = etat.indicateur !== 'rav';
+    el.innerHTML = `<h3>${esc(u.nom)}</h3>
+      <p class="sous">${niveau === 'region' ? 'Région' : a.n > 1 ? 'Intercommunalité' : 'Commune sans intercommunalité'} · ${entier(a.n)} ${niveau === 'region' ? `département${a.n > 1 ? 's' : ''}` : `commune${a.n > 1 ? 's' : ''}`} · ${entier(a.pop)} hab.</p>
+      ${en2d ? `<div class="grand">${ind.fmt(a.v)}</div><div class="ecart"><span class="pastille" style="background:${toHex(u.rgb)}"></span>${esc(ind.court)}</div>`
+        : `<div class="grand">${a.rav == null ? 'Donnée indisponible' : euros(a.rav)}</div>
+           <div class="ecart"><span class="pastille" style="background:${toHex(couleurEcart(u.ecart))}"></span>${u.ecart == null ? 'Écart non calculable' : `${eurosSigne(u.ecart)} par mois par rapport à ${etat.chezMoi ? 'chez moi' : 'la référence'}`}</div>`}
+      ${en2d ? `<dl><dt>Reste à vivre</dt><dd>${euros(a.rav)}</dd></dl>` : ''}
+      <p class="sous" style="margin:8px 0 0">Moyenne ${niveau === 'region' ? 'des départements' : 'des communes'} pondérée par la population · cliquez pour zoomer.</p>
+      ${u.estompe ? `<p class="sous estompe-note">${classeChoisie != null ? 'Hors de la classe choisie, ou aucune commune retenue' : 'Aucune commune ne répond à vos critères'}</p>` : ''}`;
+    marquerClasse(etat.indicateur === 'rav' ? classeEcart(u.ecart) : classeSeq(a.v, bornesIndicateur(etat.indicateur)));
+    placer(el, x, y);
+    return;
+  }
   let d: Detail | null = null;
   let sous = '';
   let val2d: number | null = null;
@@ -67,10 +94,6 @@ export function afficherInfobulle(f: F | null, x: number, y: number, niveau: 'de
       <dt>Dépenses courantes</dt><dd>${euros(d.panier)}</dd>
     </dl>${badge}
     ${niveau === 'commune' ? `<p class="sous" style="margin:8px 0 0">Cliquez pour ouvrir la fiche.</p>` : ''}`;
-  el.hidden = false;
   marquerClasse(classe);
-  if (mobile()) return;
-  const w = el.offsetWidth, h = el.offsetHeight;
-  el.style.left = `${Math.min(x, window.innerWidth - w - 30)}px`;
-  el.style.top = `${Math.min(y, window.innerHeight - h - 30)}px`;
+  placer(el, x, y);
 }

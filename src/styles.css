@@ -156,6 +156,8 @@ details.avance > div { display: grid; gap: 14px; margin-top: 12px; }
 .legende .histo.choix .classe[aria-pressed='false'] { opacity: 0.35; }
 .legende .histo.choix .classe[aria-pressed='true'] .b { opacity: 1; }
 .legende .classe:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.legende .niveau-choix { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 11.5px; color: var(--encre-2); }
+.legende .niveau-choix select { flex: 1; min-width: 0; padding: 3px 6px; font-size: 11.5px; }
 .legende .selection { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--trait); font-size: 11.5px; color: var(--encre-2); }
 .legende .selection p { margin: 0 0 4px; }
 .legende .selection b { color: var(--encre); }

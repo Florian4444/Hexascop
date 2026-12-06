@@ -1,10 +1,10 @@
 // Mise à jour d'ensemble après un changement de réglage, d'indicateur ou de référence.
 import { assurerColonnes, colonnesPretes, detailDepartement, ecartRef, nomDep, etat } from './etat';
-import { carte, depFeatures, communeFeatures, calculerRavs, calculerReference, encodage, majUnites, ravs } from './vue-carte';
+import { carte, depFeatures, communeFeatures, calculerRavs, calculerReference, encodage, majUnites, ravs, majAgregats } from './vue-carte';
 import { majLegende } from './legende';
 import { majResume } from './reglages';
 import { rafraichirTiroir } from './tiroir';
-import { calculerFiltres, colonnesFiltres, depEstompe, estompee, filtreActif, selectionActive } from './filtres';
+import { calculerFiltres, colonnesFiltres, uniteEstompee, estompee, filtreActif, selectionActive } from './filtres';
 import { chargerGroupes, TOUS_GROUPES } from './data';
 import { synchroniserUrl } from './adresse';
 
@@ -27,9 +27,10 @@ export function majValeurs() {
     const code = f.properties.code;
     const r = detailDepartement(code)?.rav ?? null;
     const v = ind.departement(code);
-    f.properties.u = { code, nom: nomDep(code), rav: r, ecart: ecartRef(r), fragile: null, rgb: couleur(r, v), estompe: depEstompe(code, r, v) };
+    f.properties.u = { code, nom: nomDep(code), rav: r, ecart: ecartRef(r), fragile: null, rgb: couleur(r, v), estompe: uniteEstompee('departement', code, r, v) };
   }
   majUnites(communeFeatures);
+  majAgregats();
   carte.refresh();
   majLegende();
   majResume();
@@ -51,13 +52,14 @@ export function majEstompe() {
   const ind = encodage().ind;
   for (const f of depFeatures) {
     const u = f.properties.u;
-    if (u) u.estompe = depEstompe(u.code, u.rav, ind.departement(u.code));
+    if (u) u.estompe = uniteEstompee('departement', u.code, u.rav, ind.departement(u.code));
   }
   for (const f of communeFeatures) {
     const u = f.properties.u;
     const i = u ? etat.idx.get(u.code) : undefined;
     if (u && i != null) u.estompe = actif && estompee(i);
   }
+  majAgregats();
   carte.refresh();
   majLegende();
 }

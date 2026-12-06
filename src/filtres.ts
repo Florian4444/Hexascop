@@ -59,8 +59,16 @@ export let retenues = new Uint8Array(0);
 /** Nombre de communes par classe de couleur, parmi les communes retenues. */
 export let effectifs: number[] = [];
 export let nbRetenues = 0;
-/** Départements comptant au moins une commune retenue. */
+/** Départements, régions et intercommunalités comptant au moins une commune retenue. */
 export const depsRetenus = new Set<string>();
+export const regionsRetenues = new Set<string>();
+export const epcisRetenus = new Set<string>();
+
+/** Clé d'intercommunalité d'une commune (code SIREN) ; une commune sans intercommunalité est sa propre unité. */
+export function cleEpci(i: number): string {
+  const e = etat.communes?.ep?.[i];
+  return e != null ? etat.meta.epcis?.[e]?.[0] ?? etat.communes!.code[i] : etat.communes!.code[i];
+}
 let trie: Float64Array | null = null;
 let indicateurCalcule = '';
 
@@ -76,8 +84,9 @@ export function calculerFiltres(ravs: Float64Array) {
   const bornes = rav ? [] : bornesIndicateur(etat.indicateur);
   const nbClasses = rav ? 11 : bornes.length + 1;
   effectifs = new Array(nbClasses).fill(0);
-  depsRetenus.clear();
+  depsRetenus.clear(); regionsRetenues.clear(); epcisRetenus.clear();
   nbRetenues = 0;
+  const avecEpci = !!c.ep;
   trie = null;
   const actifs = colonnesFiltres() ? CRITERES.filter((k) => k.id in filtres.seuils) : [];
   const [, pmin, pmax] = TAILLES[filtres.taille] ?? TAILLES[0];
@@ -97,7 +106,8 @@ export function calculerFiltres(ravs: Float64Array) {
     retenues[i] = ok ? 1 : 0;
     if (ok) {
       nbRetenues++;
-      depsRetenus.add(c.dep[i]);
+      if (!depsRetenus.has(c.dep[i])) { depsRetenus.add(c.dep[i]); regionsRetenues.add(etat.depByCode.get(c.dep[i])?.reg ?? ''); }
+      if (avecEpci) epcisRetenus.add(cleEpci(i));
       if (classes[i] >= 0) effectifs[classes[i]]++;
     }
   }
@@ -106,9 +116,11 @@ export function calculerFiltres(ravs: Float64Array) {
 /** Commune estompée sur la carte. */
 export const estompee = (i: number) => !retenues[i] || (classeChoisie != null && classes[i] !== classeChoisie);
 
-/** Département estompé : aucune commune retenue, ou classe de sa propre valeur différente de la classe choisie. */
-export function depEstompe(code: string, rav: number | null, v: number | null): boolean {
-  if (filtreActif() && !depsRetenus.has(code)) return true;
+/** Unité estompée (département, région, intercommunalité) : aucune commune retenue,
+ *  ou classe de sa propre valeur différente de la classe choisie. */
+export function uniteEstompee(niveau: 'departement' | 'region' | 'epci', code: string, rav: number | null, v: number | null): boolean {
+  const retenues = niveau === 'region' ? regionsRetenues : niveau === 'epci' ? epcisRetenus : depsRetenus;
+  if (filtreActif() && !retenues.has(code)) return true;
   if (classeChoisie == null) return false;
   const k = etat.indicateur === 'rav' ? classeEcart(ecartRef(rav)) : classeSeq(v, bornesIndicateur(etat.indicateur));
   return k !== classeChoisie;

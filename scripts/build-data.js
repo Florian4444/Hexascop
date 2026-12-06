@@ -24,7 +24,7 @@ import { indexPoints } from './lib/proximite.js';
 const sources = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/sources.json'), 'utf8'));
 const panier = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/panier.json'), 'utf8'));
 
-const GEO_OPTS = { intervalCommunes: 120, intervalDepartements: 600, intervalRegions: 900, quantization: 100000 };
+const GEO_OPTS = { intervalCommunes: 120, intervalEpci: 300, intervalDepartements: 600, intervalRegions: 900, quantization: 100000 };
 const FRAG_BITS = { r2: 1, obs: 2, ip: 4 };
 const fragMask = (l) => (l ? l.fragile.reduce((m, r) => m | FRAG_BITS[r], 0) : null);
 
@@ -132,7 +132,9 @@ async function main() {
     });
   }
 
-  // 4. Géométries
+  // 4. Géométries (intercommunalités : fusion des contours de leurs communes ; une commune sans intercommunalité reste seule)
+  const epciDe = new Map(communes.map((c) => [c.code, c.epci]));
+  for (const f of contours.communes.features) f.properties.epci = epciDe.get(f.properties.code) ?? f.properties.code;
   const centres = await buildGeo(contours, GEO_OPTS);
   for (const c of communes) c.centre = centres.get(c.code) ?? null;
 
@@ -165,6 +167,9 @@ async function main() {
     prevDep = c.dep; prevSuf = suf;
     return d;
   });
+  // Intercommunalités : liste [code, nom] (meta.epcis) et indice par commune.
+  const epcis = [...new Map(communes.filter((c) => c.epci).map((c) => [c.epci, c.epciNom ?? c.epci]))].sort((a, b) => a[0].localeCompare(b[0]));
+  const idxEpci = new Map(epcis.map(([k], i) => [k, i]));
   const core = {
     v: 2,
     champs: {
@@ -176,6 +181,7 @@ async function main() {
       apl: 'accessibilité potentielle localisée aux médecins généralistes (consultations par habitant et par an)', fib: 'part des locaux raccordables à la fibre (%)',
       cat: 'arrêtés de catastrophe naturelle depuis 1982', jtc: 'jours très chauds par an à l’horizon 2050 (médiane)', rad: 'potentiel radon (catégorie 1 à 3)',
       gar: 'distance à la gare desservie la plus proche (km)', tc: 'part des actifs allant travailler en transports en commun (%)',
+      ep: 'intercommunalité : indice dans meta.epcis',
       cho: 'taux de chômage au sens du recensement (%)', ice: 'emplois pour 100 actifs occupés résidents', eve: 'évolution du nombre d’emplois (%)', evp: 'évolution annuelle moyenne de la population (%)',
       zabc: `zonage A/B/C : indice dans ${JSON.stringify(sources.zonage_abc.zones)}`, zt: 'zone tendue (1) ou non (0)', enc: 'encadrement des loyers : 0 non, 1 toute la commune, 2 une partie',
       cs: 'code Insee = dep + suffixe sur 5 − longueur(dep) chiffres ; suffixe en écart avec la commune précédente du même département (sinon valeur absolue)',
@@ -223,6 +229,7 @@ async function main() {
     rad: col((c) => c.radon),
     gar: col((c) => c.gare?.km ?? null),
     tc: col((c) => c.recensement?.transports?.[5] ?? null),
+    ep: col((c) => (c.epci ? idxEpci.get(c.epci) : null)),
     zabc: col((c) => (c.zonage == null ? null : sources.zonage_abc.zones.indexOf(c.zonage))),
     zt: col((c) => (c.tendue ? 1 : 0)),
     enc: col((c) => (c.encadrement === 'entiere' ? 1 : c.encadrement === 'partielle' ? 2 : 0)),
@@ -327,6 +334,7 @@ async function main() {
     couverture: { tfpb: couvertureTfpb },
     recensement_france: indRp(rp.france),
     services_france: { apl: apl.france, fibre: fibre.france },
+    epcis,
   };
   await writeJSON('meta.json', meta);
 

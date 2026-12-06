@@ -3,7 +3,7 @@
 import { etat, esc, nomDep } from './etat';
 import { INDICATEURS } from './indicateurs';
 import { SEUIL_ZOOM_COMMUNES } from './map';
-import { carte } from './vue-carte';
+import { carte, agregats } from './vue-carte';
 import { entier } from './format';
 import { racine } from './commun';
 
@@ -12,10 +12,17 @@ const MAX_COMMUNES = 300;
 export function renduTableau(): string {
   const ind = INDICATEURS[etat.indicateur];
   const c = etat.communes!;
-  const enCommunes = carte.zoom >= SEUIL_ZOOM_COMMUNES - 0.4;
+  const enCommunes = etat.niveau === 'auto' && carte.zoom >= SEUIL_ZOOM_COMMUNES - 0.4;
+  const agrege = etat.niveau === 'region' || etat.niveau === 'epci' ? etat.niveau : null;
   let lignes: { nom: string; info: string; pop: number | null; v: number | null; attr: string }[];
   let titre: string, note: string;
-  if (enCommunes) {
+  if (agrege) {
+    const toutes = [...agregats[agrege]].sort((a, b) => b[1].pop - a[1].pop);
+    const garde = agrege === 'epci' ? toutes.slice(0, MAX_COMMUNES) : toutes;
+    lignes = garde.map(([code, a]) => ({ nom: a.nom, info: '', pop: a.pop, v: etat.indicateur === 'rav' ? a.rav : a.v, attr: `data-niveau="${agrege}" data-code="${code}"` }));
+    titre = agrege === 'region' ? 'Régions' : 'Intercommunalités';
+    note = `Moyennes ${agrege === 'region' ? 'des départements' : 'des communes'} pondérées par la population${agrege === 'epci' && toutes.length > MAX_COMMUNES ? ` ; les ${MAX_COMMUNES} intercommunalités les plus peuplées sur ${entier(toutes.length)}` : ''}. Choisir une ligne la centre sur la carte.`;
+  } else if (enCommunes) {
     const [w, s, e, n] = carte.zoneUtile();
     const dedans = [];
     for (let i = 0; i < c.code.length; i++) {
@@ -36,7 +43,7 @@ export function renduTableau(): string {
   <p class="note">${esc(ind.libelle())}, avec vos réglages. ${note}</p>
   <table class="valeurs tableau-carte">
     <caption class="visuel-masque">${titre} : ${esc(ind.libelle())}</caption>
-    <thead><tr><th scope="col">${enCommunes ? 'Commune' : 'Département'}</th><th scope="col">Habitants</th><th scope="col">${esc(ind.court)}</th></tr></thead>
+    <thead><tr><th scope="col">${agrege === 'region' ? 'Région' : agrege === 'epci' ? 'Intercommunalité' : enCommunes ? 'Commune' : 'Département'}</th><th scope="col">Habitants</th><th scope="col">${esc(ind.court)}</th></tr></thead>
     <tbody>${lignes.map((l) => `<tr><th scope="row"><button type="button" class="lien" ${l.attr}>${esc(l.nom)}</button>${l.info ? `<span class="sous-val">${esc(l.info)}</span>` : ''}</th><td>${entier(l.pop)}</td><td>${ind.fmt(l.v)}</td></tr>`).join('')}</tbody>
   </table>
   <p class="note">Version texte complète, sans carte : <a href="${racine()}departements/">pages départements et communes</a>.</p>`;

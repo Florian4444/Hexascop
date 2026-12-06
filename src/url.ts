@@ -18,6 +18,8 @@ export interface EtatUrl {
   vue: Vue;
   /** Critères de « Trouver ma commune » (texte compact, lu par filtres.ts). */
   filtre: string | null;
+  /** Niveau imposé de la carte. */
+  niveau: 'auto' | 'region' | 'departement' | 'epci';
 }
 
 type Champ = { cle: string; lire: (v: string) => unknown; ecrire: (v: any) => string };
@@ -46,7 +48,8 @@ const CHAMPS: { [K in keyof Params]: Champ } = {
   duree: { cle: 'duree', lire: (v) => { const n = nombre(5, 25)(v) as number | undefined; return n == null ? undefined : Math.round(n); }, ecrire: String },
   impot: { cle: 'impot', ...choix({ true: 'oui', false: 'non' }), lire: (v) => (v === 'non' ? false : v === 'oui' ? true : undefined) },
 };
-const CLES_VUE = ['commune', 'comparer', 'classements', 'tableau', 'trouver', 'filtre', 'carte'];
+const CLES_VUE = ['commune', 'comparer', 'classements', 'tableau', 'trouver', 'filtre', 'niveau', 'carte'];
+const NIVEAUX = ['region', 'departement', 'epci'] as const;
 const CODE = /^[0-9AB]{5}$/;
 
 export function lireUrl(): EtatUrl {
@@ -70,11 +73,12 @@ export function lireUrl(): EtatUrl {
   } else if (q.has('classements')) vue = { type: 'classements' };
   else if (q.has('tableau')) vue = { type: 'tableau' };
   else if (q.has('trouver')) vue = { type: 'trouver' };
-  return { params, indicateur, vue, filtre: q.get('filtre') };
+  const n = q.get('niveau');
+  return { params, indicateur, vue, filtre: q.get('filtre'), niveau: NIVEAUX.find((x) => x === n) ?? 'auto' };
 }
 
 /** Met l'adresse à jour ; `nouvelleEntree` crée une étape d'historique (ouverture ou fermeture d'un panneau). */
-export function ecrireUrl(params: Params, indicateur: IndicateurId, vue: Vue, nouvelleEntree: boolean, filtre = '') {
+export function ecrireUrl(params: Params, indicateur: IndicateurId, vue: Vue, nouvelleEntree: boolean, filtre = '', niveau = 'auto') {
   const q = new URLSearchParams(location.search);
   for (const ch of Object.values(CHAMPS)) q.delete(ch.cle);
   for (const k of CLES_VUE) q.delete(k);
@@ -88,6 +92,7 @@ export function ecrireUrl(params: Params, indicateur: IndicateurId, vue: Vue, no
   else if (vue.type === 'tableau') q.set('tableau', '');
   else if (vue.type === 'trouver') q.set('trouver', '');
   if (filtre) q.set('filtre', filtre);
+  if (niveau !== 'auto') q.set('niveau', niveau);
   const s = q.toString().replace(/=(?=&|$)/g, '').replace(/%2C/g, ',').replace(/%3A/g, ':');
   const url = `${location.pathname}${s ? `?${s}` : ''}${location.hash}`;
   if (url === `${location.pathname}${location.search}${location.hash}`) return;

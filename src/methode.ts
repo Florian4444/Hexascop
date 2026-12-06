@@ -92,6 +92,10 @@ export function renduMethode(): string {
       <dd>${lien(s.taxe_fonciere.page, s.taxe_fonciere.titre)} — ${esc(s.taxe_fonciere.producteur)}, ${s.taxe_fonciere.annee}. Taux affichés à titre indicatif, non comptés dans le reste à vivre. Couverture : ${cv('tf')}.</dd>
       <dt>Population et géographie</dt>
       <dd>${lien(s.population.page, s.population.titre)} ; ${lien(s.unites_urbaines.page, s.unites_urbaines.titre)} ; ${lien(s.contours.page, s.contours.titre)}. Les données sont jointes par code Insee, en géographie au 1er janvier 2025 ; Paris, Lyon et Marseille sont découpés en arrondissements.</dd>
+      <dt>Régions et intercommunalités</dt>
+      <dd>Rattachement des communes aux intercommunalités : ${lien(s.salaires.epci_page ?? 'https://www.insee.fr/fr/information/2510634', 'composition communale des EPCI')} (Insee). Contours des intercommunalités obtenus en réunissant ceux de leurs communes. La valeur d’une intercommunalité est la moyenne de ses communes pondérée par leur population ; celle d’une région, la moyenne de ses départements pondérée de même. Ces moyennes situent un territoire mais masquent les écarts entre ses communes.</dd>
+      <dt>Recherche par code postal ou adresse</dt>
+      <dd>${lien('https://geoservices.ign.fr/documentation/services/services-geoplateforme/geocodage', 'Service de géocodage de la Géoplateforme')} (IGN, Base adresse nationale). Seule une saisie qui ressemble à un code postal ou à une adresse lui est envoyée, pour trouver la commune ; la recherche par nom de commune reste sur votre appareil.</dd>
     </dl>
 
     <h3>Les limites</h3>

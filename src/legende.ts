@@ -1,11 +1,18 @@
 // Légende de la carte.
-import { SEUIL_ZOOM_COMMUNES } from './map';
 import { classesLegende, BORNES, SEQ } from './scale';
 import { eurosSigne, entier } from './format';
 import { etat, esc } from './etat';
 import { INDICATEURS, bornesIndicateur } from './indicateurs';
 import { $ } from './dom';
-import { carte } from './vue-carte';
+import { carte, choisirNiveau } from './vue-carte';
+import { majValeurs } from './maj';
+import { synchroniserUrl } from './adresse';
+
+const NOMS_NIVEAU = { region: 'région', departement: 'département', epci: 'intercommunalité', commune: 'commune' } as const;
+/** Choix du niveau de la carte. */
+const choixNiveau = () => `<label class="niveau-choix">Carte par <select id="niveau">
+  ${([['auto', 'département, puis commune au zoom'], ['region', 'région'], ['departement', 'département'], ['epci', 'intercommunalité']] as const)
+    .map(([v, l]) => `<option value="${v}" ${etat.niveau === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
 import { effectifs, classeChoisie, choisirClasse, filtreActif, nbRetenues, filtres } from './filtres';
 import { majEstompe, majFiltres } from './maj';
 import { ouvrirTiroir } from './tiroir';
@@ -39,8 +46,8 @@ export function marquerClasse(k: number | null) {
 
 // ——— Légende ———
 export function majLegende() {
-  const zoomCommunes = carte.zoom >= SEUIL_ZOOM_COMMUNES;
-  const niveau = zoomCommunes ? 'commune' : 'département';
+  const niveau = NOMS_NIVEAU[carte.map ? carte.niveauAffiche : 'departement'];
+  const moyenne = niveau === 'commune' ? '' : ' (moyennes pondérées par la population)';
   const refTxt = `<div class="ref"><p>Référence : <b>${esc(etat.reference.libelle)}</b>, reste à vivre ${eurosSigne(etat.reference.rav)}.</p></div>`;
   if (etat.indicateur !== 'rav') {
     const ind = INDICATEURS[etat.indicateur];
@@ -56,7 +63,8 @@ export function majLegende() {
       ${histogramme(SEQ.slice(0, n), libelles, true)}
       <div class="graduations seq">${b.map((v) => `<span>${court(v)}</span>`).join('')}</div>
       <div class="poles"><span>Moins de ${court(b[0])}${ind.unite === '€' ? '€' : ` ${b[0] < 2 && /^[a-zéèû]+s$/.test(ind.unite) ? ind.unite.slice(0, -1) : ind.unite}`}</span><span>${court(b[b.length - 1])}${ind.unite === '€' ? '€' : ''} et plus</span></div>
-      <p class="pied leg-detail"><span class="indispo"></span>Donnée indisponible · classes par septiles des communes · vue par ${niveau}${etat.indicateur === 'salaire' ? '<br>Commune non publiée (secret statistique) : moyenne de son intercommunalité.' : ''}${ind.dvf ? '<br>Alsace-Moselle et Mayotte : non couvertes par les ventes DVF.' : ''}</p>
+      <div class="leg-detail">${choixNiveau()}</div>
+      <p class="pied leg-detail"><span class="indispo"></span>Donnée indisponible · classes par septiles des communes · vue par ${niveau}${moyenne}${etat.indicateur === 'salaire' ? '<br>Commune non publiée (secret statistique) : moyenne de son intercommunalité.' : ''}${ind.dvf ? '<br>Alsace-Moselle et Mayotte : non couvertes par les ventes DVF.' : ''}</p>
       ${selection(libelles)}
       ${boutonLegende()}`;
     return;
@@ -65,7 +73,7 @@ export function majLegende() {
   const e = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${entier(Math.abs(v))}\u00a0€`;
   const libelles = cl.map(({ de, a }) => (de === -Infinity || de == null ? `écart inférieur à ${e(a!)}`
     : a === Infinity || a == null ? `écart de ${e(de)} et plus` : `écart de ${e(de)} à ${e(a)}`));
-  const pied = `<p class="pied"><span class="indispo"></span>Donnée indisponible · vue par ${niveau}</p>`;
+  const pied = `${choixNiveau()}<p class="pied"><span class="indispo"></span>Donnée indisponible · vue par ${niveau}${moyenne}</p>`;
   $('legende').innerHTML = `
     <h2>Couleur : écart de reste à vivre avec ${etat.chezMoi ? 'chez moi' : 'la référence'}</h2>
     ${histogramme(cl.map((c) => c.couleur), libelles, false)}
@@ -81,6 +89,15 @@ let legendeOuverte = false;
 export const boutonLegende = () =>
   `<button type="button" class="legende-bascule" id="legende-bascule" aria-expanded="${legendeOuverte}" aria-controls="legende">${legendeOuverte ? 'Moins de détails' : 'Référence et détails'}</button>`;
 export function brancherLegende() {
+  $('legende').addEventListener('change', (e) => {
+    const s = e.target as HTMLSelectElement;
+    if (s.id !== 'niveau') return;
+    choisirNiveau(s.value as typeof etat.niveau, () => {
+      majValeurs();
+      synchroniserUrl();
+      document.getElementById('niveau')?.focus();
+    }).catch((err) => { console.error(err); s.value = etat.niveau; });
+  });
   $('legende').addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
     const cl = t.closest<HTMLElement>('[data-classe]');

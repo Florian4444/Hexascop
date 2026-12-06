@@ -73,11 +73,15 @@ export interface Unite {
 }
 
 export type Props = { code: string; u?: Unite };
+/** Niveau d'une unité de la carte. */
+export type Niveau = 'region' | 'departement' | 'epci' | 'commune';
+/** Niveau choisi : automatique (départements puis communes au zoom) ou imposé. */
+export type ModeNiveau = 'auto' | 'region' | 'departement' | 'epci';
 export type F = Feature<Geometry, Props>;
 
 export interface CarteCallbacks {
-  onHover: (f: F | null, x: number, y: number, niveau: 'departement' | 'commune') => void;
-  onClick: (f: F, niveau: 'departement' | 'commune') => void;
+  onHover: (f: F | null, x: number, y: number, niveau: Niveau) => void;
+  onClick: (f: F, niveau: Niveau) => void;
   onView: (zoom: number, bounds: [number, number, number, number]) => void;
 }
 
@@ -85,6 +89,10 @@ export class Carte {
   map!: maplibregl.Map;
   overlay!: MapboxOverlay;
   private deps: F[] = [];
+  private regions: F[] = [];
+  private epcis: F[] = [];
+  /** Niveau affiché : automatique, ou région, département, intercommunalité quel que soit le zoom. */
+  mode: ModeNiveau = 'auto';
   /** Communes par lot (départements chargés ensemble) : un calque par lot, dont les données ne changent plus
    *  (deck.gl ne triangule que le lot ajouté), et peu de calques à dessiner à chaque image. */
   private communes = new Map<string, F[]>();
@@ -141,6 +149,14 @@ export class Carte {
   get zoom() { return this.map.getZoom(); }
 
   setDepartements(f: F[]) { this.deps = f; this.version++; this.render(); }
+  setRegions(f: F[]) { this.regions = f; this.version++; this.render(); }
+  setEpcis(f: F[]) { this.epcis = f; this.version++; this.render(); }
+  setMode(m: ModeNiveau) { this.mode = m; this.render(); }
+  /** Niveau effectivement affiché au zoom courant. */
+  get niveauAffiche(): Niveau {
+    if (this.mode !== 'auto') return this.mode;
+    return this.zoom >= SEUIL_ZOOM_COMMUNES && this.communes.size > 0 ? 'commune' : 'departement';
+  }
   ajouterCommunes(lot: string, f: F[]) {
     if (this.communes.has(lot) || !f.length) return;
     this.communes.set(lot, f);
@@ -171,14 +187,14 @@ export class Carte {
     else this.map.flyTo(opts);
   }
 
-  private layer(id: string, data: F[], niveau: 'departement' | 'commune', visible: boolean, version = this.version) {
+  private layer(id: string, data: F[], niveau: Niveau, visible: boolean, version = this.version) {
     return new GeoJsonLayer<Props>({
       id,
       data: data as any,
       visible,
       filled: true,
       // Fin liseré entre communes pour lire les limites (couleur fixe : jamais recalculé).
-      stroked: niveau === 'commune',
+      stroked: niveau === 'commune' || niveau === 'epci',
       getLineColor: [10, 20, 40, 150],
       lineWidthUnits: 'pixels',
       getLineWidth: 0.5,
@@ -222,11 +238,12 @@ export class Carte {
 
   render() {
     if (!this.overlay) return;
-    const communes = this.zoom >= SEUIL_ZOOM_COMMUNES && this.communes.size > 0;
+    const communes = this.mode === 'auto' && this.zoom >= SEUIL_ZOOM_COMMUNES && this.communes.size > 0;
     const affiches = this.departementsAffiches(communes);
     const contours = new GeoJsonLayer({
       id: 'contours-dep',
       data: this.deps as any,
+      visible: this.mode !== 'region',
       filled: false,
       stroked: true,
       getLineColor: [10, 20, 40, 230],
@@ -234,7 +251,7 @@ export class Carte {
       beforeId: premierLibelle,
     } as any);
     // Contour de la sélection (fiche ouverte, comparaison).
-    const sel = communes ? this.selection.map((c) => this.parCode.get(c)).filter((f): f is F => !!f) : [];
+    const sel = this.zoom >= SEUIL_ZOOM_COMMUNES ? this.selection.map((c) => this.parCode.get(c)).filter((f): f is F => !!f) : [];
     const chemins: { path: number[][] }[] = [];
     for (const f of sel) {
       const g = f.geometry as any;
@@ -253,9 +270,15 @@ export class Carte {
     } as any);
     this.overlay.setProps({
       layers: [
-        this.layer('departements', this.deps, 'departement', !communes),
+        this.layer('regions', this.regions, 'region', this.mode === 'region'),
+        this.layer('departements', this.deps, 'departement', this.mode === 'departement' || (this.mode === 'auto' && !communes)),
+        this.layer('epcis', this.epcis, 'epci', this.mode === 'epci'),
         ...[...this.communes].map(([dep, f]) => this.layer(`communes-${dep}`, f, 'commune', affiches.has(dep), this.versionCalque(dep, affiches.has(dep)))),
         contours,
+        new GeoJsonLayer({
+          id: 'contours-reg', data: this.regions as any, visible: this.mode === 'region', filled: false, stroked: true,
+          getLineColor: [10, 20, 40, 255], lineWidthMinPixels: 2.2, beforeId: premierLibelle,
+        } as any),
         selection,
       ],
     });
