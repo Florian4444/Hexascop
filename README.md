@@ -31,7 +31,12 @@ Uniquement des données ouvertes. Une donnée manquante s'affiche « donnée ind
 - **Carburants** : prix-carburants.gouv.fr.
 - **Taxe foncière** : REI (DGFiP).
 - **Logement, emploi, population** : Insee, recensement de la population (dossier complet) : statut d'occupation, résidences
-  secondaires, logements vacants, chômage, emplois, évolution de la population.
+  secondaires, logements vacants, chômage, emplois, évolution de la population, modes de transport domicile-travail.
+- **Services** : accessibilité potentielle localisée aux médecins généralistes (DREES) ; Base permanente des équipements 2025
+  géolocalisée (Insee) ; Indicateur France Très Haut Débit, part des locaux raccordables à la fibre (ANCT, d'après l'Arcep).
+- **Risques et climat** : arrêtés de catastrophe naturelle (base GASPAR) ; potentiel radon (ASNR) ; nombre annuel de jours
+  très chauds projeté (Météo-France, Climadiag Commune).
+- **Mobilité** : horaires théoriques des trains SNCF (GTFS, SNCF Voyageurs) : gare desservie la plus proche et trains par jour.
 - **Population** : Insee, populations de référence 2023. **Contours** : Etalab, d'après IGN Admin Express COG 2025.
 - **Règles du marché locatif** : zonage A/B/C (ministère du Logement), zones tendues (liste du simulateur de
   Service-Public.fr), encadrement des loyers (liste de Service-Public.fr recopiée dans `config/encadrement-loyers.json`).

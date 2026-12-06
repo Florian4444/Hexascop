@@ -260,6 +260,7 @@ export function sectionsFiche(i: number, det: DetailCommune | null, ctx: Context
   </section>
 
   ${blocTerritoire(i, det, ctx, h)}
+  ${blocCadre(i, det, ctx, h)}
 
   <section class="bloc">
     <${h}>Carburant <span class="discret">prix médian du département, ${periodeCarburant(meta)}</span></${h}>
@@ -328,6 +329,78 @@ function blocTerritoire(i: number, det: DetailCommune | null, ctx: ContexteFiche
     </tbody></table>
     ${sect ? `<p class="note">Emplois par secteur : ${sect.map((v: number | null, k: number) => `${SECTEURS[k].toLowerCase()} ${pc(v)}`).join(' · ')}.</p>` : ''}
     <p class="note">Chômage déclaré au recensement, différent du taux de chômage au sens du BIT.</p>
+  </section>`;
+}
+
+/** Équipements de la BPE, dans l'ordre de meta.sources.bpe.equipements : libellé, féminin. */
+const EQUIP: Record<string, [string, boolean]> = {
+  medecin: ['Médecin généraliste', false], pharmacie: ['Pharmacie', true], supermarche: ['Supermarché ou hypermarché', false],
+  boulangerie: ['Boulangerie', true], ecole: ['École maternelle ou élémentaire', true], college: ['Collège', false],
+  lycee: ['Lycée', false], poste: ['Bureau, agence ou relais de poste', false], urgences: ['Service d’urgences', false],
+};
+const RADON = ['', 'faible', 'faible, mais des facteurs géologiques peuvent faciliter sa remontée', 'significatif'];
+const jours = (v: number | null | undefined) => (v == null ? INDISPO : `${entier(v)} jour${v >= 2 ? 's' : ''}`);
+/** Gares hors des horaires SNCF publiés : Île-de-France (RER, Transilien), Corse, outre-mer. */
+export function raisonSansGare(dep: string): string | null {
+  if (dep.startsWith('97')) return 'pas de réseau ferré SNCF outre-mer';
+  if (dep === '2A' || dep === '2B') return 'les Chemins de fer de la Corse ne figurent pas dans les horaires SNCF publiés';
+  if (['75', '77', '78', '91', '92', '93', '94', '95'].includes(dep)) return 'le RER et le Transilien ne figurent pas dans les horaires SNCF publiés';
+  return null;
+}
+
+/** Services du quotidien, risques et climat, mobilité. */
+function blocCadre(i: number, det: DetailCommune | null, ctx: ContexteFiche, h: NiveauTitre): string {
+  const { c, meta } = ctx;
+  const s = meta.sources;
+  if (!c.apl || !s.bpe) return '';
+  const fr = meta.services_france;
+  const ligne = (lib: string, sous: string, v: string) => `<tr><th>${lib}${sous ? ` <span class="sous-val">${sous}</span>` : ''}</th><td>${v}</td></tr>`;
+  const apl = c.apl[i];
+  const eq = det?.eq;
+  const equip = (s.bpe.equipements as string[]).map((k, n) => {
+    const [lib, fem] = EQUIP[k] ?? [k, false];
+    const nb = eq?.[2 * n], d = eq?.[2 * n + 1];
+    const v = nb == null ? INDISPO : nb > 0 ? entier(nb) : `aucun${fem ? 'e' : ''}${d != null ? ` <span class="sous-val">${fem ? 'la' : 'le'} plus proche à ${nf1.format(d)} km</span>` : ''}`;
+    return `<tr><th>${lib}</th><td>${v}</td></tr>`;
+  }).join('');
+  const cn = det?.cn;
+  const nCat = c.cat[i];
+  const ch = det?.ch;
+  const ga = det?.ga;
+  const sansGare = raisonSansGare(c.dep[i]);
+  const tr = det?.rp?.tr;
+  const trF = meta.recensement_france?.transports;
+  const fourchette = ch?.[3] != null && ch?.[4] != null ? `fourchette ${entier(ch[3])} à ${entier(ch[4])}` : '';
+  return `
+  <section class="bloc">
+    <${h}>Services du quotidien <span class="discret">équipements ${s.bpe.annee}, à vol d’oiseau depuis le centre de la commune</span></${h}>
+    <table class="valeurs"><tbody>
+      ${ligne('Accès aux médecins généralistes', `consultations accessibles par habitant et par an (APL ${s.apl?.annee ?? ''})`, apl != null ? `${nf1.format(apl)}${apl < (s.apl?.seuil_sous_dense ?? 2.5) ? ' <span class="sous-val">zone sous-dense</span>' : ''}${fr?.apl != null ? ` <span class="sous-val">France : ${nf1.format(fr.apl)}</span>` : ''}` : INDISPO)}
+      ${ligne('Fibre optique', `locaux raccordables, ${esc(s.fibre?.trimestre ?? '')}`, `${pc(c.fib[i])}${fr?.fibre != null ? ` <span class="sous-val">France : ${pc(fr.fibre)}</span>` : ''}`)}
+      ${equip}
+    </tbody></table>
+    <p class="note">Nombre dans la commune ; à défaut, distance au plus proche. Sous ${nf1.format(s.apl?.seuil_sous_dense ?? 2.5)} consultations par an et par habitant : zone sous-dense (DREES).</p>
+  </section>
+
+  <section class="bloc">
+    <${h}>Risques et climat</${h}>
+    <table class="valeurs"><tbody>
+      ${ligne('Arrêtés de catastrophe naturelle', `depuis ${s.catnat?.premier ?? 1982}${cn?.[4] ? `, dernier en ${cn[4]}` : ''}`, nCat != null ? `${entier(nCat)}${cn && nCat > 0 ? ` <span class="sous-val">${([[cn[0], 'inondation'], [cn[1], 'sécheresse (argiles)'], [cn[2], 'mouvement de terrain'], [cn[3], 'autre']] as [number, string][]).filter(([n]) => n > 0).map(([n, l]) => `${entier(n)} ${n >= 2 && l !== 'sécheresse (argiles)' ? l.replace(/^(\S+)/, '$1s') : l}`).join(', ')}</span>` : ''}` : INDISPO)}
+      ${ligne('Potentiel radon', 'gaz radioactif naturel issu du sous-sol', c.rad[i] != null ? `Catégorie ${c.rad[i]} <span class="sous-val">${RADON[c.rad[i]!]}</span>` : INDISPO)}
+      ${ligne('Jours très chauds par an', `vers 2050${fourchette ? ` (${fourchette})` : ''}`, ch?.[2] != null ? `${jours(ch[2])} <span class="sous-val">${jours(ch[0])} en 1976-2005, ${jours(ch[5])} vers 2100</span>` : INDISPO)}
+    </tbody></table>
+    <p class="note">Un arrêté reconnaît un événement indemnisé, pas le risque actuel. Jours très chauds : projections Météo-France, au moins 35 °C dans l’Hexagone.</p>
+  </section>
+
+  <section class="bloc">
+    <${h}>Mobilité</${h}>
+    <table class="valeurs"><tbody>
+      ${ligne('Gare desservie la plus proche', ga ? `${entier(ga[2])} train${ga[2] >= 2 ? 's' : ''} par jour, un mardi type` : '', ga ? `${esc(ga[0])} <span class="sous-val">à ${nf1.format(ga[1])} km</span>` : `${INDISPO}${sansGare ? `<span class="sous-val">${sansGare}</span>` : ''}`)}
+      ${ligne('Travail en voiture', `mode principal des actifs, recensement ${s.recensement?.annee ?? ''}`, `${pc(tr?.[4])}${trF ? ` <span class="sous-val">France : ${pc(trF[4])}</span>` : ''}`)}
+      ${ligne('Travail en transports en commun', '', `${pc(c.tc[i])}${trF ? ` <span class="sous-val">France : ${pc(trF[5])}</span>` : ''}`)}
+      ${ligne('Travail à vélo ou à pied', '', `${tr?.[1] != null && tr?.[2] != null ? pc(tr[1] + tr[2]) : INDISPO}${trF?.[1] != null && trF?.[2] != null ? ` <span class="sous-val">France : ${pc(trF[1] + trF[2])}</span>` : ''}`)}
+    </tbody></table>
+    <p class="note">Trains qui s’arrêtent en gare, dans les deux sens, horaires SNCF${s.gares?.jour ? ` du mardi ${new Date(s.gares.jour).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}.</p>
   </section>`;
 }
 

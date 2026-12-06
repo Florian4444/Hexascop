@@ -4,11 +4,11 @@ import { etat, detailCommune, detailDepartement } from './etat';
 import { SEUIL_T12_M2, capaciteAchat } from './calc';
 import { euros, eurM2, entier, INDISPO } from './format';
 import { bornesQuantiles } from './scale';
-import type { Recensement } from './data';
+import type { Recensement, Departement } from './data';
 
 export interface Indicateur {
   id: IndicateurId;
-  groupe: 'Budget' | 'Immobilier' | 'Revenus' | 'Logement' | 'Emploi et population';
+  groupe: 'Budget' | 'Immobilier' | 'Revenus' | 'Logement' | 'Emploi et population' | 'Services' | 'Risques et climat' | 'Mobilité';
   court: string;
   libelle: () => string;
   unite: string;
@@ -142,6 +142,32 @@ Object.assign(INDICATEURS, {
   vacants: recensement('vacants', 'Logement', 'Logements vacants', 'Part des logements vacants', 'vac', 'part_vac', '%', 0.5),
 } satisfies Partial<Record<IndicateurId, Indicateur>>);
 
+/** Services, risques et mobilité : colonne communale et valeur départementale (moyenne pondérée par la population). */
+function cadre(id: IndicateurId, groupe: Indicateur['groupe'], court: string, libelle: () => string, col: 'apl' | 'fib' | 'cat' | 'jtc' | 'gar' | 'tc',
+  dep: (d: Departement) => number | null | undefined, unite: string, pas: number, fmt: (v: number) => string): Indicateur {
+  return {
+    id, groupe, court, unite, pas, libelle,
+    fmt: (v) => (v == null ? INDISPO : fmt(v)),
+    commune: (i) => etat.communes![col]?.[i] ?? null,
+    departement: (c) => { const d = etat.depByCode.get(c); return d ? dep(d) ?? null : null; },
+  };
+}
+const nf2 = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+Object.assign(INDICATEURS, {
+  medecins: cadre('medecins', 'Services', 'Accès aux médecins', () => `Consultations de médecine générale accessibles par habitant et par an (APL ${etat.meta?.sources.apl?.annee ?? ''}, DREES)`,
+    'apl', (d) => d.cadre?.apl, 'consultations', 0.1, (v) => `${nf2.format(v)} par an`),
+  fibre: cadre('fibre', 'Services', 'Fibre optique', () => `Part des locaux raccordables à la fibre optique (${etat.meta?.sources.fibre?.trimestre ?? ''}, %)`,
+    'fib', (d) => d.cadre?.fib, '%', 1, (v) => `${nf1.format(v)} %`),
+  catnat: cadre('catnat', 'Risques et climat', 'Catastrophes naturelles', () => `Arrêtés de catastrophe naturelle depuis ${etat.meta?.sources.catnat?.premier ?? 1982} (inondations, sécheresse, mouvements de terrain…)`,
+    'cat', (d) => d.cadre?.cat, 'arrêtés', 1, (v) => `${entier(v)} arrêté${v >= 2 ? 's' : ''}`),
+  chaleur: cadre('chaleur', 'Risques et climat', 'Jours très chauds en 2050', () => 'Jours très chauds par an vers 2050 (au moins 35 °C dans l’Hexagone ; médiane des projections Météo-France)',
+    'jtc', (d) => d.cadre?.jtc, 'jours', 1, (v) => `${entier(v)} jour${v >= 2 ? 's' : ''} par an`),
+  gare: cadre('gare', 'Mobilité', 'Distance à une gare', () => 'Distance à vol d’oiseau à la gare desservie par des trains SNCF la plus proche (km ; RER, Transilien et Corse non couverts)',
+    'gar', (d) => d.cadre?.gar, 'km', 1, (v) => `${nf1.format(v)} km`),
+  transports: cadre('transports', 'Mobilité', 'Transports en commun', () => `Part des actifs allant travailler en transports en commun (recensement ${etat.meta?.sources.recensement?.annee ?? ''}, %)`,
+    'tc', (d) => d.recensement?.transports?.[5], '%', 1, (v) => `${nf1.format(v)} %`),
+} satisfies Partial<Record<IndicateurId, Indicateur>>);
+
 const cacheBornes = new Map<string, number[]>();
 /** Seuils de classes de l'indicateur, calculés sur les communes (mêmes couleurs aux deux niveaux). */
 export function bornesIndicateur(id: IndicateurId): number[] {
@@ -164,7 +190,7 @@ export function bornesIndicateur(id: IndicateurId): number[] {
 
 /** Options groupées (Budget, Immobilier, Revenus) pour les listes d'indicateurs. */
 export function optionsIndicateurs(actif: IndicateurId): string {
-  const groupes = ['Budget', 'Immobilier', 'Revenus', 'Logement', 'Emploi et population'] as const;
+  const groupes = ['Budget', 'Immobilier', 'Revenus', 'Logement', 'Emploi et population', 'Services', 'Risques et climat', 'Mobilité'] as const;
   return groupes.map((g) => `<optgroup label="${g}">${Object.values(INDICATEURS).filter((x) => x.groupe === g)
     .map((x) => `<option value="${x.id}" ${x.id === actif ? 'selected' : ''}>${x.court}</option>`).join('')}</optgroup>`).join('');
 }

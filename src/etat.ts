@@ -7,10 +7,13 @@ import type { ContexteFiche } from './fiche';
 export { DEFAUTS, HORS_DVF, raisonHorsDvf, esc } from './commun';
 
 export type IndicateurId = 'rav' | 'loyer' | 'achat' | 'bien' | 'votrebien' | 'surfaceachat' | 'annees' | 'evolution' | 'ventes' | 'revenu' | 'salaire'
-  | 'chomage' | 'emplois' | 'evolemploi' | 'evolpop' | 'proprietaires' | 'sociaux' | 'residsec' | 'vacants';
+  | 'chomage' | 'emplois' | 'evolemploi' | 'evolpop' | 'proprietaires' | 'sociaux' | 'residsec' | 'vacants'
+  | 'medecins' | 'fibre' | 'catnat' | 'chaleur' | 'gare' | 'transports';
 
 /** Indicateurs du recensement (groupe de colonnes « territoire »). */
 export const INDICATEURS_TERRITOIRE: IndicateurId[] = ['chomage', 'emplois', 'evolemploi', 'evolpop', 'proprietaires', 'sociaux', 'residsec', 'vacants'];
+/** Services, risques et mobilité (groupe de colonnes « cadre »). */
+export const INDICATEURS_CADRE: IndicateurId[] = ['medecins', 'fibre', 'catnat', 'chaleur', 'gare', 'transports'];
 
 export const etat = {
   params: { ...DEFAUTS, ...JSON.parse(localStorage.getItem('ccvi-params') ?? '{}') } as Params,
@@ -42,6 +45,7 @@ export function groupesRequis(indicateur: IndicateurId, salaireMode: Params['sal
   if (['achat', 'bien', 'votrebien', 'surfaceachat', 'annees', 'evolution', 'ventes'].includes(indicateur)) g.add('ventes');
   if (indicateur === 'revenu') g.add('revenus');
   if (INDICATEURS_TERRITOIRE.includes(indicateur)) g.add('territoire');
+  if (INDICATEURS_CADRE.includes(indicateur)) g.add('cadre');
   if (indicateur === 'salaire' || salaireMode === 'local') g.add('salaires');
   return [...g];
 }

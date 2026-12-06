@@ -23,6 +23,8 @@ export interface Meta {
   /** Taux moyen des crédits nouveaux à l'habitat (Banque de France) et règle du HCSF. Absent des données antérieures. */
   /** Indicateurs du recensement pour la France entière (comparaison). */
   recensement_france?: Recensement | null;
+  /** Moyenne France de l'APL aux médecins généralistes (pondérée par la population standardisée) et part des locaux raccordables à la fibre. */
+  services_france?: { apl: number | null; fibre: number | null };
   credit?: { taux: number; mois: string; serie: [string, number][]; taux_effort_max: number; duree_max_ans: number };
   panier: {
     zones: Record<string, Zone>;
@@ -65,6 +67,8 @@ export interface Departement {
   zones: Record<string, number>;
   tfpb: number | null;
   recensement?: Recensement | null;
+  /** Moyennes des communes pondérées par la population : APL, fibre (%), arrêtés CatNat, jours très chauds 2050, distance à une gare (km). */
+  cadre?: { apl: number | null; fib: number | null; cat: number | null; jtc: number | null; gar: number | null } | null;
 }
 
 /** Série annuelle DVF : [année, prix médian au m² (null sous le seuil de ventes), nombre de ventes]. */
@@ -109,6 +113,10 @@ export interface Communes {
   cho: (number | null)[]; ice: (number | null)[]; eve: (number | null)[]; evp: (number | null)[];
   zt: number[];
   enc: number[];
+  /** Services, risques, mobilité : APL médecins généralistes, fibre (%), arrêtés CatNat depuis 1982, jours très chauds en 2050,
+   * potentiel radon (1 à 3), distance à la gare desservie la plus proche (km), part des transports en commun domicile-travail (%). */
+  apl: (number | null)[]; fib: (number | null)[]; cat: (number | null)[]; jtc: (number | null)[]; rad: (number | null)[];
+  gar: (number | null)[]; tc: (number | null)[];
 }
 
 /** Format publié : codes Insee et centroïdes encodés en écarts successifs (voir scripts/build-data.js). */
@@ -125,6 +133,7 @@ export const GROUPES = {
   appartements: ['la', 'fa'],
   marche: ['zabc', 'zt', 'enc'],
   territoire: ['rs', 'vac', 'prop', 'hlm', 'cho', 'ice', 'eve', 'evp'],
+  cadre: ['apl', 'fib', 'cat', 'jtc', 'rad', 'gar', 'tc'],
 } as const satisfies Record<string, readonly (keyof Communes)[]>;
 export type Groupe = keyof typeof GROUPES;
 export const TOUS_GROUPES = Object.keys(GROUPES) as Groupe[];
@@ -205,6 +214,14 @@ export interface DetailCommune {
    * résidents, parts des secteurs et des modes de transport (%), part travaillant dans la commune (%), population. */
   rp?: { log: number; rp: number; loc: number | null; grat: number | null; emp: number | null; occ: number | null;
     sect: (number | null)[]; tr: (number | null)[] | null; ici: number | null; pop: number | null; note: string | null } | null;
+  /** Équipements (ordre de meta.sources.bpe.equipements) : nombre dans la commune puis distance au plus proche (km) s'il n'y en a aucun. */
+  eq?: (number | null)[];
+  /** Arrêtés CatNat : inondations, sécheresse (argiles), mouvements de terrain, autres, année du dernier arrêté. */
+  cn?: [number, number, number, number, number | null] | null;
+  /** Jours très chauds par an : référence 1976-2005, 2030, 2050, 2050 bas, 2050 haut, 2100. */
+  ch?: (number | null)[] | null;
+  /** Gare desservie la plus proche : nom, distance (km), trains par jour un mardi type. */
+  ga?: [nom: string, km: number, trains: number] | null;
 }
 const detailCache = new Map<string, Promise<Record<string, DetailCommune>>>();
 export function loadDetail(dep: string): Promise<Record<string, DetailCommune>> {

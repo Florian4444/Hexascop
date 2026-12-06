@@ -34,6 +34,12 @@ const LIB_ORDRE: Record<IndicateurId, [string, string]> = {
   sociaux: ['Le plus de logements sociaux', 'Le moins de logements sociaux'],
   residsec: ['Le plus de résidences secondaires', 'Le moins de résidences secondaires'],
   vacants: ['Le plus de logements vacants', 'Le moins de logements vacants'],
+  medecins: ['Meilleur accès aux médecins', 'Accès aux médecins le plus faible'],
+  fibre: ['Le mieux équipées en fibre', 'Le moins équipées en fibre'],
+  catnat: ['Le plus d’arrêtés de catastrophe naturelle', 'Le moins d’arrêtés de catastrophe naturelle'],
+  chaleur: ['Le plus de jours très chauds en 2050', 'Le moins de jours très chauds en 2050'],
+  gare: ['Les plus éloignées d’une gare', 'Les plus proches d’une gare'],
+  transports: ['Le plus d’actifs en transports en commun', 'Le moins d’actifs en transports en commun'],
 };
 
 export function renduClassements(): string {

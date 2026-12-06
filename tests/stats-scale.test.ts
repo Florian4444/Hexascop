@@ -50,5 +50,7 @@ describe('échelle séquentielle', () => {
     for (let k = 1; k < b.length; k++) expect(b[k]).toBeGreaterThan(b[k - 1]);
     expect(bornesQuantiles([5, 5, 5, 5], 1)).toEqual([5]);
     expect(bornesQuantiles([], 1)).toEqual([]);
+    // Beaucoup de zéros : pas de seuil à 0, la première classe les contient.
+    expect(bornesQuantiles([0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 1)[0]).toBeGreaterThan(0);
   });
 });

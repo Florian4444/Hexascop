@@ -13,7 +13,9 @@ function couverture(): Record<string, { n: number; total: number }> {
   const compte = (col: (number | null)[]) => ({ n: col.filter((v) => v != null).length, total });
   const carb = { n: c.dep.filter((d) => etat.depByCode.get(d)?.carburant?.gazole != null).length, total };
   const frag = { n: c.fa.filter((v) => v != null && v > 0).length, total: c.fa.filter((v) => v != null).length };
-  return { cho: c.cho ? compte(c.cho) : { n: 0, total }, loyer: compte(c.la), pa: compte(c.pa), pm: compte(c.pm), rev: compte(c.rev), sal: compte(c.sal), carb, tf: { n: etat.meta.couverture?.tfpb ?? 0, total }, frag };
+  const vide = { n: 0, total };
+  return { apl: c.apl ? compte(c.apl) : vide, fib: c.fib ? compte(c.fib) : vide, gar: c.gar ? compte(c.gar) : vide, jtc: c.jtc ? compte(c.jtc) : vide, rad: c.rad ? compte(c.rad) : vide,
+    cho: c.cho ? compte(c.cho) : vide, loyer: compte(c.la), pa: compte(c.pa), pm: compte(c.pm), rev: compte(c.rev), sal: compte(c.sal), carb, tf: { n: etat.meta.couverture?.tfpb ?? 0, total }, frag };
 }
 
 export function renduMethode(): string {
@@ -58,6 +60,16 @@ export function renduMethode(): string {
       <dd>${lien(s.credit.page, s.credit.titre)} — ${esc(s.credit.producteur)}, série ${esc(s.credit.serie)}. ${s.hcsf ? `${lien(s.hcsf.page, s.hcsf.titre)} : ${esc(s.hcsf.regle)}` : ''}</dd>` : ''}
       ${s.recensement ? `<dt>Logement, emploi et population</dt>
       <dd>${lien(s.recensement.page, s.recensement.titre)} — ${esc(s.recensement.producteur)}, recensement ${s.recensement.annee} (enquêtes annuelles de ${s.recensement.annee - 2} à ${s.recensement.annee + 2})${s.recensement.precedent ? `, évolutions depuis le recensement ${s.recensement.precedent}` : ''}. ${Object.values(s.recensement.definitions ?? {}).map((x) => esc(String(x))).join(' ')} Couverture : ${cv('cho')} (Mayotte, recensée selon d’autres modalités, et les communes sans habitants n’ont pas de valeur).</dd>` : ''}
+      ${s.apl ? `<dt>Services du quotidien</dt>
+      <dd>${lien(s.apl.page, s.apl.titre)} — ${esc(s.apl.producteur)}, ${s.apl.annee}. ${esc(s.apl.definition)} Moyenne France pondérée par la population standardisée, comme le recommande la DREES. Couverture : ${cv('apl')} (Mayotte non couverte).
+        ${s.bpe ? `${lien(s.bpe.page, s.bpe.titre)} — ${esc(s.bpe.producteur)} : nombre d’équipements dans la commune (médecin généraliste, pharmacie, supermarché ou hypermarché, boulangerie, école, collège, lycée, poste, urgences) et, à défaut, distance à vol d’oiseau entre le point intérieur de la commune et l’équipement le plus proche. La distance réelle par la route est plus longue.` : ''}
+        ${s.fibre ? `${lien(s.fibre.page, s.fibre.titre)} — ${esc(s.fibre.producteur)}, ${esc(s.fibre.trimestre ?? '')}. ${esc(s.fibre.definition)} Couverture : ${cv('fib')}.` : ''}</dd>` : ''}
+      ${s.catnat ? `<dt>Risques et climat</dt>
+      <dd>${lien(s.catnat.page, s.catnat.titre)} — ${esc(s.catnat.producteur)}, arrêtés de ${s.catnat.premier} à ${s.catnat.dernier}. ${esc(s.catnat.definition)} Les arrêtés « sécheresse » concernent les dégâts dus au retrait-gonflement des argiles. Paris, Lyon et Marseille : valeur de la commune entière pour chaque arrondissement.
+        ${s.radon ? `${lien(s.radon.page, s.radon.titre)} — ${esc(s.radon.producteur)}. ${esc(s.radon.definition)} Couverture : ${cv('rad')}.` : ''}
+        ${s.chaleur ? `${lien(s.chaleur.page, s.chaleur.titre)} — ${esc(s.chaleur.producteur)}. ${esc(s.chaleur.definition)} Ce sont des projections climatiques, pas des observations. Couverture : ${cv('jtc')}.` : ''}</dd>` : ''}
+      ${s.gares ? `<dt>Mobilité</dt>
+      <dd>${lien(s.gares.page, s.gares.titre)} — ${esc(s.gares.producteur)}, horaires du ${new Date(s.gares.debut).toLocaleDateString('fr-FR')} au ${new Date(s.gares.fin).toLocaleDateString('fr-FR')}, jour de référence : mardi ${new Date(s.gares.jour).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}. ${esc(s.gares.definition)} Distance à vol d’oiseau depuis le point intérieur de la commune, jusqu’à 150 km. Couverture : ${cv('gar')}. Les modes de transport domicile-travail viennent du recensement.</dd>` : ''}
       <dt>Composition du ménage</dt>
       <dd>${lien('https://www.insee.fr/fr/metadonnees/definition/c1802', 'Insee, définition des unités de consommation')} ; ${lien('https://www.service-public.gouv.fr/particuliers/vosdroits/F2705', 'Service-Public.fr, quotient familial d’un couple')}.</dd>
       <dt>Impôt sur le revenu</dt>
@@ -89,6 +101,7 @@ export function renduMethode(): string {
       <li>La <strong>capacité d’achat</strong> est un ordre de grandeur : l’assurance emprunteur (comprise dans les 35 %), les frais de notaire et de garantie ne sont pas déduits, et chaque banque fixe son propre taux.</li>
       <li>L’impôt est une <strong>estimation</strong> : pas de frais réels, de revenus du patrimoine, de réductions ni de crédits d’impôt, et la reconstitution du brut suppose un salarié non cadre du privé. Les règles particulières des départements d’outre-mer, qui réduisent l’impôt, ne sont pas appliquées : l’impôt y est surestimé.</li>
       <li>Les chiffres du recensement d’une petite commune reposent sur peu de logements ou d’habitants enquêtés : ce sont des estimations, à lire comme des ordres de grandeur.</li>
+      <li>Les distances aux équipements et aux gares sont mesurées <strong>à vol d’oiseau</strong> depuis le point intérieur de la commune (son centre géographique, qui n’est pas toujours le bourg) : elles sous-estiment le trajet réel.</li>
       <li>Le carburant est un prix médian départemental : il ne distingue pas les stations d’autoroute ou de grande surface.</li>
       ${[...m.panier.limites, ...base.limites].map((x) => `<li>${esc(x)}</li>`).join('')}
       <li>Le salaire moyen local est celui des <strong>emplois situés dans la commune</strong> (lieu de travail), secteur privé, en équivalent temps plein : ce n’est ni le salaire des habitants, ni un revenu de ménage. Une moyenne est tirée vers le haut par les hauts salaires.</li>

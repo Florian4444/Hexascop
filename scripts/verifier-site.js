@@ -32,9 +32,16 @@ for (let k = 0; k < pc.length; k += Math.max(1, Math.floor(pc.length / 200))) {
   if (erreurs.length > 20) break;
 }
 
+// Taille publiée : GitHub Pages refuse les sites de plus de 1 Go.
+let octets = 0;
+for (const e of fs.readdirSync(DIST, { recursive: true, withFileTypes: true })) if (e.isFile()) octets += fs.statSync(path.join(e.parentPath ?? e.path, e.name)).size;
+const mo = Math.round(octets / 1024 ** 2);
+if (mo > 990) erreurs.push(`site de ${mo} Mo : au-delà de la limite de 1 Go de GitHub Pages`);
+else if (mo > 900) console.warn(`Avertissement : site de ${mo} Mo, proche de la limite de 1 Go de GitHub Pages`);
+
 if (erreurs.length) {
   console.error(`${erreurs.length} problème(s) dans ${DIST} :`);
   for (const e of erreurs) console.error(` - ${e}`);
   process.exit(1);
 }
-console.log(`Site vérifié : ${pc.length} pages communes, ${pd.length} pages départements, ${urls} adresses dans le sitemap.`);
+console.log(`Site vérifié : ${pc.length} pages communes, ${pd.length} pages départements, ${urls} adresses dans le sitemap, ${mo} Mo.`);

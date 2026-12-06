@@ -16,7 +16,7 @@ const MENTION_ANIL = 'Estimations ANIL, à partir des données du Groupe SeLoger
 const meta = lire('meta.json');
 if (meta.sources?.loyers?.mention !== MENTION_ANIL) err(`meta.json : mention ANIL absente ou modifiée (« ${meta.sources?.loyers?.mention} »)`);
 if (Number.isNaN(Date.parse(meta.genere_le))) err('meta.json : date de génération illisible');
-for (const s of ['loyers', 'achat', 'revenu', 'salaires', 'carburants', 'taxe_fonciere', 'population', 'contours', 'zonage_abc', 'zones_tendues', 'encadrement', 'credit', 'hcsf', 'recensement']) {
+for (const s of ['loyers', 'achat', 'revenu', 'salaires', 'carburants', 'taxe_fonciere', 'population', 'contours', 'zonage_abc', 'zones_tendues', 'encadrement', 'credit', 'hcsf', 'recensement', 'apl', 'bpe', 'fibre', 'catnat', 'radon', 'chaleur', 'gares']) {
   if (!meta.sources?.[s]?.page) err(`meta.json : source « ${s} » sans page de référence`);
 }
 const dansPlage = (v, min, max) => v == null || (Number.isFinite(v) && v >= min && v <= max);
@@ -27,6 +27,14 @@ for (const [k, z] of Object.entries(zones)) {
 }
 if (!meta.recensement_france || !dansPlage(meta.recensement_france.chomage, 3, 30) || meta.recensement_france.chomage == null) err(`meta.json : taux de chômage national du recensement invalide (${meta.recensement_france?.chomage})`);
 if (!(meta.sources?.recensement?.annee >= 2020)) err('meta.json : millésime du recensement absent');
+// Services, risques, mobilité
+const sf = meta.services_france;
+if (!sf || !dansPlage(sf.apl, 1.5, 8) || sf.apl == null) err(`meta.json : APL moyenne France invalide (${sf?.apl})`);
+if (!sf || !dansPlage(sf.fibre, 50, 100) || sf.fibre == null) err(`meta.json : part nationale de la fibre invalide (${sf?.fibre})`);
+if (!(meta.sources?.apl?.annee >= 2020)) err('meta.json : millésime de l’APL absent');
+if (meta.sources?.bpe?.equipements?.length !== 9) err('meta.json : liste des équipements BPE inattendue');
+if (!/^\d{4}-\d{2}-\d{2}$/.test(meta.sources?.gares?.jour ?? '')) err('meta.json : jour de référence des horaires SNCF absent');
+else if (Date.parse(meta.sources.gares.fin) < Date.now()) avertissements.push(`horaires SNCF expirés (${meta.sources.gares.fin})`);
 // Taux des crédits à l'habitat (Banque de France) et règle du HCSF
 const cr = meta.credit;
 if (!cr || !dansPlage(cr.taux, 0.1, 15) || cr.taux == null) err(`meta.json : taux des crédits à l'habitat invalide (${cr?.taux})`);
@@ -68,7 +76,8 @@ const COLONNES = { nom: null, dep: null, pop: [0, 3_000_000], x: null, y: null, 
   la: [2, 60], la12: [2, 60], la3: [2, 60], lm: [2, 60], fa: [0, 7], fa12: [0, 7], fa3: [0, 7], fm: [0, 7],
   pa: [meta.sources.achat.bornes.prix_m2_min, meta.sources.achat.bornes.prix_m2_max], pm: [meta.sources.achat.bornes.prix_m2_min, meta.sources.achat.bornes.prix_m2_max],
   pva: [5_000, 20_000_000], pvm: [5_000, 20_000_000], eva: [-90, 1000], evm: [-90, 1000], rs: [0, 100], vac: [0, 100], prop: [0, 100], hlm: [0, 100], cho: [0, 100], ice: [0, 100_000], eve: [-100, 10_000], evp: [-30, 50], nva: [1, 200_000], nvm: [1, 200_000], rev: [5_000, 100_000], sal: [800, 20_000], salx: [800, 20_000],
-  zabc: [0, 4], zt: [0, 1], enc: [0, 2] };
+  zabc: [0, 4], zt: [0, 1], enc: [0, 2],
+  apl: [0, 30], fib: [0, 100], cat: [0, 500], jtc: [0, 366], rad: [1, 3], gar: [0, 150], tc: [0, 100] };
 for (const [k, plage] of Object.entries(COLONNES)) {
   if (!Array.isArray(c[k])) { err(`communes : colonne ${k} absente`); continue; }
   if (c[k].length !== n) { err(`communes : colonne ${k} de longueur ${c[k].length}, ${n} attendue`); continue; }
@@ -90,7 +99,7 @@ if (nZt < 1000 || nZt > 2000) err(`communes : ${nZt} communes en zone tendue, en
 if (nEnc < 60 || nEnc > 150) err(`communes : ${nEnc} communes avec encadrement des loyers, entre 60 et 150 attendues`);
 // Couverture minimale : une chute brutale signale un fichier source modifié ou mal lu.
 const couverture = (k) => c[k].filter((v) => v != null).length / n;
-for (const [k, min] of [['la12', 0.98], ['la3', 0.98], ['lm', 0.98], ['pop', 0.98], ['rev', 0.8], ['pm', 0.35], ['zabc', 0.99]]) {
+for (const [k, min] of [['la12', 0.98], ['la3', 0.98], ['lm', 0.98], ['pop', 0.98], ['rev', 0.8], ['pm', 0.35], ['zabc', 0.99], ['apl', 0.97], ['fib', 0.97], ['cat', 0.97], ['jtc', 0.97], ['rad', 0.97], ['gar', 0.85], ['tc', 0.97]]) {
   if (couverture(k) < min) err(`communes : couverture de ${k} à ${(couverture(k) * 100).toFixed(1)} %, minimum ${min * 100} %`);
 }
 

@@ -16,6 +16,10 @@ import { loadCredit } from './steps/credit.js';
 import { loadRecensement, indicateursRecensement } from './steps/recensement.js';
 import { loadFilosofi, loadCarburants, loadRei, loadSalaires } from './steps/autres.js';
 import { buildGeo } from './steps/geo.js';
+import { loadApl, loadBpe, loadFibre, EQUIPEMENTS } from './steps/services.js';
+import { loadCatnat, loadRadon, loadChaleur } from './steps/risques.js';
+import { loadGares } from './steps/mobilite.js';
+import { indexPoints } from './lib/proximite.js';
 
 const sources = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/sources.json'), 'utf8'));
 const panier = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/panier.json'), 'utf8'));
@@ -52,6 +56,15 @@ async function main() {
   const sal = await loadSalaires(sources.salaires);
   const rp = await loadRecensement(sources.recensement);
   const indRp = (o) => indicateursRecensement(o, rp.annee, rp.precedent);
+  // Services, risques, mobilité : codes des fichiers ramenés à la géographie 2025 quand ils ont changé.
+  const normaliser = makeCodeMapper(events, new Set([...validCodes, ...Object.keys(PLM)]), '2025-01-01');
+  const apl = await loadApl(sources.apl, normaliser);
+  const fibre = await loadFibre(sources.fibre, normaliser);
+  const bpe = await loadBpe(sources.bpe, normaliser);
+  const catnat = await loadCatnat(sources.catnat, normaliser);
+  const radon = await loadRadon(sources.radon, normaliser);
+  const chaleur = await loadChaleur(sources.chaleur, normaliser);
+  const gares = await loadGares(sources.gares);
   // Zonages du logement : les listes nomment Paris, Lyon et Marseille, appliquées ensuite à leurs arrondissements.
   const NOMS_PLM = { '75056': 'Paris', '69123': 'Lyon', '13055': 'Marseille' };
   const zabc = await loadZonageAbc(sources.zonage_abc);
@@ -94,6 +107,8 @@ async function main() {
     const rpCode = rp.communes.has(code) ? code : rp.communes.has(code26) ? code26 : null;
     const recensement = rpCode ? indRp(rp.communes.get(rpCode)) : null;
     const tf = rei.communes.get(code) ?? (parent ? rei.communes.get(parent) : null) ?? null;
+    // Valeur de la commune, sinon de la commune nouvelle (géographie 2026), sinon de la commune PLM entière.
+    const chercher = (m) => m.get(code) ?? m.get(code26) ?? (parent ? m.get(parent) : undefined) ?? null;
     const c = carb.departements.get(dep) ?? null;
     communes.push({
       code, nom: u.nom, dep, reg: u.reg,
@@ -109,12 +124,33 @@ async function main() {
       tendue: zt.codes.has(code) || (parent != null && zt.codes.has(parent)),
       encadrement: enc.portee.get(code) ?? (parent ? enc.portee.get(parent) : null) ?? null,
       recensement, recensementNote: rpCode && rpCode !== code ? `valeurs de la commune ${rpCode} (géographie 2026)` : null,
+      apl: chercher(apl.communes), fibre: chercher(fibre.communes),
+      // Équipements : les arrondissements de Paris, Lyon et Marseille ont leurs propres comptes dans la BPE.
+      equip: bpe.nombres.map((m) => m.get(code) ?? 0),
+      catnat: chercher(catnat.communes) ?? (catnat.communes.size ? [0, 0, 0, 0, null] : null),
+      radon: chercher(radon.communes), chaleur: chercher(chaleur.communes),
     });
   }
 
   // 4. Géométries
   const centres = await buildGeo(contours, GEO_OPTS);
   for (const c of communes) c.centre = centres.get(c.code) ?? null;
+
+  // Distances à vol d'oiseau depuis le point intérieur de la commune : équipement le plus proche, gare desservie.
+  const idxEquip = bpe.points.map((pts) => indexPoints(pts, { maxKm: 200 }));
+  const idxGares = indexPoints(gares.gares, { maxKm: 150 });
+  // Réseaux absents des horaires SNCF : RER et Transilien (Île-de-France), Chemins de fer de la Corse ; pas de train outre-mer.
+  const horsGtfs = (dep) => ['75', '77', '78', '91', '92', '93', '94', '95', '2A', '2B'].includes(dep) || dep.startsWith('97');
+  for (const c of communes) {
+    const [lon, lat] = c.centre ?? [null, null];
+    c.equipDist = c.equip.map((n, k) => {
+      if (n > 0 || lon == null) return null;
+      const p = idxEquip[k].plusProche(lon, lat);
+      return p ? round(p.km, 1) : null;
+    });
+    const g = lon == null || horsGtfs(c.dep) ? null : idxGares.plusProche(lon, lat);
+    c.gare = g ? { nom: g.point.nom, km: round(g.km, 1), trains: g.point.trains } : null;
+  }
 
   // 5. Fichiers de sortie
   communes.sort((a, b) => a.code.localeCompare(b.code));
@@ -137,6 +173,9 @@ async function main() {
       pa: 'prix médian appartement (€/m²)', pm: 'prix médian maison (€/m²)', pva: 'prix médian d’un appartement vendu (€)', pvm: 'prix médian d’une maison vendue (€)', eva: 'évolution du prix médian au m² des appartements (%)', evm: 'idem, maisons (%)', nva: 'ventes d’appartements retenues sur la période', nvm: 'idem, maisons', rev: 'niveau de vie médian (€/an)', sal: 'salaire net mensuel moyen EQTP de la commune (€)', salx: 'à défaut, celui de l’intercommunalité (€)',
       z: 'indice de zone panier',
       rs: 'part des résidences secondaires (%)', vac: 'part des logements vacants (%)', prop: 'part des propriétaires parmi les résidences principales (%)', hlm: 'part des locataires du parc social (%)',
+      apl: 'accessibilité potentielle localisée aux médecins généralistes (consultations par habitant et par an)', fib: 'part des locaux raccordables à la fibre (%)',
+      cat: 'arrêtés de catastrophe naturelle depuis 1982', jtc: 'jours très chauds par an à l’horizon 2050 (médiane)', rad: 'potentiel radon (catégorie 1 à 3)',
+      gar: 'distance à la gare desservie la plus proche (km)', tc: 'part des actifs allant travailler en transports en commun (%)',
       cho: 'taux de chômage au sens du recensement (%)', ice: 'emplois pour 100 actifs occupés résidents', eve: 'évolution du nombre d’emplois (%)', evp: 'évolution annuelle moyenne de la population (%)',
       zabc: `zonage A/B/C : indice dans ${JSON.stringify(sources.zonage_abc.zones)}`, zt: 'zone tendue (1) ou non (0)', enc: 'encadrement des loyers : 0 non, 1 toute la commune, 2 une partie',
       cs: 'code Insee = dep + suffixe sur 5 − longueur(dep) chiffres ; suffixe en écart avec la commune précédente du même département (sinon valeur absolue)',
@@ -177,6 +216,13 @@ async function main() {
     ice: col((c) => c.recensement?.concentration ?? null),
     eve: col((c) => c.recensement?.evol_emplois ?? null),
     evp: col((c) => c.recensement?.evol_pop_an ?? null),
+    apl: col((c) => c.apl),
+    fib: col((c) => c.fibre),
+    cat: col((c) => (c.catnat ? c.catnat[0] + c.catnat[1] + c.catnat[2] + c.catnat[3] : null)),
+    jtc: col((c) => c.chaleur?.[2] ?? null),
+    rad: col((c) => c.radon),
+    gar: col((c) => c.gare?.km ?? null),
+    tc: col((c) => c.recensement?.transports?.[5] ?? null),
     zabc: col((c) => (c.zonage == null ? null : sources.zonage_abc.zones.indexOf(c.zonage))),
     zt: col((c) => (c.tendue ? 1 : 0)),
     enc: col((c) => (c.encadrement === 'entiere' ? 1 : c.encadrement === 'partielle' ? 2 : 0)),
@@ -205,6 +251,11 @@ async function main() {
         sect: c.recensement.secteurs, tr: c.recensement.transports, ici: c.recensement.part_travail_ici, pop: c.recensement.pop,
         note: c.recensementNote,
       } : null,
+      // Équipements : [nombre dans la commune, distance au plus proche (km) s'il n'y en a pas], dans l'ordre de EQUIPEMENTS.
+      eq: c.equip.flatMap((n, k) => [n, c.equipDist[k]]),
+      cn: c.catnat,
+      ch: c.chaleur,
+      ga: c.gare ? [c.gare.nom, c.gare.km, c.gare.trains] : null,
     };
   }
   for (const [dep, d] of byDep) await writeJSON(`detail/${dep}.json`, d);
@@ -238,6 +289,7 @@ async function main() {
       zones: Object.fromEntries(Object.entries(coefs).filter(([, v]) => v > 0).map(([z, v]) => [z, round(v / popTot, 4)])),
       tfpb: wmean((c) => c.tfpb?.commune),
       recensement: indRp(rp.departements.get(dep)),
+      cadre: { apl: wmean((c) => c.apl), fib: wmean((c) => c.fibre), cat: wmean((c) => (c.catnat ? c.catnat[0] + c.catnat[1] + c.catnat[2] + c.catnat[3] : null)), jtc: wmean((c) => c.chaleur?.[2]), gar: wmean((c) => c.gare?.km) },
     });
   }
   await writeJSON('departements.json', deps);
@@ -260,6 +312,13 @@ async function main() {
       credit: pick(sources.credit_habitat, ['titre', 'producteur', 'page', 'serie']),
       recensement: { ...pick(sources.recensement, ['titre', 'producteur', 'page', 'definitions']), annee: rp.annee, precedent: rp.precedent },
       hcsf: pick(sources.hcsf, ['titre', 'producteur', 'page', 'regle']),
+      apl: { ...pick(sources.apl, ['titre', 'producteur', 'page', 'definition', 'seuil_sous_dense']), annee: apl.annee },
+      bpe: { ...pick(sources.bpe, ['titre', 'producteur', 'page', 'annee']), equipements: EQUIPEMENTS.map(([k]) => k) },
+      fibre: { ...pick(sources.fibre, ['titre', 'producteur', 'page', 'definition']), trimestre: fibre.trimestre },
+      catnat: { ...pick(sources.catnat, ['titre', 'producteur', 'page', 'definition']), premier: catnat.premier, dernier: catnat.dernier },
+      radon: pick(sources.radon, ['titre', 'producteur', 'page', 'definition']),
+      chaleur: pick(sources.chaleur, ['titre', 'producteur', 'page', 'definition']),
+      gares: { ...pick(sources.gares, ['titre', 'producteur', 'page', 'definition']), jour: gares.jour, debut: gares.debut, fin: gares.fin },
     },
     credit: { taux: credit.dernier.taux, mois: credit.dernier.mois, serie: credit.serie.map((o) => [o.mois, o.taux]), taux_effort_max: sources.hcsf.taux_effort_max, duree_max_ans: sources.hcsf.duree_max_ans },
     panier,
@@ -267,6 +326,7 @@ async function main() {
     salaire_france: sal.france,
     couverture: { tfpb: couvertureTfpb },
     recensement_france: indRp(rp.france),
+    services_france: { apl: apl.france, fibre: fibre.france },
   };
   await writeJSON('meta.json', meta);
 
@@ -309,6 +369,15 @@ function buildReport({ communes, dvf, carb, rei, filosofi }) {
     ['Recensement : logement', (c) => c.recensement?.part_rs != null],
     ['Recensement : chômage', (c) => c.recensement?.chomage != null],
     ['  dont valeurs de la commune nouvelle (fusion)', (c) => c.recensementNote != null],
+    ['APL médecins généralistes (DREES)', (c) => c.apl != null],
+    ['Fibre : part des locaux raccordables', (c) => c.fibre != null],
+    ['Équipements : médecin dans la commune', (c) => c.equip[0] > 0],
+    ['Équipements : distance calculée', (c) => c.equip.every((n, k) => n > 0 || c.equipDist[k] != null)],
+    ['Arrêtés CatNat (au moins un)', (c) => c.catnat && c.catnat.slice(0, 4).some((n) => n > 0)],
+    ['Potentiel radon', (c) => c.radon != null],
+    ['Jours très chauds 2050', (c) => c.chaleur?.[2] != null],
+    ['Gare desservie à moins de 150 km', (c) => c.gare != null],
+    ['Part des transports en commun (domicile-travail)', (c) => c.recensement?.transports?.[5] != null],
     ['Zonage A/B/C', (c) => c.zonage != null],
     ['  dont zone tendue', (c) => c.tendue],
     ['  dont encadrement des loyers (tout ou partie)', (c) => c.encadrement != null],

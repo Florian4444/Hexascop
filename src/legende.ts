@@ -22,7 +22,7 @@ export function majLegende() {
       <h2>Couleur : ${esc(ind.libelle())}</h2>
       <div class="barre seq" role="img" aria-label="Échelle de couleur séquentielle en ${SEQ.length} classes">${SEQ.map((c) => `<span style="background:${c}"></span>`).join('')}</div>
       <div class="graduations seq">${b.map((v) => `<span>${court(v)}</span>`).join('')}</div>
-      <div class="poles"><span>Moins de ${court(b[0])}${ind.unite === '€' ? '€' : ` ${ind.unite === 'ans' && b[0] < 2 ? 'an' : ind.unite}`}</span><span>${court(b[b.length - 1])}${ind.unite === '€' ? '€' : ''} et plus</span></div>
+      <div class="poles"><span>Moins de ${court(b[0])}${ind.unite === '€' ? '€' : ` ${b[0] < 2 && /^[a-zéèû]+s$/.test(ind.unite) ? ind.unite.slice(0, -1) : ind.unite}`}</span><span>${court(b[b.length - 1])}${ind.unite === '€' ? '€' : ''} et plus</span></div>
       <p class="pied leg-detail"><span class="indispo"></span>Donnée indisponible · classes par septiles des communes · vue par ${niveau}${etat.indicateur === 'salaire' ? '<br>Commune non publiée (secret statistique) : moyenne de son intercommunalité.' : ''}${ind.dvf ? '<br>Alsace-Moselle et Mayotte : non couvertes par les ventes DVF.' : ''}</p>
       ${boutonLegende()}`;
     return;

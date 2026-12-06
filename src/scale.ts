@@ -65,7 +65,11 @@ export function bornesQuantiles(valeurs: number[], pas: number): number[] {
   const out: number[] = [];
   for (let k = 1; k < SEQ.length; k++) {
     const b = Math.round(v[Math.floor((k / SEQ.length) * (v.length - 1))] / pas) * pas;
+    // Un seuil égal au minimum laisserait la première classe vide (« moins de 0 % ») : il est sauté.
+    if (b <= v[0]) continue;
     if (!out.length || b > out[out.length - 1]) out.push(b);
   }
+  // Valeurs toutes égales : un seul seuil, à cette valeur.
+  if (!out.length) out.push(Math.round(v[0] / pas) * pas);
   return out;
 }

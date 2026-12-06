@@ -167,5 +167,59 @@
       "concentration": "Indicateur de concentration d'emploi : nombre d'emplois situés dans la commune pour 100 actifs occupés qui y résident.",
       "hlm": "Résidences principales louées vides à un organisme HLM ou du parc social."
     }
+  },
+  "apl": {
+    "titre": "Accessibilité potentielle localisée (APL) aux médecins généralistes",
+    "producteur": "DREES",
+    "dataset_id": "62263314072c63d4d53e0c50",
+    "page": "https://www.data.gouv.fr/datasets/62263314072c63d4d53e0c50/",
+    "motif": "m.decins g.n.ralistes",
+    "definition": "Nombre de consultations ou visites de médecine générale accessibles par habitant et par an, compte tenu de l'offre et de la demande des communes voisines et de la structure par âge de la population. Une commune est considérée comme sous-dense en dessous de 2,5 consultations par an et par habitant.",
+    "seuil_sous_dense": 2.5
+  },
+  "bpe": {
+    "titre": "Base permanente des équipements 2025 : équipements géolocalisés (fichier détail)",
+    "producteur": "Insee",
+    "page": "https://www.insee.fr/fr/statistiques/8217525",
+    "url": "https://www.insee.fr/fr/statistiques/fichier/8217525/BPE25.zip",
+    "annee": 2025,
+    "typequ": "https://www.insee.fr/fr/metadonnees/source/fichier/TYPEQU_2025.csv"
+  },
+  "fibre": {
+    "titre": "Indicateur France Très Haut Débit : état des déploiements de la fibre optique",
+    "producteur": "ANCT, d'après les données de l'Arcep",
+    "dataset_id": "691dba38a5d5e13a5f63418f",
+    "page": "https://www.data.gouv.fr/datasets/691dba38a5d5e13a5f63418f/",
+    "motif": "ftth-cu\\.csv",
+    "definition": "Part des locaux (logements et locaux professionnels) raccordables à la fibre optique jusqu'à l'abonné (FttH) : fibre disponible au point de branchement, à proximité du local."
+  },
+  "catnat": {
+    "titre": "Arrêtés de catastrophe naturelle par commune (base GASPAR)",
+    "producteur": "Ministère de la Transition écologique (GASPAR), mise en forme TACCT",
+    "dataset_id": "6a5e184acb4c14a07ce07f65",
+    "page": "https://www.data.gouv.fr/datasets/arretes-de-catastrophe-naturelle-par-commune",
+    "motif": "catnat\\.csv",
+    "definition": "Arrêtés interministériels reconnaissant l'état de catastrophe naturelle, publiés au Journal officiel depuis 1982. Un arrêté atteste un événement indemnisé, pas le niveau de risque actuel."
+  },
+  "radon": {
+    "titre": "Connaître le potentiel radon de ma commune",
+    "producteur": "ASNR (ex-IRSN)",
+    "dataset_id": "53834c53a3a72906c7ec5c4c",
+    "page": "https://www.data.gouv.fr/datasets/connaitre-le-potentiel-radon-de-ma-commune",
+    "definition": "Catégorie 1 : potentiel faible ; 2 : faible avec facteurs géologiques pouvant faciliter le transfert du radon ; 3 : significatif sur au moins une partie de la commune."
+  },
+  "chaleur": {
+    "titre": "Nombre annuel de jours très chauds (projections climatiques)",
+    "producteur": "Météo-France, Climadiag Commune",
+    "dataset_id": "6afcb1ed4f0a7574ec95ca49",
+    "page": "https://www.data.gouv.fr/datasets/6afcb1ed4f0a7574ec95ca49/",
+    "definition": "Jours où la température maximale atteint au moins 35 °C dans l'Hexagone, à La Réunion, à Mayotte et en Guyane (32 °C en Nouvelle-Calédonie et Polynésie, plus de 33 °C aux Antilles). Référence 1976-2005 ; horizon 2050 de la trajectoire de réchauffement de référence pour l'adaptation (TRACC), médiane et fourchette des projections."
+  },
+  "gares": {
+    "titre": "Horaires des trains SNCF (TER, Intercités, TGV) au format GTFS",
+    "producteur": "SNCF Voyageurs",
+    "page": "https://www.data.gouv.fr/datasets/6853c089b3ed5781f6adfdf7/",
+    "url": "https://eu.ftp.opendatasoft.com/sncf/plandata/Export_OpenData_SNCF_GTFS_NewTripId.zip",
+    "definition": "Gare française desservie par au moins un train (TER, Intercités, TGV, tram-train) un mardi type ; trains comptés une fois par gare, dans les deux sens. Le RER, le Transilien et les Chemins de fer de la Corse ne figurent pas dans ces horaires."
   }
 }

@@ -7,6 +7,7 @@ export const GROUPES = {
   appartements: ['la', 'fa'], // loyer appartement toutes typologies : page Méthode
   marche: ['zabc', 'zt', 'enc'], // zonage A/B/C, zone tendue, encadrement des loyers : fiche, comparateur
   territoire: ['rs', 'vac', 'prop', 'hlm', 'cho', 'ice', 'eve', 'evp'], // recensement : logement, emploi, population
+  cadre: ['apl', 'fib', 'cat', 'jtc', 'rad', 'gar', 'tc'], // services, risques, mobilité : indicateurs et fiche
 };
 
 /** Sépare l'objet communes complet en fichier principal + un fichier par groupe. */
