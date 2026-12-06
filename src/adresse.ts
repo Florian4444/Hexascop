@@ -4,6 +4,7 @@ import { ecrireUrl, type EtatUrl, type Vue } from './url';
 import { $ } from './dom';
 import { majValeurs } from './maj';
 import { tiroir, ouvrirFiche, ouvrirTiroir, fermerTiroir } from './tiroir';
+import { filtreEnTexte } from './filtres';
 
 let appliqueUrl = false;
 export function vueCourante(): Vue {
@@ -16,7 +17,7 @@ export function vueCourante(): Vue {
 /** Écrit l'état courant dans l'adresse ; `etape` ajoute une entrée à l'historique (bouton Retour). */
 export function synchroniserUrl(etape = false) {
   if (appliqueUrl || !etat.communes) return;
-  ecrireUrl(etat.params, etat.indicateur, vueCourante(), etape);
+  ecrireUrl(etat.params, etat.indicateur, vueCourante(), etape, filtreEnTexte());
 }
 /** Ouvre le panneau décrit par l'adresse (au chargement, ou au retour arrière). */
 export function appliquerVue(v: Vue, voler: boolean) {
@@ -28,7 +29,7 @@ export function appliquerVue(v: Vue, voler: boolean) {
     if (liste.length) ouvrirTiroir({ type: 'comparateur', liste });
     else if (tiroir) fermerTiroir();
   }
-  else if (v.type === 'classements' || v.type === 'tableau') ouvrirTiroir({ type: v.type });
+  else if (v.type === 'classements' || v.type === 'tableau' || v.type === 'trouver') ouvrirTiroir({ type: v.type });
   else if (tiroir) fermerTiroir();
   appliqueUrl = false;
 }

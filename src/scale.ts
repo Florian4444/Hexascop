@@ -22,6 +22,24 @@ export const INDISPO_RGB: RGB = [52, 60, 78];
 /** Bornes des classes d'écart mensuel (en €), identiques des deux côtés. */
 export const BORNES = [50, 150, 300, 500, 800];
 
+/** Classe d'écart (indice dans classesLegende : 0 = le plus cher … 10 = le moins cher), -1 si indisponible. */
+export function classeEcart(ecart: number | null): number {
+  if (ecart == null || Number.isNaN(ecart)) return -1;
+  const a = Math.abs(ecart);
+  if (a < BORNES[0]) return STEPS;
+  let k = 0;
+  while (k < BORNES.length - 1 && a >= BORNES[k + 1]) k++;
+  return ecart < 0 ? STEPS - 1 - k : STEPS + 1 + k;
+}
+
+/** Classe séquentielle (0 à 6) d'une valeur, -1 si indisponible. */
+export function classeSeq(v: number | null, bornes: number[]): number {
+  if (v == null || Number.isNaN(v)) return -1;
+  let k = 0;
+  while (k < bornes.length && v >= bornes[k]) k++;
+  return k;
+}
+
 /** Couleur d'une commune selon son écart de reste à vivre avec « chez moi ». */
 export function couleurEcart(ecart: number | null): RGB {
   if (ecart == null) return INDISPO_RGB;

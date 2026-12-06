@@ -8,12 +8,13 @@ import { construireIndex } from './recherche';
 import { lireUrl } from './url';
 import { $ } from './dom';
 import { carte, depFeatures, depBbox, bbox, chargerCommunesVisibles, margesCarte } from './vue-carte';
-import { majValeurs } from './maj';
+import { majValeurs, majFiltres } from './maj';
 import { construireReglages, majHautOutils } from './reglages';
 import { construireOutils, construireOutremer } from './outils';
 import { brancherLegende, majLegende } from './legende';
 import { brancherTiroir, ouvrirFiche, ouvrirTiroir, rafraichirTiroir, tiroir } from './tiroir';
 import { appliquerIndicateur, appliquerVue, synchroniserUrl } from './adresse';
+import { lireFiltre, filtreEnTexte } from './filtres';
 
 // ——— Démarrage ———
 async function demarrer() {
@@ -21,6 +22,7 @@ async function demarrer() {
   const depuisUrl = lireUrl();
   Object.assign(etat.params, depuisUrl.params);
   if (depuisUrl.indicateur) etat.indicateur = depuisUrl.indicateur;
+  lireFiltre(depuisUrl.filtre);
   construireReglages();
   construireOutremer();
   construireOutils();
@@ -67,6 +69,7 @@ async function demarrer() {
   synchroniserUrl();
   window.addEventListener('popstate', () => {
     const u = lireUrl();
+    if (u.filtre !== (filtreEnTexte() || null)) { lireFiltre(u.filtre); majFiltres(); }
     appliquerIndicateur(u);
     appliquerVue(u.vue, true);
   });

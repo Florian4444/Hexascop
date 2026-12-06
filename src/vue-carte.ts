@@ -10,6 +10,7 @@ import { medianePonderee } from './stats';
 import { $, mobile } from './dom';
 import { afficherInfobulle } from './infobulle';
 import { ouvrirFiche, tiroir } from './tiroir';
+import { estompee, selectionActive } from './filtres';
 
 export const depFeatures: F[] = [];
 export const communeFeatures: F[] = [];
@@ -78,7 +79,7 @@ export function majUnites(features: F[]) {
     const i = etat.idx.get(f.properties.code);
     if (i == null) { f.properties.u = undefined; continue; }
     const r = Number.isNaN(ravs[i]) ? null : ravs[i];
-    f.properties.u = { code: c.code[i], nom: c.nom[i], rav: r, ecart: ecartRef(r), fragile: fragilite(i, c, etat.params), rgb: couleur(r, ind.commune(i)) };
+    f.properties.u = { code: c.code[i], nom: c.nom[i], rav: r, ecart: ecartRef(r), fragile: fragilite(i, c, etat.params), rgb: couleur(r, ind.commune(i)), estompe: selectionActive() && estompee(i) };
   }
 }
 

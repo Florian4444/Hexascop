@@ -68,6 +68,8 @@ export interface Unite {
   fragile: number | null;
   /** Couleur calculée selon l'indicateur. */
   rgb: RGB;
+  /** Hors des critères de recherche ou de la classe choisie dans la légende : estompée. */
+  estompe?: boolean;
 }
 
 export type Props = { code: string; u?: Unite };
@@ -183,7 +185,7 @@ export class Carte {
       pickable: true,
       autoHighlight: true,
       highlightColor: [...ACCENT, 200],
-      getFillColor: (f: any) => [...(f.properties.u?.rgb ?? INDISPO_RGB), 240] as [number, number, number, number],
+      getFillColor: (f: any) => [...(f.properties.u?.rgb ?? INDISPO_RGB), f.properties.u?.estompe ? 60 : 240] as [number, number, number, number],
       updateTriggers: { getFillColor: version },
       onHover: (info: any) => this.cb.onHover(info.object ?? null, info.x, info.y, niveau),
       onClick: (info: any) => info.object && this.cb.onClick(info.object, niveau),

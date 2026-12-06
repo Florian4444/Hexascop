@@ -28,6 +28,7 @@ h1 { margin: 0; font-family: var(--titre); font-weight: 600; font-size: clamp(30
 .outils { pointer-events: auto; margin-top: 16px; width: 330px; display: grid; gap: 8px; text-shadow: none; }
 .outils-ligne { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .outils-ligne select { flex: 1 1 100%; min-width: 0; }
+.outils-ligne .bouton { flex: 1 1 auto; padding: 6px 8px; }
 .recherche { position: relative; }
 .recherche input {
   width: 100%; background: color-mix(in srgb, var(--surface-2) 94%, transparent); border: 1px solid var(--trait); border-radius: 8px;
@@ -143,6 +144,33 @@ details.avance > div { display: grid; gap: 14px; margin-top: 12px; }
 
 /* Légende : variantes 2D */
 .legende .barre.seq { grid-template-columns: repeat(7, 1fr); }
+/* Histogramme de la légende : une colonne cliquable par classe de couleur */
+.legende .histo { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 2px; height: 46px; }
+.legende .classe { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; padding: 0; border: 0; background: none; cursor: pointer; min-width: 0; }
+.legende .classe .b { display: block; width: 100%; border-radius: 3px 3px 0 0; opacity: 0.55; transition: opacity var(--duree); }
+.legende .classe .c { display: block; height: 12px; flex: none; }
+.legende .classe:first-child .c { border-radius: 4px 0 0 4px; }
+.legende .classe:last-child .c { border-radius: 0 4px 4px 0; }
+.legende .classe:hover .b, .legende .classe.survol .b { opacity: 1; }
+.legende .classe.survol .c, .legende .classe[aria-pressed='true'] .c { box-shadow: 0 0 0 2px var(--nuit), 0 0 0 3.5px var(--encre); position: relative; z-index: 1; }
+.legende .histo.choix .classe[aria-pressed='false'] { opacity: 0.35; }
+.legende .histo.choix .classe[aria-pressed='true'] .b { opacity: 1; }
+.legende .classe:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.legende .selection { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--trait); font-size: 11.5px; color: var(--encre-2); }
+.legende .selection p { margin: 0 0 4px; }
+.legende .selection b { color: var(--encre); }
+.legende:focus { outline: none; }
+.infobulle .position { margin: 2px 0 6px; }
+.infobulle .estompe-note { color: var(--accent); }
+/* Trouver ma commune */
+.trouver { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin-top: 12px; }
+.trouver .champ { display: grid; gap: 4px; }
+.trouver .champ.large { grid-column: 1 / -1; }
+.trouver select { width: 100%; min-width: 0; }
+.trouver-bilan { margin: 14px 0 8px; font-size: 14px; color: var(--encre-2); }
+.trouver-bilan strong { color: var(--encre); font-size: 18px; }
+ol.classement .val .info { display: block; font-size: 11px; color: var(--encre-3); text-align: right; }
+@media (max-width: 520px) { .trouver { grid-template-columns: 1fr; } }
 .legende .graduations.seq { padding: 0 calc(100% / 14); }
 .legende .pied { margin: 8px 0 0; color: var(--encre-3); font-size: 11px; }
 body.tiroir-ouvert .legende { right: 440px; }
@@ -295,6 +323,8 @@ dialog.methode::backdrop { background: rgba(4, 9, 22, 0.72); backdrop-filter: bl
   .legende-bascule::after { content: ' ▾'; }
   .legende.ouverte .legende-bascule::after { content: ' ▴'; }
   .legende .graduations.seq span:nth-child(even) { visibility: hidden; }
+  .legende .histo { height: 12px; }
+  .legende .classe .b { display: none; }
 
   /* Tiroir : panneau du bas à deux hauteurs (mi-hauteur, la carte reste visible ; déplié) */
   .tiroir, .tiroir.tiroir-comparateur { height: 50vh; height: 50dvh; max-height: none; transition: height 260ms ease; }

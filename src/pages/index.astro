@@ -48,6 +48,7 @@ const jsonld = {
           <div class="outils-ligne">
             <label class="visuel-masque" for="indicateur">Indicateur affiché sur la carte</label>
             <select id="indicateur"></select>
+            <button type="button" class="bouton" id="btn-trouver" title="Trouver ma commune selon vos critères">Trouver</button>
             <button type="button" class="bouton" id="btn-tableau">Tableau</button>
             <button type="button" class="bouton" id="btn-classements">Classements</button>
             <button type="button" class="bouton" id="btn-methode">Méthode</button>
@@ -66,7 +67,7 @@ const jsonld = {
         <form id="reglages" class="reglages" autocomplete="off"></form>
       </section>
 
-      <aside class="legende" id="legende" aria-label="Légende"></aside>
+      <aside class="legende" id="legende" aria-label="Légende" tabindex="-1"></aside>
       <aside class="tiroir" id="tiroir" aria-labelledby="tiroir-titre" hidden>
         <button type="button" class="tiroir-poignee" id="tiroir-poignee" aria-expanded="false" aria-controls="tiroir-contenu"><span class="visuel-masque">Agrandir le panneau</span></button>
         <button type="button" class="fermer" id="tiroir-fermer" aria-label="Fermer">×</button>

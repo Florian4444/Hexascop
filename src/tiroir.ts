@@ -8,13 +8,16 @@ import { renduComparateur, csvComparateur, MAX_COMPARES } from './comparateur';
 import { telecharger } from './export';
 import { renduClassements, optionsClassement, csvClassement } from './classements';
 import { renduTableau } from './tableau';
+import { renduTrouver, csvTrouver, optionsTrouver } from './trouver';
+import { filtres } from './filtres';
+import { majFiltres } from './maj';
 import { $ } from './dom';
 import { carte, margesCarte, depBbox } from './vue-carte';
 import { definirChezMoi } from './reglages';
 import { synchroniserUrl } from './adresse';
 
 // ——— Tiroir : fiche, comparateur, classements ———
-export type ContenuTiroir = { type: 'fiche'; i: number } | { type: 'comparateur'; liste: number[] } | { type: 'classements' } | { type: 'tableau' };
+export type ContenuTiroir = { type: 'fiche'; i: number } | { type: 'comparateur'; liste: number[] } | { type: 'classements' } | { type: 'tableau' } | { type: 'trouver' };
 export let tiroir: ContenuTiroir | null = null;
 let jetonFiche = 0;
 let detailsCompares: (DetailCommune | null)[] = [];
@@ -103,12 +106,20 @@ export async function rafraichirTiroir(focus = false) {
   } else if (tiroir.type === 'tableau') {
     zone.innerHTML = renduTableau();
     carte.setSelection([]);
+  } else if (tiroir.type === 'trouver') {
+    zone.innerHTML = renduTrouver();
+    carte.setSelection([]);
   } else {
     zone.innerHTML = renduClassements();
     carte.setSelection([]);
   }
   zone.parentElement!.scrollTop = focus ? 0 : scroll;
   if (focus && !(tiroir.type === 'comparateur' && tiroir.liste.length < 2)) ($('tiroir-titre') as HTMLElement | null)?.focus({ preventScroll: true });
+}
+
+/** Après un nouveau rendu du panneau, rend le focus au contrôle équivalent. */
+function refocaliser(sel: string) {
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(`#tiroir-contenu ${sel}`)?.focus());
 }
 
 export function ouvrirFiche(i: number, voler: boolean) {
@@ -174,6 +185,23 @@ export function brancherTiroir() {
         const e = depBbox.get(b.dataset.dep);
         if (e) carte.cadrer(e);
       }
+    } else if (tiroir?.type === 'trouver') {
+      const li = t.closest('button[data-i]') as HTMLElement | null;
+      if (li) { ouvrirFiche(Number(li.dataset.i), true); return; }
+      const ta = t.closest<HTMLElement>('[data-taille]');
+      if (ta) { filtres.taille = Number(ta.dataset.taille); optionsTrouver.nombre = 30; majFiltres(); refocaliser(`[data-taille="${ta.dataset.taille}"]`); return; }
+      if (action === 'plus') { optionsTrouver.nombre += 100; rafraichirTiroir(); return; }
+      if (action === 'effacer') {
+        Object.assign(filtres, { seuils: {}, taille: 0, region: '', dep: '' });
+        majFiltres();
+        refocaliser('#tiroir-titre');
+        return;
+      }
+      if (action === 'export-csv') {
+        const f = csvTrouver();
+        telecharger(f.nom, f.contenu);
+        $('trouver-statut').textContent = 'Liste téléchargée.';
+      }
     } else if (tiroir?.type === 'classements') {
       const li = t.closest('button[data-i]') as HTMLElement | null;
       if (li) { ouvrirFiche(Number(li.dataset.i), true); return; }
@@ -195,6 +223,19 @@ export function brancherTiroir() {
   });
   zone.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement | HTMLSelectElement;
+    if (tiroir?.type === 'trouver') {
+      const crit = t.dataset.critere, z = t.dataset.zone as 'region' | 'dep' | undefined;
+      if (crit) { if (t.value) filtres.seuils[crit] = Number(t.value); else delete filtres.seuils[crit]; }
+      else if (z) {
+        filtres[z] = t.value;
+        if (z === 'dep' && t.value) filtres.region = etat.depByCode.get(t.value)?.reg ?? '';
+        if (z === 'region' && filtres.dep && etat.depByCode.get(filtres.dep)?.reg !== filtres.region) filtres.dep = '';
+      } else return;
+      optionsTrouver.nombre = 30;
+      majFiltres();
+      refocaliser(crit ? `[data-critere="${crit}"]` : `[data-zone="${z}"]`);
+      return;
+    }
     const opt = t.dataset.opt;
     if (!opt || tiroir?.type !== 'classements') return;
     const o = optionsClassement;

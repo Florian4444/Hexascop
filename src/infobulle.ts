@@ -7,22 +7,29 @@ import { euros, eurosSigne, eurM2, entier } from './format';
 import { etat, colonnesPretes, detailCommune, detailDepartement, esc, nomDep, HORS_DVF, raisonHorsDvf } from './etat';
 import { INDICATEURS } from './indicateurs';
 import { $, mobile } from './dom';
+import { centileCourant, classes, valeurs, selectionActive, estompee, classeChoisie } from './filtres';
+import { marquerClasse } from './legende';
+import { classeEcart, classeSeq } from './scale';
+import { bornesIndicateur } from './indicateurs';
 
 // ——— Info-bulle ———
 export function afficherInfobulle(f: F | null, x: number, y: number, niveau: 'departement' | 'commune') {
   const el = $('infobulle');
-  if (!f || !f.properties.u || !colonnesPretes()) { el.hidden = true; return; }
+  if (!f || !f.properties.u || !colonnesPretes()) { el.hidden = true; marquerClasse(null); return; }
   const u = f.properties.u;
   let d: Detail | null = null;
   let sous = '';
   let val2d: number | null = null;
   let codeDep = '';
+  let position = '';
+  let classe = -1;
   const ind = INDICATEURS[etat.indicateur];
   if (niveau === 'departement') {
     d = detailDepartement(u.code);
     codeDep = u.code;
     val2d = ind.departement(u.code);
     sous = `Département ${u.code} · moyenne des communes pondérée par la population · cliquez pour zoomer`;
+    classe = etat.indicateur === 'rav' ? classeEcart(u.ecart) : classeSeq(val2d, bornesIndicateur(etat.indicateur));
   } else if (etat.communes) {
     const c = etat.communes;
     const i = etat.idx.get(u.code)!;
@@ -30,6 +37,13 @@ export function afficherInfobulle(f: F | null, x: number, y: number, niveau: 'de
     codeDep = c.dep[i];
     val2d = ind.commune(i);
     sous = `${esc(nomDep(c.dep[i]))} · ${c.pop[i] != null ? `${entier(c.pop[i])} hab.` : 'population indisponible'}`;
+    classe = classes[i] ?? -1;
+    // Position nationale de la commune pour l'indicateur affiché, et valeur de son département.
+    const p = i < valeurs.length && !Number.isNaN(valeurs[i]) ? centileCourant(valeurs[i]) : null;
+    const vDep = ind.departement(c.dep[i]);
+    position = `${p != null ? `<p class="position"><span class="pos" style="--p:${Math.round(p)}%">${esc(ind.court)} : au-dessus de ${Math.round(p)} % des communes</span></p>` : ''}
+      ${vDep != null ? `<p class="sous">Moyenne du département : ${etat.indicateur === 'rav' ? euros(vDep) : ind.fmt(vDep)}</p>` : ''}
+      ${selectionActive() && estompee(i) ? `<p class="sous estompe-note">${classeChoisie != null && classes[i] !== classeChoisie ? 'Hors de la classe choisie dans la légende' : 'Ne répond pas à vos critères de recherche'}</p>` : ''}`;
   }
   if (!d) return;
   const frag = u.fragile ?? 0;
@@ -42,6 +56,7 @@ export function afficherInfobulle(f: F | null, x: number, y: number, niveau: 'de
        <div class="ecart"><span class="pastille" style="background:${toHex(couleurEcart(u.ecart))}"></span>${u.ecart == null ? 'Écart non calculable' : `${eurosSigne(u.ecart)} par mois par rapport à ${etat.chezMoi ? 'chez moi' : 'la référence'}`}</div>`;
   el.innerHTML = `<h3>${esc(u.nom)}</h3><p class="sous">${sous}</p>
     ${tete}
+    ${position}
     ${en2d && ind.dvf && val2d == null && HORS_DVF.has(codeDep) ? `<p class="sous" style="margin:6px 0 0">${raisonHorsDvf(codeDep)}</p>` : ''}
     <dl>
       ${en2d ? `<dt>Reste à vivre</dt><dd>${euros(d.rav)}</dd>` : ''}
@@ -53,6 +68,7 @@ export function afficherInfobulle(f: F | null, x: number, y: number, niveau: 'de
     </dl>${badge}
     ${niveau === 'commune' ? `<p class="sous" style="margin:8px 0 0">Cliquez pour ouvrir la fiche.</p>` : ''}`;
   el.hidden = false;
+  marquerClasse(classe);
   if (mobile()) return;
   const w = el.offsetWidth, h = el.offsetHeight;
   el.style.left = `${Math.min(x, window.innerWidth - w - 30)}px`;

@@ -1,9 +1,12 @@
 // Mise à jour d'ensemble après un changement de réglage, d'indicateur ou de référence.
-import { assurerColonnes, colonnesPretes, detailDepartement, ecartRef, nomDep } from './etat';
-import { carte, depFeatures, communeFeatures, calculerRavs, calculerReference, encodage, majUnites } from './vue-carte';
+import { assurerColonnes, colonnesPretes, detailDepartement, ecartRef, nomDep, etat } from './etat';
+import { carte, depFeatures, communeFeatures, calculerRavs, calculerReference, encodage, majUnites, ravs } from './vue-carte';
 import { majLegende } from './legende';
 import { majResume } from './reglages';
 import { rafraichirTiroir } from './tiroir';
+import { calculerFiltres, colonnesFiltres, depEstompe, estompee, filtreActif, selectionActive } from './filtres';
+import { chargerGroupes, TOUS_GROUPES } from './data';
+import { synchroniserUrl } from './adresse';
 
 /** Recalcule toute la carte (paramètres, indicateur ou référence modifiés). */
 export function majValeurs() {
@@ -13,14 +16,18 @@ export function majValeurs() {
     assurerColonnes().then(majValeurs, (e) => console.error(e));
     return;
   }
+  // Critères de recherche venus de l'adresse : leurs colonnes sont chargées d'abord.
+  if (filtreActif() && etat.communes && !colonnesFiltres()) chargerGroupes(etat.communes, TOUS_GROUPES).then(majValeurs, (e) => console.error(e));
   const t0 = performance.now();
   calculerRavs();
   calculerReference();
+  calculerFiltres(ravs);
   const { ind, couleur } = encodage();
   for (const f of depFeatures) {
     const code = f.properties.code;
     const r = detailDepartement(code)?.rav ?? null;
-    f.properties.u = { code, nom: nomDep(code), rav: r, ecart: ecartRef(r), fragile: null, rgb: couleur(r, ind.departement(code)) };
+    const v = ind.departement(code);
+    f.properties.u = { code, nom: nomDep(code), rav: r, ecart: ecartRef(r), fragile: null, rgb: couleur(r, v), estompe: depEstompe(code, r, v) };
   }
   majUnites(communeFeatures);
   carte.refresh();
@@ -28,4 +35,29 @@ export function majValeurs() {
   majResume();
   rafraichirTiroir();
   performance.measure('ccvi:maj', { start: t0 });
+}
+
+/** Critères de recherche modifiés : nouvelles communes retenues, sans recalculer les restes à vivre. */
+export function majFiltres() {
+  calculerFiltres(ravs);
+  majEstompe();
+  rafraichirTiroir();
+  synchroniserUrl();
+}
+
+/** Classe choisie dans la légende (ou critères) modifiée : seules les communes estompées changent. */
+export function majEstompe() {
+  const actif = selectionActive();
+  const ind = encodage().ind;
+  for (const f of depFeatures) {
+    const u = f.properties.u;
+    if (u) u.estompe = depEstompe(u.code, u.rav, ind.departement(u.code));
+  }
+  for (const f of communeFeatures) {
+    const u = f.properties.u;
+    const i = u ? etat.idx.get(u.code) : undefined;
+    if (u && i != null) u.estompe = actif && estompee(i);
+  }
+  carte.refresh();
+  majLegende();
 }
