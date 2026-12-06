@@ -30,7 +30,7 @@ function assietteCsg(brut: number): number {
 }
 
 /** Cotisations et contributions salariales mensuelles d'un salarié du privé de moins de 65 ans (non cadre). */
-function prelevementsSalarie(brut: number): number {
+export function prelevementsSalarie(brut: number): number {
   const t1 = Math.min(brut, PSS);
   const t2 = Math.max(0, Math.min(brut, 8 * PSS) - PSS);
   const vieillesse = 0.004 * brut + 0.069 * t1;
@@ -68,7 +68,11 @@ export function impotBareme(revenu: number): number {
 export function impotAnnuel(salairesImposables: number): number {
   const abattement = Math.min(ABATTEMENT.max, Math.max(ABATTEMENT.min, salairesImposables * ABATTEMENT.taux));
   const revenu = Math.max(0, salairesImposables - abattement);
-  const brut = impotBareme(revenu);
+  return impotApresDecote(impotBareme(revenu));
+}
+
+/** Impôt brut diminué de la décote (personne seule), puis seuil de mise en recouvrement. */
+export function impotApresDecote(brut: number): number {
   const decote = brut <= DECOTE.plafond ? Math.max(0, DECOTE.forfait - DECOTE.taux * brut) : 0;
   const net = Math.max(0, brut - decote);
   return net < SEUIL_RECOUVREMENT ? 0 : net;

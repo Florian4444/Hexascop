@@ -1,0 +1,87 @@
+// Contrôle des fichiers de public/data avant publication : structure, cohérence et plages plausibles.
+// Échoue (code 1) à la première incohérence grave, pour qu'aucune donnée cassée ne parte en ligne.
+// Usage : node scripts/verifier-donnees.js [dossier]   (par défaut public/data)
+import fs from 'node:fs';
+import path from 'node:path';
+
+const DIR = process.argv[2] ?? 'public/data';
+const erreurs = [];
+const avertissements = [];
+const err = (m) => erreurs.push(m);
+const lire = (f) => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));
+const existe = (f) => fs.existsSync(path.join(DIR, f));
+
+// ——— Métadonnées ———
+const MENTION_ANIL = 'Estimations ANIL, à partir des données du Groupe SeLoger et de leboncoin';
+const meta = lire('meta.json');
+if (meta.sources?.loyers?.mention !== MENTION_ANIL) err(`meta.json : mention ANIL absente ou modifiée (« ${meta.sources?.loyers?.mention} »)`);
+if (Number.isNaN(Date.parse(meta.genere_le))) err('meta.json : date de génération illisible');
+for (const s of ['loyers', 'achat', 'revenu', 'salaires', 'carburants', 'taxe_fonciere', 'population', 'contours']) {
+  if (!meta.sources?.[s]?.page) err(`meta.json : source « ${s} » sans page de référence`);
+}
+const zones = meta.panier?.zones ?? {};
+for (const [k, z] of Object.entries(zones)) {
+  if (typeof z.ecart_pct !== 'number' || Math.abs(z.ecart_pct) > 50) err(`meta.json : écart de prix invalide pour la zone ${k}`);
+  if (k !== 'province' && !z.url) err(`meta.json : zone ${k} sans source`);
+}
+const age = (Date.now() - Date.parse(meta.sources?.carburants?.date ?? '')) / 86_400_000;
+if (!(age < 45)) avertissements.push(`prix des carburants vieux de ${Math.round(age)} jours`);
+
+// ——— Départements ———
+const deps = lire('departements.json');
+const codesDep = new Set(deps.map((d) => d.code));
+if (deps.length !== 101 || codesDep.size !== 101) err(`departements.json : ${deps.length} départements (${codesDep.size} codes distincts), 101 attendus`);
+const dansPlage = (v, min, max) => v == null || (Number.isFinite(v) && v >= min && v <= max);
+for (const d of deps) {
+  for (const k of ['app', 'app12', 'app3', 'mai']) if (!dansPlage(d.loyer?.[k], 3, 60)) err(`département ${d.code} : loyer ${k} hors plage (${d.loyer?.[k]})`);
+  if (!dansPlage(d.salaire, 1000, 8000)) err(`département ${d.code} : salaire hors plage (${d.salaire})`);
+  if (!dansPlage(d.revenu, 5000, 80000)) err(`département ${d.code} : revenu hors plage (${d.revenu})`);
+  for (const k of ['gazole', 'e10', 'sp95']) if (!dansPlage(d.carburant?.[k], 0.8, 3.5)) err(`département ${d.code} : prix ${k} hors plage (${d.carburant?.[k]})`);
+  const somme = Object.values(d.zones ?? {}).reduce((s, w) => s + w, 0);
+  // Zones vides seulement sans population de référence (Mayotte) ; sinon les poids somment à 1.
+  if (Object.keys(d.zones ?? {}).length ? Math.abs(somme - 1) > 1e-6 : d.pop > 0) err(`département ${d.code} : poids de zones de prix de somme ${somme}`);
+  for (const z of Object.keys(d.zones ?? {})) if (!zones[z]) err(`département ${d.code} : zone inconnue ${z}`);
+  if (!existe(`detail/${d.code}.json`)) err(`detail/${d.code}.json manquant`);
+  if (!existe(`geo/communes/${d.code}.json`)) err(`geo/communes/${d.code}.json manquant`);
+}
+
+// ——— Communes (fichier principal et groupes de colonnes chargés à la demande) ———
+const c = lire('communes.json');
+const n = c.cs.length;
+for (const f of fs.readdirSync(DIR).filter((x) => /^communes-.+\.json$/.test(x))) {
+  const g = lire(f);
+  if (g.n !== n) err(`${f} : ${g.n} communes, ${n} dans communes.json`);
+  for (const [k, v] of Object.entries(g)) if (Array.isArray(v)) c[k] = v;
+}
+const COLONNES = { nom: null, dep: null, pop: [0, 3_000_000], x: null, y: null, z: null,
+  la: [2, 60], la12: [2, 60], la3: [2, 60], lm: [2, 60], fa: [0, 7], fa12: [0, 7], fa3: [0, 7], fm: [0, 7],
+  pa: [meta.sources.achat.bornes.prix_m2_min, meta.sources.achat.bornes.prix_m2_max], pm: [meta.sources.achat.bornes.prix_m2_min, meta.sources.achat.bornes.prix_m2_max],
+  pva: [5_000, 20_000_000], pvm: [5_000, 20_000_000], rev: [5_000, 100_000], sal: [800, 20_000], salx: [800, 20_000] };
+for (const [k, plage] of Object.entries(COLONNES)) {
+  if (!Array.isArray(c[k])) { err(`communes : colonne ${k} absente`); continue; }
+  if (c[k].length !== n) { err(`communes : colonne ${k} de longueur ${c[k].length}, ${n} attendue`); continue; }
+  if (!plage) continue;
+  const hors = c[k].filter((v) => !dansPlage(v, plage[0], plage[1]));
+  if (hors.length) err(`communes : ${hors.length} valeurs de ${k} hors plage [${plage}] (ex. ${hors.slice(0, 3).join(', ')})`);
+}
+for (let i = 0; i < n; i++) {
+  if (!codesDep.has(c.dep[i])) { err(`commune n° ${i} : département inconnu ${c.dep[i]}`); break; }
+  if (!(c.z[i] >= 0 && c.z[i] < c.zones.length)) { err(`commune n° ${i} : zone de prix invalide`); break; }
+  if (!c.nom[i]) { err(`commune n° ${i} : sans nom`); break; }
+}
+// Une commune ne peut pas avoir à la fois un salaire publié et une valeur de repli.
+const doublons = c.sal.filter((v, i) => v != null && c.salx[i] != null).length;
+if (doublons) err(`communes : ${doublons} communes avec salaire communal et intercommunal`);
+// Couverture minimale : une chute brutale signale un fichier source modifié ou mal lu.
+const couverture = (k) => c[k].filter((v) => v != null).length / n;
+for (const [k, min] of [['la12', 0.98], ['la3', 0.98], ['lm', 0.98], ['pop', 0.98], ['rev', 0.8], ['pm', 0.35]]) {
+  if (couverture(k) < min) err(`communes : couverture de ${k} à ${(couverture(k) * 100).toFixed(1)} %, minimum ${min * 100} %`);
+}
+
+for (const a of avertissements) console.warn(`Avertissement : ${a}`);
+if (erreurs.length) {
+  console.error(`${erreurs.length} problème(s) dans ${DIR} :`);
+  for (const e of erreurs) console.error(` - ${e}`);
+  process.exit(1);
+}
+console.log(`Données vérifiées : ${deps.length} départements, ${n} communes, ${Object.keys(zones).length} zones de prix.`);

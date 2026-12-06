@@ -6,7 +6,9 @@
     "build-data": "NODE_USE_ENV_PROXY=1 node --max-old-space-size=6144 scripts/build-data.js",
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "verifier-donnees": "node scripts/verifier-donnees.js"
   },
   "keywords": [],
   "author": "",
@@ -20,13 +22,15 @@
     "@types/topojson-client": "^3.1.5",
     "csv-parse": "^7.0.3",
     "exceljs": "^4.4.0",
+    "happy-dom": "^21.0.4",
     "mapshaper": "^0.8.19",
     "topojson-client": "^3.1.0",
     "topojson-server": "^3.0.1",
     "topojson-simplify": "^3.0.3",
     "typescript": "^7.0.2",
     "unzipper": "^0.12.5",
-    "vite": "^8.4.1"
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   },
   "type": "module",
   "private": true,

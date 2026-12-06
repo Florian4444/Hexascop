@@ -1,0 +1,47 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ecrireUrl, lireUrl } from '../src/url';
+import { DEFAUTS } from '../src/etat';
+
+const aller = (q: string) => history.replaceState(null, '', `/Hexascop/${q}`);
+
+describe('adresse partageable', () => {
+  beforeEach(() => aller(''));
+
+  it('n’écrit que les valeurs différentes des défauts', () => {
+    ecrireUrl({ ...DEFAUTS }, 'rav', { type: 'aucune' }, false);
+    expect(location.search).toBe('');
+    ecrireUrl({ ...DEFAUTS, salaire: 3100, logement: 'mai', impot: false }, 'loyer', { type: 'fiche', code: '33063' }, false);
+    expect(location.search).toBe('?salaire=3100&logement=maison&impot=non&carte=loyer&commune=33063');
+  });
+
+  it('relit ce qu’elle a écrit', () => {
+    const p = { ...DEFAUTS, salaire: 1800, salaireMode: 'local' as const, surface: 72, km: 600, carburant: 'e10' as const, conso: 5.2, panierBase: 1200, impot: false };
+    ecrireUrl(p, 'achat', { type: 'comparateur', a: '75056', b: '2A004' }, false);
+    const u = lireUrl();
+    expect({ ...DEFAUTS, ...u.params }).toEqual(p);
+    expect(u.indicateur).toBe('achat');
+    expect(u.vue).toEqual({ type: 'comparateur', a: '75056', b: '2A004' });
+  });
+
+  it('ignore les valeurs invalides ou hors bornes', () => {
+    aller('?salaire=abc&surface=5000&logement=chateau&carte=inconnu&commune=../x');
+    const u = lireUrl();
+    expect(u.params).toEqual({});
+    expect(u.indicateur).toBeNull();
+    expect(u.vue).toEqual({ type: 'aucune' });
+  });
+
+  it('conserve les paramètres qui ne lui appartiennent pas', () => {
+    aller('?mesure');
+    ecrireUrl({ ...DEFAUTS, km: 300 }, 'rav', { type: 'classements' }, false);
+    expect(location.search).toBe('?mesure&km=300&classements');
+  });
+
+  it('ajoute une entrée d’historique seulement quand on le demande', () => {
+    const n = history.length;
+    ecrireUrl({ ...DEFAUTS, km: 100 }, 'rav', { type: 'aucune' }, false);
+    expect(history.length).toBe(n);
+    ecrireUrl({ ...DEFAUTS, km: 100 }, 'rav', { type: 'fiche', code: '69123' }, true);
+    expect(history.length).toBe(n + 1);
+  });
+});
