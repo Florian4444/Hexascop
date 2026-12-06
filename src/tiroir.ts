@@ -1,17 +1,18 @@
 // Tiroir latéral (ou du bas sur mobile) : fiche, comparateur, classements.
 import { chargerGroupes, groupesPresents, loadDetail, TOUS_GROUPES, type DetailCommune } from './data';
-import { etat } from './etat';
+import { etat, contexteFiche } from './etat';
 import { brancherRecherche } from './recherche';
 import { renduFiche } from './fiche';
 import { renduComparateur } from './comparateur';
 import { renduClassements, optionsClassement } from './classements';
+import { renduTableau } from './tableau';
 import { $ } from './dom';
-import { carte, margesCarte } from './vue-carte';
+import { carte, margesCarte, depBbox } from './vue-carte';
 import { definirChezMoi } from './reglages';
 import { synchroniserUrl } from './adresse';
 
 // ——— Tiroir : fiche, comparateur, classements ———
-export type ContenuTiroir = { type: 'fiche'; i: number } | { type: 'comparateur'; a: number | null; b: number | null } | { type: 'classements' };
+export type ContenuTiroir = { type: 'fiche'; i: number } | { type: 'comparateur'; a: number | null; b: number | null } | { type: 'classements' } | { type: 'tableau' };
 export let tiroir: ContenuTiroir | null = null;
 let jetonFiche = 0;
 
@@ -73,10 +74,10 @@ export async function rafraichirTiroir(focus = false) {
     const i = tiroir.i;
     const jeton = ++jetonFiche;
     const dep = etat.communes.dep[i];
-    zone.innerHTML = renduFiche(i, null);
+    zone.innerHTML = renduFiche(i, null, contexteFiche());
     const det = await loadDetail(dep).catch(() => null);
     if (jeton !== jetonFiche || !tiroir || tiroir.type !== 'fiche') return;
-    zone.innerHTML = renduFiche(i, det?.[etat.communes.code[i]] ?? null);
+    zone.innerHTML = renduFiche(i, det?.[etat.communes.code[i]] ?? null, contexteFiche());
     carte.setSelection([etat.communes.code[i]]);
   } else if (tiroir.type === 'comparateur') {
     const t = tiroir;
@@ -90,6 +91,9 @@ export async function rafraichirTiroir(focus = false) {
     brancherRecherche($<HTMLInputElement>('cmp-b'), $('cmp-b-liste'), (i) => { t.b = i; rafraichirTiroir(); synchroniserUrl(); });
     carte.setSelection([t.a, t.b].filter((x): x is number => x != null).map((x) => etat.communes!.code[x]));
     if (focus && t.b == null) $<HTMLInputElement>('cmp-b').focus();
+  } else if (tiroir.type === 'tableau') {
+    zone.innerHTML = renduTableau();
+    carte.setSelection([]);
   } else {
     zone.innerHTML = renduClassements();
     carte.setSelection([]);
@@ -136,6 +140,13 @@ export function brancherTiroir() {
       }
     } else if (tiroir?.type === 'comparateur') {
       if (action === 'inverser') { [tiroir.a, tiroir.b] = [tiroir.b, tiroir.a]; rafraichirTiroir(); synchroniserUrl(); }
+    } else if (tiroir?.type === 'tableau') {
+      const b = t.closest('button[data-i], button[data-dep]') as HTMLElement | null;
+      if (b?.dataset.i) ouvrirFiche(Number(b.dataset.i), true);
+      else if (b?.dataset.dep) {
+        const e = depBbox.get(b.dataset.dep);
+        if (e) carte.cadrer(e);
+      }
     } else if (tiroir?.type === 'classements') {
       const li = t.closest('button[data-i]') as HTMLElement | null;
       if (li) { ouvrirFiche(Number(li.dataset.i), true); return; }

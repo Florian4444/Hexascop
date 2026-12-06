@@ -1,0 +1,6 @@
+---
+// Cellule numérique d'un tableau triable : valeur formatée affichée, valeur brute dans data-v.
+interface Props { v: number | null | undefined; texte: string }
+const { v, texte } = Astro.props;
+---
+{v == null ? <td class="indispo" data-v="">donnée indisponible</td> : <td data-v={String(Math.round(v * 100) / 100)}>{texte}</td>}

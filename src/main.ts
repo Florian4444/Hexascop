@@ -12,7 +12,7 @@ import { majValeurs } from './maj';
 import { construireReglages, majHautOutils } from './reglages';
 import { construireOutils, construireOutremer } from './outils';
 import { brancherLegende, majLegende } from './legende';
-import { brancherTiroir, ouvrirFiche, ouvrirTiroir } from './tiroir';
+import { brancherTiroir, ouvrirFiche, ouvrirTiroir, rafraichirTiroir, tiroir } from './tiroir';
 import { appliquerIndicateur, appliquerVue, synchroniserUrl } from './adresse';
 
 // ——— Démarrage ———
@@ -42,8 +42,11 @@ async function demarrer() {
   carte.map.setPadding(margesCarte());
   carte.cadrerFrance(false);
   $('chargement').classList.add('fini');
+  setTimeout(() => { $('chargement').hidden = true; }, 450);
   requestAnimationFrame(() => requestAnimationFrame(() => performance.mark('ccvi:carte-prete')));
   carte.map.on('zoomend', majLegende);
+  // La vue tableau suit la zone affichée.
+  carte.map.on('moveend', () => { if (tiroir?.type === 'tableau') rafraichirTiroir(); });
   // Une info-bulle laissée par un appui (écran tactile) ne doit pas survivre au déplacement de la carte.
   carte.map.on('movestart', () => { $('infobulle').hidden = true; });
 
@@ -72,5 +75,8 @@ async function demarrer() {
 
 demarrer().catch((e) => {
   console.error(e);
-  $('chargement').textContent = `Erreur de chargement : ${e.message}`;
+  const ch = $('chargement');
+  ch.hidden = false;
+  ch.classList.remove('fini');
+  ch.textContent = `Erreur de chargement : ${e.message}`;
 });

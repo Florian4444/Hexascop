@@ -1,0 +1,67 @@
+/* Pages statiques : lecture en colonne, sans carte. */
+@import './commun.css';
+
+html { background: var(--nuit); }
+body { margin: 0; color: var(--encre); font: 16px/1.55 var(--texte); -webkit-font-smoothing: antialiased; }
+a { color: var(--encre); text-decoration-color: color-mix(in srgb, var(--accent) 70%, transparent); text-underline-offset: 3px; }
+a:hover { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a.bouton { display: inline-block; text-decoration: none; }
+
+.bandeau { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 760px; margin: 0 auto; padding: 16px 20px 0; }
+.logo { display: inline-flex; align-items: center; gap: 8px; font: 600 18px var(--titre); text-decoration: none; }
+.ariane { max-width: 760px; margin: 0 auto; padding: 12px 20px 0; font-size: 13px; color: var(--encre-3); }
+.ariane ol { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.ariane li + li::before { content: '›'; margin-right: 4px; color: var(--encre-3); }
+.ariane a { color: var(--encre-2); }
+
+main { display: block; max-width: 760px; margin: 0 auto; padding: 8px 20px 24px; outline: none; }
+main h1 { margin: 6px 0 0; font: 600 clamp(32px, 6vw, 46px)/1.05 var(--titre); letter-spacing: -0.01em; font-variation-settings: 'opsz' 96, 'SOFT' 30; }
+.chapo { margin: 12px 0 0; color: var(--encre-2); font-size: 17px; max-width: 60ch; }
+.chapo strong { color: var(--encre); font-variant-numeric: tabular-nums; }
+main .bloc h2 { margin: 0 0 8px; font: 600 17px var(--texte); color: var(--encre); }
+main .bloc h2 .discret { font-weight: 400; font-size: 13px; }
+main > section, main > .bloc { margin-top: 32px; }
+main table.valeurs { font-size: 14px; }
+main .sous-val { font-size: 12px; }
+main .note { font-size: 12.5px; }
+main .phrase { font-size: 18px; }
+main .ecart { margin: 2px 0 0; color: var(--encre-2); font-size: 14px; }
+.carte-cta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+/* Simulateur de la page commune */
+.simulateur { margin-top: 28px; padding: 18px 20px 20px; background: var(--surface); border: 1px solid var(--trait); border-radius: var(--rayon); }
+.simulateur > h2 { margin: 0; font: 600 20px var(--titre); }
+.sim-champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 14px; margin: 14px 0 0; padding: 0; border: 0; }
+.sim-champs legend { padding: 0; font-size: 13px; color: var(--encre-2); }
+.sim-champs label { display: grid; gap: 4px; font-size: 13px; color: var(--encre-2); }
+.sim-champs input, .sim-champs select { width: 100%; background: var(--surface-2); color: var(--encre); border: 1px solid var(--trait); border-radius: 8px; padding: 7px 9px; font: 500 15px var(--texte); }
+.sim-champs label.case { display: flex; align-items: center; gap: 8px; align-self: end; padding-bottom: 8px; }
+.sim-champs label.case input { width: auto; }
+.sim-hypotheses { margin: 10px 0 0; font-size: 13px; color: var(--encre-3); }
+
+/* Tableaux de communes et de départements */
+.tableau-defile { overflow-x: auto; margin-top: 10px; }
+table.liste { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.liste caption { text-align: left; color: var(--encre-3); font-size: 12.5px; padding-bottom: 8px; caption-side: top; }
+table.liste th, table.liste td { padding: 7px 10px; border-bottom: 1px solid color-mix(in srgb, var(--trait) 70%, transparent); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.liste th:first-child, table.liste td:first-child { text-align: left; white-space: normal; }
+table.liste thead th { color: var(--encre-2); font-weight: 600; font-size: 12.5px; vertical-align: bottom; }
+table.liste thead button { all: unset; cursor: pointer; }
+table.liste thead button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+table.liste thead th[aria-sort] button::after { content: ' ↕'; color: var(--encre-3); }
+table.liste thead th[aria-sort='ascending'] button::after { content: ' ↑'; color: var(--accent); }
+table.liste thead th[aria-sort='descending'] button::after { content: ' ↓'; color: var(--accent); }
+table.liste td.indispo { color: var(--encre-3); font-size: 12.5px; }
+
+.voisines { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.voisines a { display: block; padding: 10px 12px; border: 1px solid var(--trait); border-radius: 8px; text-decoration: none; background: var(--surface); }
+.voisines a:hover { border-color: var(--encre-3); color: var(--encre); }
+.voisines .info { display: block; font-size: 12.5px; color: var(--encre-3); font-variant-numeric: tabular-nums; }
+
+.pied { max-width: 760px; margin: 24px auto 0; padding: 20px 20px 40px; border-top: 1px solid var(--trait); color: var(--encre-2); font-size: 14px; }
+.pied h2 { margin: 0 0 8px; font: 600 15px var(--texte); color: var(--encre); }
+.pied cite { font-style: normal; color: var(--encre); }
+.sources { margin: 8px 0; }
+.simulateur .cascade { max-width: 560px; }
+table.liste tbody th { font-weight: 500; font-variant-numeric: normal; min-width: 11em; }

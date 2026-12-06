@@ -1,7 +1,10 @@
 # Hexascop · Combien coûte la vie ici ?
 
 Avec votre salaire, combien vous reste-t-il chaque mois une fois payés l'impôt sur le revenu, le loyer, le carburant et les dépenses courantes ?
-Carte interactive des 34 917 communes françaises : choix de l'indicateur, recherche, fiche par commune, comparateur, classements.
+Carte interactive des 34 917 communes françaises : choix de l'indicateur, recherche, fiche par commune, comparateur, classements,
+vue tableau. Chaque commune et chaque département a aussi sa page statique, lisible sans la carte (et sans JavaScript),
+par exemple [Bordeaux](https://florian4444.github.io/Hexascop/commune/bordeaux-33063/) ou la
+[liste des départements](https://florian4444.github.io/Hexascop/departements/).
 
 **En ligne : https://florian4444.github.io/Hexascop/**
 
@@ -46,15 +49,20 @@ vivre ; les prix de vente, revenus, salaires et loyers d'appartement toutes typo
 ```sh
 npm install
 npm run donnees     # installe les données publiées dans public/data
-npm run dev         # serveur de développement
-npm run build       # build statique dans dist/
+npm run dev         # serveur de développement (http://localhost:4321/Hexascop/)
+npm run build       # site statique dans dist/ : carte + 35 000 pages (≈ 1 min, ≈ 650 Mo)
 npm run build-data  # régénère public/data (≈ 2 min, plusieurs Go de téléchargements mis en cache dans .cache/)
-npm test            # tests (calcul, impôt, échelles, adresse)
+npm test            # tests (calcul, impôt, échelles, adresse, pages)
 npm run verifier-donnees  # contrôle de public/data (structure, mention ANIL, plages, couverture)
 npm run verifier-sources  # liens, nouvelles éditions et valeurs recopiées des sources
+npm run verifier-site     # contrôle de dist (une page par commune, sitemap, mention ANIL)
 ```
 
-Pile : Vite, TypeScript, deck.gl, MapLibre (fond CARTO Dark Matter), D3. Le site est 100 % statique. Il est publié sur
+Pile : Astro, TypeScript, deck.gl, MapLibre (fond CARTO Dark Matter), D3. Le site est 100 % statique : la page
+d'accueil charge la carte (`src/main.ts`) ; les pages communes (`src/pages/commune/[slug].astro`) et départements sont
+générées à la compilation à partir de `public/data`, avec le même rendu de fiche que la carte (`src/fiche.ts`) et un
+petit simulateur (`src/ile-commune.ts`) qui recalcule le budget avec vos réglages, partagés avec la carte. Sitemap et
+données structurées (schema.org) sont produits à la compilation. Il est publié sur
 GitHub Pages à chaque envoi sur `main` (`.github/workflows/pages.yml`), avec les données de la release `donnees`,
 après leur contrôle et les tests.
 

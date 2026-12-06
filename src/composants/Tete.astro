@@ -1,0 +1,37 @@
+---
+// Balises communes à toutes les pages : description, adresse canonique, partage, icônes, données structurées.
+interface Props {
+  titre: string;
+  description: string;
+  /** Chemin relatif à la racine du site, avec barre finale ('' pour l'accueil). */
+  chemin: string;
+  jsonld?: object | object[];
+  /** Ne pas indexer (page sans contenu propre). */
+  noindex?: boolean;
+}
+const { titre, description, chemin, jsonld, noindex } = Astro.props;
+const racine = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const absolu = new URL(`${racine}${chemin}`, Astro.site).href;
+const image = new URL(`${racine}og.png`, Astro.site).href;
+---
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0a1428" />
+<title>{titre}</title>
+<meta name="description" content={description} />
+<link rel="canonical" href={absolu} />
+{noindex && <meta name="robots" content="noindex" />}
+<link rel="icon" href={`${racine}favicon.svg`} type="image/svg+xml" />
+<link rel="apple-touch-icon" href={`${racine}icone-180.png`} />
+<link rel="manifest" href={`${racine}manifest.webmanifest`} />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="Hexascop" />
+<meta property="og:locale" content="fr_FR" />
+<meta property="og:title" content={titre} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={absolu} />
+<meta property="og:image" content={image} />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+{jsonld && <script type="application/ld+json" set:html={JSON.stringify(jsonld).replace(/</g, '\\u003c')} />}

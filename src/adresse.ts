@@ -11,7 +11,7 @@ export function vueCourante(): Vue {
   if (!tiroir) return { type: 'aucune' };
   if (tiroir.type === 'fiche') return { type: 'fiche', code: code(tiroir.i)! };
   if (tiroir.type === 'comparateur') return { type: 'comparateur', a: code(tiroir.a), b: code(tiroir.b) };
-  return { type: 'classements' };
+  return { type: tiroir.type };
 }
 /** Écrit l'état courant dans l'adresse ; `etape` ajoute une entrée à l'historique (bouton Retour). */
 export function synchroniserUrl(etape = false) {
@@ -24,7 +24,7 @@ export function appliquerVue(v: Vue, voler: boolean) {
   const i = (code: string | null) => (code == null ? null : etat.idx.get(code) ?? null);
   if (v.type === 'fiche' && i(v.code) != null) ouvrirFiche(i(v.code)!, voler);
   else if (v.type === 'comparateur' && i(v.a) != null) ouvrirTiroir({ type: 'comparateur', a: i(v.a), b: i(v.b) });
-  else if (v.type === 'classements') ouvrirTiroir({ type: 'classements' });
+  else if (v.type === 'classements' || v.type === 'tableau') ouvrirTiroir({ type: v.type });
   else if (tiroir) fermerTiroir();
   appliqueUrl = false;
 }

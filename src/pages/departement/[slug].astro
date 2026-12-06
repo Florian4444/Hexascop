@@ -1,0 +1,83 @@
+---
+// Page statique d'un département : chiffres clés et tableau de toutes ses communes.
+import Page from '../../layouts/Page.astro';
+import Cellule from '../../composants/Cellule.astro';
+import { donnees, detailDep, rav, urlCommune, urlDepartement } from '../../serveur/donnees';
+import { HORS_DVF, raisonHorsDvf } from '../../commun';
+import { euros, eurM2, eurL, entier, pct } from '../../format';
+
+export function getStaticPaths() {
+  const { deps } = donnees();
+  return deps.map((d) => ({ params: { slug: urlDepartement(d.code).slice('departement/'.length, -1) }, props: { code: d.code } }));
+}
+
+const { code } = Astro.props as { code: string };
+const b = donnees();
+const { c, meta, params } = b;
+const dep = b.depByCode.get(code)!;
+const racine = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const dd = detailDep(code);
+const communes = c.code.map((_, i) => i).filter((i) => c.dep[i] === code).sort((a, z) => (c.pop[z] ?? 0) - (c.pop[a] ?? 0));
+const chemin = urlDepartement(code);
+const titre = `${dep.nom} (${code}) : coût de la vie et loyers des ${entier(communes.length)} communes · Hexascop`;
+const description = `${dep.nom} (${code}) : reste à vivre, loyers d’annonce, prix de vente et niveau de vie dans les ${entier(communes.length)} communes du département. Données publiques.`;
+const horsDvf = HORS_DVF.has(code);
+const site = new URL(racine, Astro.site).href;
+const jsonld = [{
+  '@context': 'https://schema.org', '@type': 'WebPage', name: titre, url: `${site}${chemin}`, inLanguage: 'fr-FR', description, dateModified: meta.genere_le,
+  about: { '@type': 'AdministrativeArea', name: dep.nom, identifier: { '@type': 'PropertyValue', propertyID: 'Code officiel géographique (Insee)', value: code } },
+}];
+---
+<Page titre={titre} description={description} chemin={chemin} jsonld={jsonld}
+  ariane={[{ nom: 'Hexascop', chemin: '' }, { nom: 'Départements', chemin: 'departements/' }, { nom: `${dep.nom} (${code})` }]}>
+  <p class="surtitre">Département · {entier(communes.length)} communes · {entier(dep.pop)} habitants</p>
+  <h1>Coût de la vie en {dep.nom} ({code})</h1>
+  <p class="chapo">
+    {dd?.rav != null
+      ? <Fragment>Avec un salaire net de {euros(params.salaire)} par mois, une personne seule locataire d’un appartement de {params.surface} m², sans voiture, garderait environ <strong>{euros(dd.rav)}</strong> par mois aux loyers moyens du département, une fois payés l’impôt sur le revenu, le loyer et les dépenses courantes.</Fragment>
+      : <Fragment>Le reste à vivre départemental n’est pas calculable : {dd?.manque.join(', ') ?? 'données'} indisponible.</Fragment>}
+  </p>
+
+  <section class="bloc" aria-labelledby="cles-titre">
+    <h2 id="cles-titre">Chiffres clés</h2>
+    <table class="valeurs"><tbody>
+      <tr><th>Loyer d’annonce, appartement T1-T2 <span class="sous-val">charges comprises, moyenne des communes pondérée par la population</span></th><td>{eurM2(dep.loyer.app12)}</td></tr>
+      <tr><th>Loyer d’annonce, appartement T3 et plus</th><td>{eurM2(dep.loyer.app3)}</td></tr>
+      <tr><th>Loyer d’annonce, maison</th><td>{eurM2(dep.loyer.mai)}</td></tr>
+      {horsDvf
+        ? <tr><th>Prix de vente</th><td>donnée indisponible<span class="sous-val">{raisonHorsDvf(code)}</span></td></tr>
+        : <Fragment>
+            <tr><th>Prix de vente médian, appartements <span class="sous-val">DVF {meta.sources.achat.annees.join('-')}</span></th><td>{dep.achat.app != null ? `${entier(dep.achat.app)} €/m²` : 'donnée indisponible'}<span class="sous-val">{entier(dep.achat.app_n)} ventes</span></td></tr>
+            <tr><th>Prix de vente médian, maisons</th><td>{dep.achat.mai != null ? `${entier(dep.achat.mai)} €/m²` : 'donnée indisponible'}<span class="sous-val">{entier(dep.achat.mai_n)} ventes</span></td></tr>
+          </Fragment>}
+      <tr><th>Niveau de vie médian <span class="sous-val">Filosofi, par unité de consommation</span></th><td>{dep.revenu != null ? `${euros(dep.revenu)} par an` : 'donnée indisponible'}</td></tr>
+      <tr><th>Salaire net mensuel moyen <span class="sous-val">équivalent temps plein, emplois du privé, {meta.sources.salaires?.annee ?? ''}</span></th><td>{euros(dep.salaire)}</td></tr>
+      <tr><th>Gazole <span class="sous-val">prix médian des stations</span></th><td>{eurL(dep.carburant?.gazole ?? null)}</td></tr>
+      <tr><th>SP95-E10</th><td>{eurL(dep.carburant?.e10 ?? null)}</td></tr>
+      <tr><th>Taux communal de taxe foncière <span class="sous-val">moyenne pondérée par la population, {meta.sources.taxe_fonciere.annee}</span></th><td>{dep.tfpb != null ? pct(dep.tfpb, 2) : 'donnée indisponible'}</td></tr>
+    </tbody></table>
+  </section>
+
+  <section class="bloc" aria-labelledby="communes-titre">
+    <h2 id="communes-titre">Les {entier(communes.length)} communes</h2>
+    <div class="tableau-defile">
+      <table class="liste" data-triable>
+        <caption>Reste à vivre avec {euros(params.salaire)} net, un appartement de {params.surface} m² en location, sans voiture, impôt déduit. Communes classées par population ; cliquez un en-tête pour trier.</caption>
+        <thead><tr><th scope="col">Commune</th><th scope="col" aria-sort="descending">Habitants</th><th scope="col">Reste à vivre</th><th scope="col">Loyer T1-T2</th>{!horsDvf && <th scope="col">Prix appart.</th>}<th scope="col">Niveau de vie</th></tr></thead>
+        <tbody>
+          {communes.map((i) => (
+            <tr>
+              <th scope="row"><a href={`${racine}${urlCommune(i)}`}>{c.nom[i]}</a></th>
+              <Cellule v={c.pop[i]} texte={entier(c.pop[i])} />
+              <Cellule v={rav(i)} texte={euros(rav(i))} />
+              <Cellule v={c.la12[i]} texte={eurM2(c.la12[i])} />
+              {!horsDvf && <Cellule v={c.pa[i]} texte={c.pa[i] != null ? `${entier(c.pa[i])} €/m²` : ''} />}
+              <Cellule v={c.rev[i]} texte={c.rev[i] != null ? `${euros(c.rev[i])}/an` : ''} />
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Loyer : estimation d’annonce charges comprises (€/m²). Prix appart. : prix de vente médian au m² sur {meta.sources.achat.annees.join('-')}, publié à partir de {meta.sources.achat.min_ventes} ventes. Niveau de vie : médiane par unité de consommation.</p>
+  </section>
+</Page>

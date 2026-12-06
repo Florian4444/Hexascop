@@ -1,0 +1,73 @@
+/* Styles partagés par la carte et les pages statiques : couleurs, typographie, fiche commune. */
+:root {
+  --nuit: #0a1428;
+  --surface: #0d1830;
+  --surface-2: #13213d;
+  --trait: #22324f;
+  --encre: #eef1f7;
+  --encre-2: #a3afc6;
+  --encre-3: #8290ab; /* contraste ≥ 4,5:1 sur les fonds nuit, surface et surface-2 */
+  --accent: #f2c14e;
+  --titre: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+  --texte: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --rayon: 10px;
+  --ombre: 0 18px 40px rgba(2, 6, 18, 0.55);
+  --duree: 380ms;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+.visuel-masque { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+select {
+  background: var(--surface-2); color: var(--encre); border: 1px solid var(--trait); border-radius: 8px; padding: 6px 8px; font: 500 13px var(--texte);
+}
+.bouton {
+  background: var(--surface-2); color: var(--encre); border: 1px solid var(--trait); border-radius: 8px; padding: 6px 12px;
+  font: 500 13px var(--texte); cursor: pointer; transition: border-color var(--duree), background var(--duree);
+}
+.bouton:hover { border-color: var(--encre-3); }
+.bouton.actif { border-color: var(--accent); color: var(--accent); }
+.bouton.petit { padding: 4px 8px; }
+.badge { display: inline-block; margin-top: 8px; padding: 2px 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--trait); color: var(--encre-2); }
+.badge.fort { border-color: var(--accent); color: var(--accent); }
+.pastille { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+.fiche-tete h2 { margin: 0; font: 600 28px/1.1 var(--titre); letter-spacing: -0.01em; font-variation-settings: 'opsz' 72; outline: none; }
+.surtitre { margin: 0 0 4px; font-size: 12px; color: var(--encre-3); }
+.phrase { margin: 14px 0 2px; font-size: 16px; color: var(--encre-2); }
+.phrase strong { color: var(--encre); font-weight: 650; font-variant-numeric: tabular-nums; }
+.alerte { margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--trait); border-radius: 8px; font-size: 12.5px; color: var(--encre-2); }
+.alerte.fort { border-color: color-mix(in srgb, var(--accent) 55%, var(--trait)); }
+.alerte .badge { margin: 0 0 4px; }
+.alerte p { margin: 0; }
+.bloc { margin: 18px 0 0; }
+figure.bloc { margin: 18px 0 0; }
+.bloc figcaption, .bloc h3 { margin: 0 0 8px; font: 600 13px var(--texte); color: var(--encre); }
+.bloc h3 .discret { font-weight: 400; }
+.discret { color: var(--encre-3); font-size: 0.92em; }
+.note { margin: 6px 0 0; font-size: 11.5px; color: var(--encre-3); }
+.note.code { margin-top: 18px; }
+.cascade { display: block; overflow: visible; font-family: var(--texte); }
+.cascade .lib { fill: var(--encre); font-size: 12.5px; }
+.cascade .sous { fill: var(--encre-3); font-size: 10.5px; }
+.cascade .val { fill: var(--encre-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.cascade .val.fort { fill: var(--encre); font-weight: 650; }
+.cascade .indispo { fill: var(--encre-3); font-size: 11.5px; font-style: italic; }
+table.valeurs { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.valeurs th { text-align: left; font-weight: 400; color: var(--encre-2); padding: 5px 8px 5px 0; vertical-align: top; }
+table.valeurs td { text-align: right; padding: 5px 0 5px 8px; color: var(--encre); font-variant-numeric: tabular-nums; vertical-align: top; }
+table.valeurs tr + tr th, table.valeurs tr + tr td { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
+td.nowrap { white-space: nowrap; }
+.sous-val { display: block; font-size: 11px; color: var(--encre-3); }
+table.valeurs tr.util th { color: var(--encre); font-weight: 600; }
+.tag { font-size: 10px; color: var(--accent); border: 1px solid currentColor; border-radius: 999px; padding: 0 5px; margin-left: 4px; vertical-align: 1px; }
+.marque { font-size: 10.5px; color: var(--encre-3); border: 1px dashed var(--encre-3); border-radius: 999px; padding: 0 5px; }
+.marque.fort { color: var(--accent); border-color: var(--accent); border-style: solid; }
+/* Fiche : immobilier */
+table.valeurs.immo thead th { color: var(--encre-3); font-size: 11.5px; text-align: right; padding-bottom: 4px; }
+table.valeurs.immo thead th:first-child { text-align: left; }
+.achat-votre { margin: 10px 0 0; padding: 10px 12px; background: var(--surface-2); border-radius: 8px; font-size: 13.5px; color: var(--encre-2); }
+.achat-votre strong { color: var(--encre); font-variant-numeric: tabular-nums; }
+table.valeurs th .sous-val { font-weight: 400; }
+/* Liens d'évitement : invisibles jusqu'au focus clavier. */
+.evitement { position: absolute; z-index: 100; left: 12px; top: -60px; padding: 8px 14px; border-radius: 8px; background: var(--accent); color: #10141f; font: 600 14px var(--texte); text-decoration: none; }
+.evitement:focus { top: 12px; outline: 2px solid var(--encre); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { :root { --duree: 0ms; } }

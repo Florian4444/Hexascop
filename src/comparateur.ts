@@ -21,8 +21,8 @@ export function renduComparateur(a: number | null, b: number | null, largeur: nu
   if (a != null && b != null) {
     const da = detailCommune(a), db = detailCommune(b);
     const dom: [number, number] = [
-      Math.min(domaineCascade(da)[0], domaineCascade(db)[0]),
-      Math.max(domaineCascade(da)[1], domaineCascade(db)[1]),
+      Math.min(domaineCascade(da, etat.reference.rav)[0], domaineCascade(db, etat.reference.rav)[0]),
+      Math.max(domaineCascade(da, etat.reference.rav)[1], domaineCascade(db, etat.reference.rav)[1]),
     ];
     const colW = largeur >= 560 ? Math.floor((largeur - 24) / 2) : largeur;
     const col = (i: number, d: typeof da) => `
@@ -30,7 +30,7 @@ export function renduComparateur(a: number | null, b: number | null, largeur: nu
         <h3>${esc(c.nom[i])}</h3>
         <p class="surtitre">${esc(nomDep(c.dep[i]))} · ${c.pop[i] != null ? `${entier(c.pop[i])} hab.` : 'population indisponible'}</p>
         <p class="grand">${d.rav == null ? INDISPO : euros(d.rav)}</p>
-        ${cascade(d, { largeur: colW, domaine: dom, couleurRav: toHex(couleurEcart(ecartRef(d.rav))), ref: null })}
+        ${cascade(d, p, { largeur: colW, domaine: dom, couleurRav: toHex(couleurEcart(ecartRef(d.rav))), ref: null })}
       </div>`;
     const diff = da.rav != null && db.rav != null ? db.rav - da.rav : null;
     const verdict = diff == null

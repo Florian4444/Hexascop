@@ -6,7 +6,7 @@ const nf3 = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 3, maximumFr
 
 export const INDISPO = 'donnée indisponible';
 
-export const euros = (v: number | null | undefined) => (v == null ? INDISPO : `${nf0.format(Math.round(v))} €`);
+export const euros = (v: number | null | undefined) => (v == null ? INDISPO : `${nf0.format(Math.round(v) || 0)} €`);
 export const eurosSigne = (v: number | null | undefined) =>
   v == null ? INDISPO : `${v > 0 ? '+' : v < 0 ? '−' : ''}${nf0.format(Math.abs(Math.round(v)))} €`;
 export const eurM2 = (v: number | null | undefined, d = 1) => (v == null ? INDISPO : `${(d === 2 ? nf2 : nf1).format(v)} €/m²`);

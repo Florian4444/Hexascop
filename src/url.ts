@@ -8,7 +8,8 @@ export type Vue =
   | { type: 'aucune' }
   | { type: 'fiche'; code: string }
   | { type: 'comparateur'; a: string | null; b: string | null }
-  | { type: 'classements' };
+  | { type: 'classements' }
+  | { type: 'tableau' };
 
 export interface EtatUrl {
   params: Partial<Params>;
@@ -37,7 +38,7 @@ const CHAMPS: { [K in keyof Params]: Champ } = {
   panierBase: { cle: 'depenses', lire: nombre(0, 10_000), ecrire: String },
   impot: { cle: 'impot', ...choix({ true: 'oui', false: 'non' }), lire: (v) => (v === 'non' ? false : v === 'oui' ? true : undefined) },
 };
-const CLES_VUE = ['commune', 'comparer', 'classements', 'carte'];
+const CLES_VUE = ['commune', 'comparer', 'classements', 'tableau', 'carte'];
 const CODE = /^[0-9AB]{5}$/;
 
 export function lireUrl(): EtatUrl {
@@ -59,6 +60,7 @@ export function lireUrl(): EtatUrl {
     const [a, b] = comparer.split(',').map((x) => (CODE.test(x) ? x : null));
     if (a) vue = { type: 'comparateur', a, b: b ?? null };
   } else if (q.has('classements')) vue = { type: 'classements' };
+  else if (q.has('tableau')) vue = { type: 'tableau' };
   return { params, indicateur, vue };
 }
 
@@ -74,6 +76,7 @@ export function ecrireUrl(params: Params, indicateur: IndicateurId, vue: Vue, no
   if (vue.type === 'fiche') q.set('commune', vue.code);
   else if (vue.type === 'comparateur' && vue.a) q.set('comparer', vue.b ? `${vue.a},${vue.b}` : vue.a);
   else if (vue.type === 'classements') q.set('classements', '');
+  else if (vue.type === 'tableau') q.set('tableau', '');
   const s = q.toString().replace(/=(?=&|$)/g, '').replace(/%2C/g, ',');
   const url = `${location.pathname}${s ? `?${s}` : ''}${location.hash}`;
   if (url === `${location.pathname}${location.search}${location.hash}`) return;

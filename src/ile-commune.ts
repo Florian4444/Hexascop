@@ -1,0 +1,79 @@
+// Île interactive des pages communes : recalcule le budget avec les réglages du visiteur, sans charger la carte.
+// Les réglages sont partagés avec la carte (même clé de stockage local).
+import type { Params } from './calc';
+import { loadMeta, type Meta } from './data';
+import { DEFAUTS } from './commun';
+import { syntheseFiche, sectionsFiche, type ContexteFiche } from './fiche';
+import type { DonneesIle } from './serveur/donnees';
+
+const CLE = 'ccvi-params';
+const brut = document.getElementById('donnees-commune')?.textContent;
+const form = document.getElementById('simulateur') as HTMLFormElement | null;
+if (brut && form) loadMeta().then((meta) => demarrer(JSON.parse(brut) as DonneesIle, meta, form)).catch((e) => {
+  console.error(e);
+  const p = document.createElement('p');
+  p.className = 'note';
+  p.setAttribute('role', 'alert');
+  p.textContent = 'Le simulateur n’a pas pu charger ses données : les valeurs affichées sont celles des réglages par défaut.';
+  form.append(p);
+  form.querySelector('fieldset')!.disabled = true;
+});
+
+function demarrer(d: DonneesIle, meta: Meta, form: HTMLFormElement) {
+  const defauts: Params = { ...DEFAUTS, panierBase: meta.panier.base_par_defaut.valeur_mensuelle_eur };
+  const lus = (() => { try { return JSON.parse(localStorage.getItem(CLE) ?? '{}') as Partial<Params>; } catch { return {}; } })();
+  let params: Params = { ...defauts, ...lus };
+  const resultat = document.getElementById('sim-resultat')!;
+  const sections = document.getElementById('sections')!;
+  const champ = <T extends HTMLInputElement | HTMLSelectElement>(n: string) => form.elements.namedItem(n) as T;
+  const nombre = (n: string, min: number, max: number, defaut: number) => {
+    const v = Number(champ<HTMLInputElement>(n).value.replace(',', '.'));
+    return Number.isFinite(v) && v >= min && v <= max ? v : defaut;
+  };
+
+  const remplir = () => {
+    champ<HTMLInputElement>('salaire').value = String(params.salaire);
+    champ<HTMLSelectElement>('salaireMode').value = params.salaireMode;
+    champ<HTMLSelectElement>('logement').value = params.logement;
+    champ<HTMLInputElement>('surface').value = String(params.surface);
+    champ<HTMLInputElement>('km').value = String(params.km);
+    champ<HTMLSelectElement>('carburant').value = params.carburant;
+    champ<HTMLInputElement>('impot').checked = params.impot;
+    champ<HTMLInputElement>('salaire').disabled = params.salaireMode === 'local';
+  };
+  const lire = (): Params => ({
+    ...params,
+    salaire: nombre('salaire', 0, 50_000, params.salaire),
+    salaireMode: champ<HTMLSelectElement>('salaireMode').value === 'local' ? 'local' : 'perso',
+    logement: champ<HTMLSelectElement>('logement').value === 'mai' ? 'mai' : 'app',
+    surface: nombre('surface', 9, 250, params.surface),
+    km: nombre('km', 0, 4000, params.km),
+    carburant: champ<HTMLSelectElement>('carburant').value === 'e10' ? 'e10' : 'gazole',
+    impot: champ<HTMLInputElement>('impot').checked,
+  });
+  const parDefaut = (p: Params) => (Object.keys(defauts) as (keyof Params)[]).every((k) => p[k] === defauts[k]);
+  const rendre = () => {
+    // L'écart à la référence (commune du Français médian) n'est connu que pour les réglages par défaut.
+    const defaut = parDefaut(params);
+    const ctx: ContexteFiche = { c: d.c, meta, params, dep: () => d.dep ?? undefined, reference: { rav: defaut ? d.reference : null, libelle: '' }, chezMoi: null };
+    resultat.innerHTML = syntheseFiche(0, d.det, ctx, { largeur: Math.max(300, Math.min(resultat.clientWidth || 520, 560)), ecart: defaut });
+    sections.innerHTML = sectionsFiche(0, d.det, ctx, 'h2');
+    document.getElementById('sim-reinit')!.hidden = defaut;
+  };
+
+  remplir();
+  rendre();
+  form.addEventListener('input', () => {
+    params = lire();
+    champ<HTMLInputElement>('salaire').disabled = params.salaireMode === 'local';
+    try { localStorage.setItem(CLE, JSON.stringify({ ...lus, ...params })); } catch { /* stockage indisponible */ }
+    rendre();
+  });
+  form.addEventListener('submit', (e) => e.preventDefault());
+  document.getElementById('sim-reinit')!.addEventListener('click', () => {
+    params = { ...defauts };
+    try { localStorage.setItem(CLE, JSON.stringify({ ...lus, ...params })); } catch { /* stockage indisponible */ }
+    remplir();
+    rendre();
+  });
+}

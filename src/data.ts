@@ -2,7 +2,7 @@
 import { feature } from 'topojson-client';
 import type { FeatureCollection, Geometry } from 'geojson';
 
-const BASE = `${import.meta.env.BASE_URL}data/`;
+const BASE = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}data/`;
 
 export interface Zone {
   libelle: string;
@@ -78,7 +78,7 @@ export interface Communes {
 }
 
 /** Format publié : codes Insee et centroïdes encodés en écarts successifs (voir scripts/build-data.js). */
-type CommunesBrutes = Omit<Communes, 'code'> & { v: number; cs: number[]; groupes?: unknown; champs?: unknown };
+export type CommunesBrutes = Omit<Communes, 'code'> & { v: number; cs: number[]; groupes?: unknown; champs?: unknown };
 
 /**
  * Colonnes publiées à part (scripts/lib/groupes-communes.js) et chargées à la demande : elles ne sont
@@ -94,7 +94,7 @@ export const GROUPES = {
 export type Groupe = keyof typeof GROUPES;
 export const TOUS_GROUPES = Object.keys(GROUPES) as Groupe[];
 
-function decoderCommunes(b: CommunesBrutes): Communes {
+export function decoderCommunes(b: CommunesBrutes): Communes {
   const n = b.cs.length;
   const code = new Array<string>(n);
   let prevDep = '', suf = 0;

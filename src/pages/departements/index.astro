@@ -1,0 +1,38 @@
+---
+// Liste des départements : version texte de la carte, point d'entrée vers toutes les pages communes.
+import Page from '../../layouts/Page.astro';
+import Cellule from '../../composants/Cellule.astro';
+import { donnees, detailDep, urlDepartement } from '../../serveur/donnees';
+import { euros, eurM2, entier } from '../../format';
+
+const { deps, params, c } = donnees();
+const racine = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const lignes = deps.map((d) => ({ d, rav: detailDep(d.code)?.rav ?? null }));
+---
+<Page titre="Coût de la vie par département et par commune · Hexascop"
+  description={`Reste à vivre, loyers et salaires dans les ${deps.length} départements français, avec une page pour chacune des ${entier(c.code.length)} communes. Données publiques.`}
+  chemin="departements/" ariane={[{ nom: 'Hexascop', chemin: '' }, { nom: 'Départements' }]}>
+  <h1>Coût de la vie par département</h1>
+  <p class="chapo">Les valeurs de la carte, en tableau : chaque département mène à la liste de ses communes, et chaque commune à sa fiche complète.</p>
+  <section class="bloc" aria-labelledby="deps-titre">
+    <h2 id="deps-titre" class="visuel-masque">Tableau des départements</h2>
+    <div class="tableau-defile">
+      <table class="liste" data-triable>
+        <caption>Reste à vivre avec {euros(params.salaire)} net, un appartement de {params.surface} m² en location aux loyers moyens du département, sans voiture, impôt déduit. Cliquez un en-tête pour trier.</caption>
+        <thead><tr><th scope="col" aria-sort="ascending">Département</th><th scope="col">Communes</th><th scope="col">Habitants</th><th scope="col">Reste à vivre</th><th scope="col">Loyer T1-T2</th><th scope="col">Salaire moyen</th></tr></thead>
+        <tbody>
+          {lignes.map(({ d, rav }) => (
+            <tr>
+              <th scope="row"><a href={`${racine}${urlDepartement(d.code)}`}>{d.nom} ({d.code})</a></th>
+              <Cellule v={d.n} texte={entier(d.n)} />
+              <Cellule v={d.pop} texte={entier(d.pop)} />
+              <Cellule v={rav} texte={euros(rav)} />
+              <Cellule v={d.loyer.app12} texte={eurM2(d.loyer.app12)} />
+              <Cellule v={d.salaire} texte={euros(d.salaire)} />
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</Page>

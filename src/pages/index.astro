@@ -1,36 +1,41 @@
+---
+// Page d'accueil : la carte interactive (code de src/main.ts).
+import Tete from '../composants/Tete.astro';
+const racine = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const site = new URL(racine, Astro.site).href;
+const jsonld = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'Hexascop',
+  alternateName: 'Combien coûte la vie ici ?',
+  url: site,
+  inLanguage: 'fr-FR',
+  description: 'Reste à vivre après impôt, loyer, carburant et dépenses courantes dans les communes françaises, d’après les données publiques.',
+};
+---
 <!doctype html>
 <html lang="fr">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0a1428" />
-    <meta name="description" content="Hexascop : avec votre salaire, combien vous reste-t-il une fois payés le loyer, le carburant, l’impôt et les courses ? Carte des 34 917 communes françaises, données publiques." />
-    <title>Hexascop · Combien coûte la vie ici ?</title>
-    <link rel="canonical" href="https://florian4444.github.io/Hexascop/" />
-    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="./icone-180.png" />
-    <link rel="manifest" href="./manifest.webmanifest" />
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Hexascop" />
-    <meta property="og:locale" content="fr_FR" />
-    <meta property="og:title" content="Hexascop · Combien coûte la vie ici ?" />
-    <meta property="og:description" content="Avec votre salaire, combien vous reste-t-il chaque mois, commune par commune ? Loyers, carburant, impôt et dépenses courantes, d’après les données publiques." />
-    <meta property="og:url" content="https://florian4444.github.io/Hexascop/" />
-    <meta property="og:image" content="https://florian4444.github.io/Hexascop/og.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <Tete
+      titre="Hexascop · Combien coûte la vie ici ?"
+      description="Hexascop : avec votre salaire, combien vous reste-t-il une fois payés le loyer, le carburant, l’impôt et les courses ? Carte des 34 917 communes françaises, données publiques."
+      chemin=""
+      jsonld={jsonld}
+    />
     <!-- Requêtes du premier affichage lancées en même temps que le JS. -->
     <link rel="preconnect" href="https://tiles.basemaps.cartocdn.com" crossorigin />
     <link rel="preload" href="https://basemaps.cartocdn.com/gl/dark-matter-nolabels-gl-style/style.json" as="fetch" crossorigin />
     <link rel="preload" href="https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json" as="fetch" crossorigin />
-    <link rel="preload" href="./data/meta.json" as="fetch" crossorigin />
-    <link rel="preload" href="./data/departements.json" as="fetch" crossorigin />
-    <link rel="preload" href="./data/geo/departements.json" as="fetch" crossorigin />
+    <link rel="preload" href={`${racine}data/meta.json`} as="fetch" crossorigin />
+    <link rel="preload" href={`${racine}data/departements.json`} as="fetch" crossorigin />
+    <link rel="preload" href={`${racine}data/geo/departements.json`} as="fetch" crossorigin />
   </head>
   <body>
     <div id="app">
       <header class="masthead">
+        <a class="evitement" href="#recherche">Aller à la recherche</a>
+        <a class="evitement" href={`${racine}departements/`}>Version texte de la carte : tableaux par département</a>
+        <p id="carte-aide" class="visuel-masque">Carte interactive : flèches pour se déplacer, plus et moins pour zoomer. Les mêmes valeurs sont lisibles en texte avec le bouton Tableau, les fiches communes et les pages départements.</p>
         <p class="kicker">Hexascop · Coût de la vie</p>
         <h1>Combien coûte la vie ici&nbsp;?</h1>
         <p class="dek" id="dek">Avec le même salaire, on ne vit pas de la même façon partout. La carte montre ce qu’il vous reste chaque mois, une fois payés l’impôt sur le revenu, le loyer, le carburant et le reste des dépenses courantes.</p>
@@ -43,15 +48,17 @@
           <div class="outils-ligne">
             <label class="visuel-masque" for="indicateur">Indicateur affiché sur la carte</label>
             <select id="indicateur"></select>
+            <button type="button" class="bouton" id="btn-tableau">Tableau</button>
             <button type="button" class="bouton" id="btn-classements">Classements</button>
             <button type="button" class="bouton" id="btn-methode">Méthode</button>
           </div>
         </div>
       </header>
 
-      <main id="carte" class="carte" aria-label="Carte du reste à vivre par commune"></main>
+      <main id="carte" class="carte" aria-label="Carte du reste à vivre par commune" aria-describedby="carte-aide"></main>
 
-      <section class="panneau" id="panneau" aria-label="Vos paramètres">
+      <section class="panneau" id="panneau" aria-labelledby="panneau-titre">
+        <h2 id="panneau-titre" class="visuel-masque">Vos paramètres</h2>
         <button class="panneau-poignee" id="poignee" aria-expanded="true" aria-controls="reglages">
           <span class="resume" id="resume"></span>
           <span class="chevron" aria-hidden="true"></span>
@@ -71,12 +78,12 @@
       </dialog>
       <div class="infobulle" id="infobulle" role="status" aria-live="polite" hidden></div>
       <nav class="outremer" id="outremer" aria-label="Aller en outre-mer"></nav>
-      <div class="chargement" id="chargement">Chargement des données…</div>
+      <div class="chargement" id="chargement" role="status">Chargement des données…</div>
 
       <footer class="credits">
-        Loyers : <cite>Estimations ANIL, à partir des données du Groupe SeLoger et de leboncoin</cite> · Prix de vente DVF (DGFiP, Etalab) · Revenus Filosofi et écarts de prix Insee · Carburants : prix-carburants.gouv.fr · Fiscalité : REI (DGFiP) · <button type="button" class="lien" id="lien-methode">Méthode et sources</button>
+        <a href={`${racine}departements/`}>Toutes les communes</a> · Loyers : <cite>Estimations ANIL, à partir des données du Groupe SeLoger et de leboncoin</cite> · Prix de vente DVF (DGFiP, Etalab) · Revenus Filosofi et écarts de prix Insee · Carburants : prix-carburants.gouv.fr · Fiscalité : REI (DGFiP) · <button type="button" class="lien" id="lien-methode">Méthode et sources</button>
       </footer>
     </div>
-    <script type="module" src="/src/main.ts"></script>
+        <script>import '../main';</script>
   </body>
 </html>

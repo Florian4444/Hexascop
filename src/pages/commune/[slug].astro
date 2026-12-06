@@ -1,0 +1,98 @@
+---
+// Page statique d'une commune : la fiche complète, lisible sans la carte ni JavaScript.
+import Page from '../../layouts/Page.astro';
+import { donnees, detail, donneesIle, rav, urlCommune, urlDepartement, voisines, distanceKm } from '../../serveur/donnees';
+import { calcCommune } from '../../calc';
+import { syntheseFiche, sectionsFiche } from '../../fiche';
+import { cheminCommune, compact } from '../../commun';
+import { euros, eurM2, entier } from '../../format';
+
+export function getStaticPaths() {
+  const { c } = donnees();
+  return c.code.map((code, i) => ({ params: { slug: cheminCommune(c.nom[i], code).slice('commune/'.length, -1) }, props: { i } }));
+}
+
+const { i } = Astro.props as { i: number };
+const b = donnees();
+const { c, meta, params, ctx } = b;
+const racine = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const code = c.code[i];
+const nom = c.nom[i];
+const dep = b.depByCode.get(c.dep[i]);
+const depLib = dep ? `${dep.nom} (${dep.code})` : c.dep[i];
+const det = detail(c.dep[i], code);
+const d = calcCommune(i, c, dep, meta, params);
+const hypothese = `un salaire net de ${euros(params.salaire)} par mois, une personne seule locataire d’un appartement de ${params.surface} m², sans voiture`;
+const loyer = c.la12[i];
+const prixApp = c.pa[i];
+
+const morceaux = [
+  d.rav != null ? `il resterait environ ${euros(d.rav)} par mois avec ${euros(params.salaire)} net, après impôt, loyer d’un ${params.surface} m² et dépenses courantes` : null,
+  loyer != null ? `loyer d’annonce d’un T1-T2 : ${eurM2(loyer)} charges comprises` : null,
+  prixApp != null ? `appartements vendus ${entier(prixApp)} €/m² (médiane)` : null,
+].filter(Boolean);
+const description = `${nom} (${dep ? `${dep.nom}, ${dep.code}` : c.dep[i]}) : ${morceaux.length ? morceaux.join(' ; ') : 'loyers, prix de l’immobilier, revenus et règles du marché locatif'}. Données publiques, commune par commune.`;
+const titre = `${nom} (${c.dep[i]}) : coût de la vie, loyer et reste à vivre · Hexascop`;
+const chemin = urlCommune(i);
+const proches = voisines(i, 8);
+const ile = JSON.stringify(donneesIle(i)).replace(/</g, '\\u003c');
+const site = new URL(racine, Astro.site).href;
+const jsonld = [{
+  '@context': 'https://schema.org', '@type': 'WebPage', url: `${site}${chemin}`, inLanguage: 'fr-FR', dateModified: meta.genere_le,
+  about: {
+    '@type': 'City', name: nom,
+    identifier: { '@type': 'PropertyValue', propertyID: 'Code officiel géographique (Insee)', value: code },
+    ...(c.x[i] != null && c.y[i] != null ? { geo: { '@type': 'GeoCoordinates', latitude: c.y[i], longitude: c.x[i] } } : {}),
+    ...(dep ? { containedInPlace: { '@type': 'AdministrativeArea', name: dep.nom, url: `${site}${urlDepartement(dep.code)}` } } : {}),
+  },
+}];
+---
+<Page titre={titre} description={description} chemin={chemin} jsonld={jsonld}
+  ariane={[{ nom: 'Hexascop', chemin: '' }, { nom: 'Départements', chemin: 'departements/' }, { nom: depLib, chemin: urlDepartement(c.dep[i]) }, { nom }]}>
+  <p class="surtitre">{depLib} · {c.pop[i] != null ? `${entier(c.pop[i])} habitants` : 'population indisponible'} · code Insee {code}</p>
+  <h1>Coût de la vie à {nom}</h1>
+  <p class="chapo">
+    {d.rav != null
+      ? <Fragment>Avec {hypothese}, il resterait environ <strong>{euros(d.rav)}</strong> par mois à {nom}, une fois payés l’impôt sur le revenu, le loyer et les dépenses courantes.</Fragment>
+      : <Fragment>Le reste à vivre n’est pas calculable à {nom} : {d.manque.map((m) => (m === 'loyer' ? 'estimation de loyer' : m === 'carburant' ? 'prix du carburant' : m === 'salaire' ? 'salaire' : 'niveau de prix')).join(', ')} indisponible.</Fragment>}
+  </p>
+
+  <section class="simulateur" aria-labelledby="sim-titre">
+    <h2 id="sim-titre">Votre budget à {nom}</h2>
+    <form id="simulateur" autocomplete="off">
+      <fieldset class="sim-champs">
+        <legend class="visuel-masque">Vos réglages</legend>
+        <label>Salaire net mensuel (€)<input name="salaire" type="number" inputmode="numeric" min="0" max="50000" step="50" value={params.salaire} /></label>
+        <label>Salaire pris en compte<select name="salaireMode"><option value="perso">Le mien</option><option value="local">Salaire moyen local</option></select></label>
+        <label>Logement<select name="logement"><option value="app">Appartement</option><option value="mai">Maison</option></select></label>
+        <label>Surface (m²)<input name="surface" type="number" inputmode="numeric" min="9" max="250" step="1" value={params.surface} /></label>
+        <label>Km en voiture par mois<input name="km" type="number" inputmode="numeric" min="0" max="4000" step="50" value={params.km} /></label>
+        <label>Carburant<select name="carburant"><option value="gazole">Gazole</option><option value="e10">SP95-E10</option></select></label>
+        <label class="case"><input name="impot" type="checkbox" checked={params.impot} /> Déduire l’impôt sur le revenu</label>
+      </fieldset>
+      <p class="sim-hypotheses">Personne seule, locataire ; dépenses courantes de base {euros(params.panierBase)} par mois, ajustées au niveau des prix de la zone. <button type="button" class="bouton petit" id="sim-reinit" hidden>Réglages par défaut</button></p>
+    </form>
+    <div id="sim-resultat" aria-live="polite" set:html={compact(syntheseFiche(i, det, ctx, { largeur: 520 }))} />
+    <p class="carte-cta">
+      <a class="bouton" href={`${racine}?commune=${code}`}>Voir {nom} sur la carte</a>
+      <a class="bouton" href={`${racine}?comparer=${code}`}>Comparer avec une autre commune</a>
+    </p>
+  </section>
+
+  <div id="sections" set:html={compact(sectionsFiche(i, det, ctx, 'h2'))} />
+
+  {proches.length > 0 && (
+    <section class="bloc" aria-labelledby="proches-titre">
+      <h2 id="proches-titre">Communes proches</h2>
+      <ul class="voisines">
+        {proches.map((k) => (
+          <li><a href={`${racine}${urlCommune(k)}`}>{c.nom[k]}<span class="info">{distanceKm(i, k) != null ? `${Math.max(1, Math.round(distanceKm(i, k)!))} km · ` : ''}reste à vivre {rav(k) != null ? euros(rav(k)) : 'donnée indisponible'}</span></a></li>
+        ))}
+      </ul>
+      <p class="note">Reste à vivre avec les réglages par défaut ci-dessus. <a href={`${racine}${urlDepartement(c.dep[i])}`}>Toutes les communes du département {dep ? `(${dep.nom})` : ''}</a>.</p>
+    </section>
+  )}
+
+  <script type="application/json" id="donnees-commune" set:html={ile} />
+  <script>import '../../ile-commune';</script>
+</Page>
