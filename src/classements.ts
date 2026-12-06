@@ -1,8 +1,10 @@
-// Classements des communes, filtrables par taille.
+// Classements des communes, filtrables par région, département et taille ; export CSV de la liste complète.
 import { etat, esc, nomDep, type IndicateurId } from './etat';
 import { INDICATEURS, optionsIndicateurs } from './indicateurs';
 import { fragilite } from './calc';
 import { entier } from './format';
+import { REGIONS_TRIEES, nomRegion } from './regions';
+import { csv, nomFichier, texteReglages, NOTES_SOURCES, type Cellule } from './export';
 
 export const TAILLES: [string, number, number][] = [
   ['Toutes', 0, Infinity],
@@ -12,7 +14,7 @@ export const TAILLES: [string, number, number][] = [
   ['Plus de 100 000', 100000, Infinity],
 ];
 
-export const optionsClassement = { indicateur: 'rav' as IndicateurId, ordre: 'haut' as 'haut' | 'bas', taille: 0, sansFragiles: false };
+export const optionsClassement = { indicateur: 'rav' as IndicateurId, ordre: 'haut' as 'haut' | 'bas', taille: 0, sansFragiles: false, region: '', dep: '', nombre: 30 };
 
 const LIB_ORDRE: Record<IndicateurId, [string, string]> = {
   rav: ['Où il reste le plus', 'Où il reste le moins'],
@@ -42,17 +44,22 @@ const LIB_ORDRE: Record<IndicateurId, [string, string]> = {
   transports: ['Le plus d’actifs en transports en commun', 'Le moins d’actifs en transports en commun'],
 };
 
-export function renduClassements(): string {
+interface LigneClassement { i: number; v: number; f: number }
+
+/** Communes classées selon les options courantes, et décompte des communes écartées. */
+function classer() {
   const c = etat.communes!;
   const o = optionsClassement;
   const ind = INDICATEURS[o.indicateur];
   const [, pmin, pmax] = TAILLES[o.taille];
-  const lignes: { i: number; v: number; f: number }[] = [];
-  let dansTaille = 0, sansDonnee = 0, fragilesExclues = 0;
+  const lignes: LigneClassement[] = [];
+  let dansFiltre = 0, sansDonnee = 0, fragilesExclues = 0;
   for (let i = 0; i < c.code.length; i++) {
+    if (o.dep && c.dep[i] !== o.dep) continue;
+    if (o.region && etat.depByCode.get(c.dep[i])?.reg !== o.region) continue;
     const pop = c.pop[i];
     if (o.taille && (pop == null || pop < pmin || pop >= pmax)) continue;
-    dansTaille++;
+    dansFiltre++;
     // Salaires : seules les communes publiées sont classées (pas la valeur de repli de l'intercommunalité).
     const v = o.indicateur === 'salaire' ? c.sal[i] : ind.commune(i);
     if (v == null) { sansDonnee++; continue; }
@@ -61,11 +68,29 @@ export function renduClassements(): string {
     lignes.push({ i, v, f });
   }
   lignes.sort((a, b) => (o.ordre === 'haut' ? b.v - a.v : a.v - b.v));
-  const top = lignes.slice(0, 30);
+  return { lignes, dansFiltre, sansDonnee, fragilesExclues };
+}
+
+/** Zone géographique choisie, en clair. */
+function zone(): string {
+  const o = optionsClassement;
+  if (o.dep) return nomDep(o.dep);
+  if (o.region) return nomRegion(o.region);
+  return 'France';
+}
+
+export function renduClassements(): string {
+  const c = etat.communes!;
+  const o = optionsClassement;
+  const ind = INDICATEURS[o.indicateur];
+  const { lignes, dansFiltre, sansDonnee, fragilesExclues } = classer();
+  const top = lignes.slice(0, o.nombre);
   const vmax = Math.max(...top.map((l) => Math.abs(l.v)), 1);
   const peutFragile = o.indicateur === 'rav' || o.indicateur === 'loyer';
+  const deps = etat.deps.filter((d) => !o.region || d.reg === o.region).sort((a, b) => a.code.localeCompare(b.code));
+  const filtre = o.dep || o.region || o.taille;
 
-  return `<header class="fiche-tete"><p class="surtitre">Classements</p><h2 id="tiroir-titre" tabindex="-1">${LIB_ORDRE[o.indicateur][o.ordre === 'haut' ? 0 : 1]}</h2></header>
+  return `<header class="fiche-tete"><p class="surtitre">Classements · ${esc(zone())}</p><h2 id="tiroir-titre" tabindex="-1">${LIB_ORDRE[o.indicateur][o.ordre === 'haut' ? 0 : 1]}</h2></header>
   <div class="cls-options">
     <label class="champ"><span class="etiquette">Indicateur</span>
       <select data-opt="indicateur">${optionsIndicateurs(o.indicateur)}</select></label>
@@ -73,12 +98,19 @@ export function renduClassements(): string {
       <button type="button" data-valeur="haut" aria-pressed="${o.ordre === 'haut'}">${LIB_ORDRE[o.indicateur][0]}</button>
       <button type="button" data-valeur="bas" aria-pressed="${o.ordre === 'bas'}">${LIB_ORDRE[o.indicateur][1]}</button>
     </div>
+    <div class="cls-zone">
+      <label class="champ"><span class="etiquette">Région</span>
+        <select data-opt="region"><option value="">Toutes</option>${REGIONS_TRIEES.map(([k, n]) => `<option value="${k}" ${k === o.region ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <label class="champ"><span class="etiquette">Département</span>
+        <select data-opt="dep"><option value="">Tous</option>${deps.map((d) => `<option value="${d.code}" ${d.code === o.dep ? 'selected' : ''}>${d.code} · ${esc(d.nom)}</option>`).join('')}</select></label>
+    </div>
     <div class="puces" role="group" aria-label="Taille de commune" data-opt="taille">
       ${TAILLES.map(([l], k) => `<button type="button" data-valeur="${k}" aria-pressed="${k === o.taille}">${l}</button>`).join('')}
     </div>
     ${peutFragile ? `<label class="case"><input type="checkbox" data-opt="sansFragiles" ${o.sansFragiles ? 'checked' : ''}> Exclure les estimations de loyer fragiles</label>` : ''}
   </div>
   <p class="note">${ind.libelle()}.</p>
+  ${top.length ? '' : '<p class="note">Aucune commune ne correspond à ces critères.</p>'}
   <ol class="classement">
     ${top.map((l, k) => `<li><button type="button" data-i="${l.i}">
       <span class="rang">${k + 1}</span>
@@ -87,5 +119,31 @@ export function renduClassements(): string {
       <span class="jauge" aria-hidden="true"><span style="width:${(Math.max(0, l.v) / vmax) * 100}%"></span></span>
     </button></li>`).join('')}
   </ol>
-  <p class="note">${entier(lignes.length)} communes classées sur ${entier(dansTaille)}${o.taille ? ' de cette taille' : ''}${sansDonnee ? ` · ${entier(sansDonnee)} sans donnée (non classées)` : ''}${fragilesExclues ? ` · ${entier(fragilesExclues)} estimations fragiles exclues` : ''}. Les arrondissements de Paris, Lyon et Marseille sont classés comme des communes.</p>`;
+  <div class="actions-export">
+    ${lignes.length > top.length ? `<button type="button" class="bouton petit" data-action="plus">Afficher ${entier(Math.min(100, lignes.length - top.length))} de plus</button>` : ''}
+    ${lignes.length ? `<button type="button" class="bouton petit" data-action="export-csv">Télécharger les ${entier(lignes.length)} communes (CSV)</button>` : ''}
+    <span class="note" role="status" id="cls-statut"></span>
+  </div>
+  <p class="note">${entier(lignes.length)} communes classées sur ${entier(dansFiltre)}${filtre ? ' correspondant aux filtres' : ''}${sansDonnee ? ` · ${entier(sansDonnee)} sans donnée (non classées)` : ''}${fragilesExclues ? ` · ${entier(fragilesExclues)} estimations fragiles exclues` : ''}. Les arrondissements de Paris, Lyon et Marseille sont classés comme des communes.</p>`;
+}
+
+/** Liste complète du classement courant au format CSV. */
+export function csvClassement(): { nom: string; contenu: string } {
+  const c = etat.communes!;
+  const o = optionsClassement;
+  const ind = INDICATEURS[o.indicateur];
+  const { lignes } = classer();
+  const peutFragile = o.indicateur === 'rav' || o.indicateur === 'loyer';
+  const t: Cellule[][] = [
+    ['Rang', 'Commune', 'Code commune (Insee)', 'Département', 'Région', 'Habitants', `${ind.court} (${ind.unite})`, ...(peutFragile ? ['Estimation de loyer fragile'] : [])],
+    ...lignes.map((l, k) => [k + 1, c.nom[l.i], c.code[l.i], nomDep(c.dep[l.i]), nomRegion(etat.depByCode.get(c.dep[l.i])?.reg), c.pop[l.i], l.v, ...(peutFragile ? [!!l.f] : [])]),
+  ];
+  const taille = o.taille ? `, ${TAILLES[o.taille][0].toLowerCase()}` : '';
+  return {
+    nom: `hexascop-classement-${nomFichier(ind.court)}-${nomFichier(zone())}.csv`,
+    contenu: csv(t, [
+      `${LIB_ORDRE[o.indicateur][o.ordre === 'haut' ? 0 : 1]} : ${ind.libelle()} ; ${zone()}${taille}${o.sansFragiles && peutFragile ? ', estimations fragiles exclues' : ''}.`,
+      texteReglages(etat.params), ...NOTES_SOURCES, `Généré depuis Hexascop le ${new Date().toLocaleDateString('fr-FR')}.`,
+    ]),
+  };
 }

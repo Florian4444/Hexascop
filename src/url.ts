@@ -7,14 +7,19 @@ import { INDICATEURS } from './indicateurs';
 export type Vue =
   | { type: 'aucune' }
   | { type: 'fiche'; code: string }
-  | { type: 'comparateur'; a: string | null; b: string | null }
+  | { type: 'comparateur'; codes: string[] }
   | { type: 'classements' }
+  | { type: 'trouver' }
   | { type: 'tableau' };
 
 export interface EtatUrl {
   params: Partial<Params>;
   indicateur: IndicateurId | null;
   vue: Vue;
+  /** Critères de « Trouver ma commune » (texte compact, lu par filtres.ts). */
+  filtre: string | null;
+  /** Niveau imposé de la carte. */
+  niveau: 'auto' | 'region' | 'departement' | 'epci';
 }
 
 type Champ = { cle: string; lire: (v: string) => unknown; ecrire: (v: any) => string };
@@ -43,7 +48,8 @@ const CHAMPS: { [K in keyof Params]: Champ } = {
   duree: { cle: 'duree', lire: (v) => { const n = nombre(5, 25)(v) as number | undefined; return n == null ? undefined : Math.round(n); }, ecrire: String },
   impot: { cle: 'impot', ...choix({ true: 'oui', false: 'non' }), lire: (v) => (v === 'non' ? false : v === 'oui' ? true : undefined) },
 };
-const CLES_VUE = ['commune', 'comparer', 'classements', 'tableau', 'carte'];
+const CLES_VUE = ['commune', 'comparer', 'classements', 'tableau', 'trouver', 'filtre', 'niveau', 'carte'];
+const NIVEAUX = ['region', 'departement', 'epci'] as const;
 const CODE = /^[0-9AB]{5}$/;
 
 export function lireUrl(): EtatUrl {
@@ -62,15 +68,17 @@ export function lireUrl(): EtatUrl {
   const comparer = q.get('comparer');
   if (commune && CODE.test(commune)) vue = { type: 'fiche', code: commune };
   else if (comparer != null) {
-    const [a, b] = comparer.split(',').map((x) => (CODE.test(x) ? x : null));
-    if (a) vue = { type: 'comparateur', a, b: b ?? null };
+    const codes = [...new Set(comparer.split(',').filter((x) => CODE.test(x)))].slice(0, 4);
+    if (codes.length) vue = { type: 'comparateur', codes };
   } else if (q.has('classements')) vue = { type: 'classements' };
   else if (q.has('tableau')) vue = { type: 'tableau' };
-  return { params, indicateur, vue };
+  else if (q.has('trouver')) vue = { type: 'trouver' };
+  const n = q.get('niveau');
+  return { params, indicateur, vue, filtre: q.get('filtre'), niveau: NIVEAUX.find((x) => x === n) ?? 'auto' };
 }
 
 /** Met l'adresse à jour ; `nouvelleEntree` crée une étape d'historique (ouverture ou fermeture d'un panneau). */
-export function ecrireUrl(params: Params, indicateur: IndicateurId, vue: Vue, nouvelleEntree: boolean) {
+export function ecrireUrl(params: Params, indicateur: IndicateurId, vue: Vue, nouvelleEntree: boolean, filtre = '', niveau = 'auto') {
   const q = new URLSearchParams(location.search);
   for (const ch of Object.values(CHAMPS)) q.delete(ch.cle);
   for (const k of CLES_VUE) q.delete(k);
@@ -79,10 +87,13 @@ export function ecrireUrl(params: Params, indicateur: IndicateurId, vue: Vue, no
   }
   if (indicateur !== 'rav') q.set('carte', indicateur);
   if (vue.type === 'fiche') q.set('commune', vue.code);
-  else if (vue.type === 'comparateur' && vue.a) q.set('comparer', vue.b ? `${vue.a},${vue.b}` : vue.a);
+  else if (vue.type === 'comparateur' && vue.codes.length) q.set('comparer', vue.codes.join(','));
   else if (vue.type === 'classements') q.set('classements', '');
   else if (vue.type === 'tableau') q.set('tableau', '');
-  const s = q.toString().replace(/=(?=&|$)/g, '').replace(/%2C/g, ',');
+  else if (vue.type === 'trouver') q.set('trouver', '');
+  if (filtre) q.set('filtre', filtre);
+  if (niveau !== 'auto') q.set('niveau', niveau);
+  const s = q.toString().replace(/=(?=&|$)/g, '').replace(/%2C/g, ',').replace(/%3A/g, ':');
   const url = `${location.pathname}${s ? `?${s}` : ''}${location.hash}`;
   if (url === `${location.pathname}${location.search}${location.hash}`) return;
   if (nouvelleEntree) history.pushState(null, '', url);

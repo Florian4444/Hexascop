@@ -41,7 +41,7 @@ describe('point le plus proche', () => {
 });
 
 describe('gares non couvertes par les horaires publiés', () => {
-  it('signale la Corse et l’outre-mer, plus l’Île-de-France (RER et Transilien d’IDFM)', () => {
+  it('signale la Corse et l’outre-mer, pas l’Île-de-France (couverte par les horaires IDFM)', () => {
     expect(raisonSansGare('2A')).toMatch(/Corse/);
     expect(raisonSansGare('974')).toMatch(/outre-mer/);
     for (const dep of ['75', '77', '78', '91', '92', '93', '94', '95']) expect(raisonSansGare(dep)).toBeNull();

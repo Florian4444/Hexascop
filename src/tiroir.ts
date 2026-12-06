@@ -3,18 +3,24 @@ import { chargerGroupes, groupesPresents, loadDetail, TOUS_GROUPES, type DetailC
 import { etat, contexteFiche } from './etat';
 import { brancherRecherche } from './recherche';
 import { renduFiche } from './fiche';
-import { renduComparateur } from './comparateur';
-import { renduClassements, optionsClassement } from './classements';
+import { activerOnglets } from './onglets';
+import { renduComparateur, csvComparateur, MAX_COMPARES } from './comparateur';
+import { telecharger } from './export';
+import { renduClassements, optionsClassement, csvClassement } from './classements';
 import { renduTableau } from './tableau';
+import { renduTrouver, csvTrouver, optionsTrouver } from './trouver';
+import { filtres } from './filtres';
+import { majFiltres } from './maj';
 import { $ } from './dom';
-import { carte, margesCarte, depBbox } from './vue-carte';
+import { carte, margesCarte, depBbox, cadrerUnite } from './vue-carte';
 import { definirChezMoi } from './reglages';
 import { synchroniserUrl } from './adresse';
 
 // ——— Tiroir : fiche, comparateur, classements ———
-export type ContenuTiroir = { type: 'fiche'; i: number } | { type: 'comparateur'; a: number | null; b: number | null } | { type: 'classements' } | { type: 'tableau' };
+export type ContenuTiroir = { type: 'fiche'; i: number } | { type: 'comparateur'; liste: number[] } | { type: 'classements' } | { type: 'tableau' } | { type: 'trouver' };
 export let tiroir: ContenuTiroir | null = null;
 let jetonFiche = 0;
+let detailsCompares: (DetailCommune | null)[] = [];
 
 /** Sur mobile, le tiroir s'ouvre à mi-hauteur (la commune reste visible au-dessus) et se déplie par sa poignée. */
 let tiroirDeplie = false;
@@ -75,31 +81,45 @@ export async function rafraichirTiroir(focus = false) {
     const jeton = ++jetonFiche;
     const dep = etat.communes.dep[i];
     zone.innerHTML = renduFiche(i, null, contexteFiche());
+    activerOnglets(zone);
     const det = await loadDetail(dep).catch(() => null);
     if (jeton !== jetonFiche || !tiroir || tiroir.type !== 'fiche') return;
     zone.innerHTML = renduFiche(i, det?.[etat.communes.code[i]] ?? null, contexteFiche());
+    activerOnglets(zone);
     carte.setSelection([etat.communes.code[i]]);
   } else if (tiroir.type === 'comparateur') {
     const t = tiroir;
     const c = etat.communes;
     const jeton = ++jetonFiche;
-    const det = await Promise.all([t.a, t.b].map((i) => (i == null ? null
-      : loadDetail(c.dep[i]).then((d) => d[c.code[i]] ?? null).catch(() => null)))) as [DetailCommune | null, DetailCommune | null];
+    const det = await Promise.all(t.liste.map((i) => loadDetail(c.dep[i]).then((d) => d[c.code[i]] ?? null).catch(() => null)));
     if (jeton !== jetonFiche || tiroir !== t) return;
-    zone.innerHTML = renduComparateur(t.a, t.b, largeurTiroir(), det);
-    brancherRecherche($<HTMLInputElement>('cmp-a'), $('cmp-a-liste'), (i) => { t.a = i; rafraichirTiroir(); synchroniserUrl(); });
-    brancherRecherche($<HTMLInputElement>('cmp-b'), $('cmp-b-liste'), (i) => { t.b = i; rafraichirTiroir(); synchroniserUrl(); });
-    carte.setSelection([t.a, t.b].filter((x): x is number => x != null).map((x) => etat.communes!.code[x]));
-    if (focus && t.b == null) $<HTMLInputElement>('cmp-b').focus();
+    detailsCompares = det;
+    zone.innerHTML = renduComparateur(t.liste, largeurTiroir(), det);
+    const ajout = document.getElementById('cmp-ajout') as HTMLInputElement | null;
+    if (ajout) brancherRecherche(ajout, $('cmp-ajout-liste'), (i) => {
+      if (!t.liste.includes(i) && t.liste.length < MAX_COMPARES) t.liste.push(i);
+      rafraichirTiroir().then(() => (t.liste.length < MAX_COMPARES ? document.getElementById('cmp-ajout') : $('tiroir-titre'))?.focus());
+      synchroniserUrl();
+    });
+    carte.setSelection(t.liste.map((x) => c.code[x]));
+    if (focus && t.liste.length < 2) ajout?.focus();
   } else if (tiroir.type === 'tableau') {
     zone.innerHTML = renduTableau();
+    carte.setSelection([]);
+  } else if (tiroir.type === 'trouver') {
+    zone.innerHTML = renduTrouver();
     carte.setSelection([]);
   } else {
     zone.innerHTML = renduClassements();
     carte.setSelection([]);
   }
   zone.parentElement!.scrollTop = focus ? 0 : scroll;
-  if (focus && !(tiroir.type === 'comparateur' && tiroir.b == null)) ($('tiroir-titre') as HTMLElement | null)?.focus({ preventScroll: true });
+  if (focus && !(tiroir.type === 'comparateur' && tiroir.liste.length < 2)) ($('tiroir-titre') as HTMLElement | null)?.focus({ preventScroll: true });
+}
+
+/** Après un nouveau rendu du panneau, rend le focus au contrôle équivalent. */
+function refocaliser(sel: string) {
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(`#tiroir-contenu ${sel}`)?.focus());
 }
 
 export function ouvrirFiche(i: number, voler: boolean) {
@@ -136,33 +156,95 @@ export function brancherTiroir() {
       if (action === 'chezmoi') definirChezMoi(etat.chezMoi?.code === c.code[i] ? null : { code: c.code[i], nom: c.nom[i] });
       if (action === 'comparer') {
         const cm = etat.chezMoi ? etat.idx.get(etat.chezMoi.code) ?? null : null;
-        ouvrirTiroir({ type: 'comparateur', a: cm != null && cm !== i ? cm : i, b: cm != null && cm !== i ? i : null });
+        ouvrirTiroir({ type: 'comparateur', liste: cm != null && cm !== i ? [cm, i] : [i] });
       }
     } else if (tiroir?.type === 'comparateur') {
-      if (action === 'inverser') { [tiroir.a, tiroir.b] = [tiroir.b, tiroir.a]; rafraichirTiroir(); synchroniserUrl(); }
+      const t = tiroir;
+      const k = Number((e.target as HTMLElement).closest<HTMLElement>('[data-k]')?.dataset.k);
+      if (action === 'retirer') {
+        t.liste.splice(k, 1);
+        rafraichirTiroir().then(() => $('tiroir-titre').focus());
+        synchroniserUrl();
+      } else if (action === 'reference') {
+        t.liste.unshift(...t.liste.splice(k, 1));
+        rafraichirTiroir().then(() => $('tiroir-titre').focus());
+        synchroniserUrl();
+      } else if (action === 'export-csv') {
+        const f = csvComparateur(t.liste, detailsCompares);
+        telecharger(f.nom, f.contenu);
+        $('cmp-statut').textContent = 'Tableau téléchargé.';
+      } else if (action === 'copier-lien') {
+        navigator.clipboard?.writeText(location.href).then(
+          () => { $('cmp-statut').textContent = 'Lien copié.'; },
+          () => { $('cmp-statut').textContent = `Copie impossible : ${location.href}`; });
+      }
     } else if (tiroir?.type === 'tableau') {
-      const b = t.closest('button[data-i], button[data-dep]') as HTMLElement | null;
+      const b = t.closest('button[data-i], button[data-dep], button[data-code]') as HTMLElement | null;
       if (b?.dataset.i) ouvrirFiche(Number(b.dataset.i), true);
+      else if (b?.dataset.code) cadrerUnite(b.dataset.niveau as 'region' | 'epci', b.dataset.code);
       else if (b?.dataset.dep) {
         const e = depBbox.get(b.dataset.dep);
         if (e) carte.cadrer(e);
       }
+    } else if (tiroir?.type === 'trouver') {
+      const li = t.closest('button[data-i]') as HTMLElement | null;
+      if (li) { ouvrirFiche(Number(li.dataset.i), true); return; }
+      const ta = t.closest<HTMLElement>('[data-taille]');
+      if (ta) { filtres.taille = Number(ta.dataset.taille); optionsTrouver.nombre = 30; majFiltres(); refocaliser(`[data-taille="${ta.dataset.taille}"]`); return; }
+      if (action === 'plus') { optionsTrouver.nombre += 100; rafraichirTiroir(); return; }
+      if (action === 'effacer') {
+        Object.assign(filtres, { seuils: {}, taille: 0, region: '', dep: '' });
+        majFiltres();
+        refocaliser('#tiroir-titre');
+        return;
+      }
+      if (action === 'export-csv') {
+        const f = csvTrouver();
+        telecharger(f.nom, f.contenu);
+        $('trouver-statut').textContent = 'Liste téléchargée.';
+      }
     } else if (tiroir?.type === 'classements') {
       const li = t.closest('button[data-i]') as HTMLElement | null;
       if (li) { ouvrirFiche(Number(li.dataset.i), true); return; }
+      if (action === 'plus') { optionsClassement.nombre += 100; rafraichirTiroir(); return; }
+      if (action === 'export-csv') {
+        const f = csvClassement();
+        telecharger(f.nom, f.contenu);
+        $('cls-statut').textContent = 'Liste téléchargée.';
+        return;
+      }
       const b = t.closest('[data-opt] button') as HTMLButtonElement | null;
       if (b) {
         const opt = (b.parentElement as HTMLElement).dataset.opt!;
         (optionsClassement as any)[opt] = opt === 'taille' ? Number(b.dataset.valeur) : b.dataset.valeur;
+        optionsClassement.nombre = 30;
         rafraichirTiroir();
       }
     }
   });
   zone.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement | HTMLSelectElement;
+    if (tiroir?.type === 'trouver') {
+      const crit = t.dataset.critere, z = t.dataset.zone as 'region' | 'dep' | undefined;
+      if (crit) { if (t.value) filtres.seuils[crit] = Number(t.value); else delete filtres.seuils[crit]; }
+      else if (z) {
+        filtres[z] = t.value;
+        if (z === 'dep' && t.value) filtres.region = etat.depByCode.get(t.value)?.reg ?? '';
+        if (z === 'region' && filtres.dep && etat.depByCode.get(filtres.dep)?.reg !== filtres.region) filtres.dep = '';
+      } else return;
+      optionsTrouver.nombre = 30;
+      majFiltres();
+      refocaliser(crit ? `[data-critere="${crit}"]` : `[data-zone="${z}"]`);
+      return;
+    }
     const opt = t.dataset.opt;
     if (!opt || tiroir?.type !== 'classements') return;
-    (optionsClassement as any)[opt] = t instanceof HTMLInputElement && t.type === 'checkbox' ? t.checked : t.value;
-    rafraichirTiroir();
+    const o = optionsClassement;
+    (o as any)[opt] = t instanceof HTMLInputElement && t.type === 'checkbox' ? t.checked : t.value;
+    // Un département choisi fixe sa région ; une autre région efface le département.
+    if (opt === 'dep' && o.dep) o.region = etat.depByCode.get(o.dep)?.reg ?? '';
+    if (opt === 'region' && o.dep && etat.depByCode.get(o.dep)?.reg !== o.region) o.dep = '';
+    o.nombre = 30;
+    rafraichirTiroir().then(() => (document.querySelector(`#tiroir-contenu [data-opt="${opt}"]`) as HTMLElement | null)?.focus());
   });
 }

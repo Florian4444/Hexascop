@@ -26,6 +26,7 @@ export function construireOutils() {
   brancherRecherche($<HTMLInputElement>('recherche'), $('suggestions'), (i) => ouvrirFiche(i, true));
   $('btn-classements').addEventListener('click', () => ouvrirTiroir({ type: 'classements' }));
   $('btn-tableau').addEventListener('click', () => ouvrirTiroir({ type: 'tableau' }));
+  $('btn-trouver').addEventListener('click', () => ouvrirTiroir({ type: 'trouver' }));
   const ouvrirMethode = async () => {
     // La couverture de chaque source se calcule sur toutes les colonnes.
     if (etat.communes) await chargerGroupes(etat.communes, TOUS_GROUPES).catch((e) => console.error(e));

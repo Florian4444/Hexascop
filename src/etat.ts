@@ -25,6 +25,8 @@ export const etat = {
   chezMoi: JSON.parse(localStorage.getItem('ccvi-chezmoi') ?? 'null') as { code: string; nom: string } | null,
   reference: { rav: null as number | null, libelle: '' },
   indicateur: 'rav' as IndicateurId,
+  /** Niveau de la carte : automatique (départements puis communes) ou imposé. */
+  niveau: 'auto' as 'auto' | 'region' | 'departement' | 'epci',
 };
 
 export function detailCommune(i: number): Detail {

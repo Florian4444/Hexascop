@@ -3,7 +3,7 @@
 import Page from '../../layouts/Page.astro';
 import { donnees, detail, donneesIle, rav, urlCommune, urlDepartement, voisines, distanceKm } from '../../serveur/donnees';
 import { calcCommune } from '../../calc';
-import { syntheseFiche, sectionsFiche } from '../../fiche';
+import { syntheseFiche, sectionsFiche, THEMES } from '../../fiche';
 import { cheminCommune, compact } from '../../commun';
 import { euros, eurM2, entier } from '../../format';
 
@@ -84,6 +84,7 @@ const jsonld = [{
     </p>
   </section>
 
+  <nav class="sommaire" aria-label="Thèmes de la fiche">{THEMES.map(([id, lib]) => <a href={`#theme-${id}`}>{lib}</a>)}</nav>
   <div id="sections" set:html={compact(sectionsFiche(i, det, ctx, 'h2'))} />
 
   {proches.length > 0 && (

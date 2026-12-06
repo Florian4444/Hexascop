@@ -47,6 +47,14 @@ export async function buildGeo({ communes, departements, regions }, opts) {
   }
   log(`TopoJSON communes : ${Object.keys(res).length} fichiers départementaux, ${(total / 1024 / 1024).toFixed(2)} Mo`);
 
+  // Intercommunalités : contours des communes fusionnés (avant simplification, pour des limites communes exactes).
+  const ep = await run(
+    `-i communes.json -dissolve epci -simplify interval=${opts.intervalEpci} keep-shapes -clean -o format=topojson quantization=${opts.quantization} id-field=epci out.json`,
+    { 'communes.json': { type: 'FeatureCollection', features: communes.features.map((f) => ({ type: 'Feature', properties: { epci: f.properties.epci }, geometry: f.geometry })) } },
+  );
+  await fsp.writeFile(path.join(outGeo, 'epci.json'), ep['out.json']);
+  log(`TopoJSON intercommunalités : ${(Buffer.byteLength(ep['out.json']) / 1024 / 1024).toFixed(2)} Mo`);
+
   // Départements et régions.
   for (const [nom, fc, interval] of [
     ['departements', departements, opts.intervalDepartements],

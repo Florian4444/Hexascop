@@ -25,6 +25,8 @@ export interface Meta {
   recensement_france?: Recensement | null;
   /** Moyenne France de l'APL aux médecins généralistes (pondérée par la population standardisée) et part des locaux raccordables à la fibre. */
   services_france?: { apl: number | null; fibre: number | null };
+  /** Intercommunalités : [code SIREN, nom], dans l'ordre des indices de la colonne communale `ep`. */
+  epcis?: [string, string][];
   credit?: { taux: number; mois: string; serie: [string, number][]; taux_effort_max: number; duree_max_ans: number };
   panier: {
     zones: Record<string, Zone>;
@@ -117,6 +119,8 @@ export interface Communes {
    * potentiel radon (1 à 3), distance à la gare desservie la plus proche (km), part des transports en commun domicile-travail (%). */
   apl: (number | null)[]; fib: (number | null)[]; cat: (number | null)[]; jtc: (number | null)[]; rad: (number | null)[];
   gar: (number | null)[]; tc: (number | null)[];
+  /** Intercommunalité de rattachement : indice dans meta.epcis. */
+  ep: (number | null)[];
 }
 
 /** Format publié : codes Insee et centroïdes encodés en écarts successifs (voir scripts/build-data.js). */
@@ -134,6 +138,7 @@ export const GROUPES = {
   marche: ['zabc', 'zt', 'enc'],
   territoire: ['rs', 'vac', 'prop', 'hlm', 'cho', 'ice', 'eve', 'evp'],
   cadre: ['apl', 'fib', 'cat', 'jtc', 'rad', 'gar', 'tc'],
+  epci: ['ep'],
 } as const satisfies Record<string, readonly (keyof Communes)[]>;
 export type Groupe = keyof typeof GROUPES;
 export const TOUS_GROUPES = Object.keys(GROUPES) as Groupe[];
@@ -192,6 +197,7 @@ export const groupesPresents = (c: Communes, groupes: readonly Groupe[]) => grou
 
 export const loadDepShapes = async () => topoToGeo(await getJSON('geo/departements.json'));
 export const loadRegionShapes = async () => topoToGeo(await getJSON('geo/regions.json'));
+export const loadEpciShapes = async () => topoToGeo(await getJSON('geo/epci.json'));
 
 const communeShapeCache = new Map<string, Promise<Shapes>>();
 export function loadCommuneShapes(dep: string): Promise<Shapes> {

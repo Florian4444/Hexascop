@@ -7,13 +7,14 @@ import { etat, groupesRequis } from './etat';
 import { construireIndex } from './recherche';
 import { lireUrl } from './url';
 import { $ } from './dom';
-import { carte, depFeatures, depBbox, bbox, chargerCommunesVisibles, margesCarte } from './vue-carte';
-import { majValeurs } from './maj';
+import { carte, depFeatures, depBbox, bbox, chargerCommunesVisibles, margesCarte, choisirNiveau } from './vue-carte';
+import { majValeurs, majFiltres } from './maj';
 import { construireReglages, majHautOutils } from './reglages';
 import { construireOutils, construireOutremer } from './outils';
 import { brancherLegende, majLegende } from './legende';
 import { brancherTiroir, ouvrirFiche, ouvrirTiroir, rafraichirTiroir, tiroir } from './tiroir';
 import { appliquerIndicateur, appliquerVue, synchroniserUrl } from './adresse';
+import { lireFiltre, filtreEnTexte } from './filtres';
 
 // ——— Démarrage ———
 async function demarrer() {
@@ -21,6 +22,8 @@ async function demarrer() {
   const depuisUrl = lireUrl();
   Object.assign(etat.params, depuisUrl.params);
   if (depuisUrl.indicateur) etat.indicateur = depuisUrl.indicateur;
+  lireFiltre(depuisUrl.filtre);
+  etat.niveau = depuisUrl.niveau;
   construireReglages();
   construireOutremer();
   construireOutils();
@@ -36,6 +39,7 @@ async function demarrer() {
   for (const f of depFeatures) depBbox.set(f.properties.code, bbox(f.geometry));
   window.addEventListener('resize', () => { majHautOutils(); carte.map.setPadding(margesCarte()); });
   carte.setDepartements(depFeatures);
+  if (etat.niveau === 'region') await choisirNiveau('region', () => undefined).catch((e) => { console.error(e); etat.niveau = 'auto'; });
   majValeurs();
   // Marges calculées une fois l'en-tête et la légende remplis (sur mobile, la carte se place en dessous).
   majHautOutils();
@@ -56,6 +60,8 @@ async function demarrer() {
   await chargerGroupes(c, groupesRequis(etat.indicateur, etat.params.salaireMode));
   etat.communes = c;
   etat.idx = new Map(c.code.map((x, i) => [x, i]));
+  if (etat.niveau === 'epci') await choisirNiveau('epci', () => undefined).catch((e) => { console.error(e); etat.niveau = 'auto'; carte.setMode('auto'); });
+  else if (etat.niveau === 'departement') carte.setMode('departement');
   majValeurs();
   performance.mark('ccvi:communes-pretes');
   // Une saisie faite pendant le chargement reçoit maintenant ses suggestions ; index de recherche préparé au repos.
@@ -67,6 +73,8 @@ async function demarrer() {
   synchroniserUrl();
   window.addEventListener('popstate', () => {
     const u = lireUrl();
+    if (u.filtre !== (filtreEnTexte() || null)) { lireFiltre(u.filtre); majFiltres(); }
+    if (u.niveau !== etat.niveau) choisirNiveau(u.niveau, majValeurs).catch((e) => console.error(e));
     appliquerIndicateur(u);
     appliquerVue(u.vue, true);
   });

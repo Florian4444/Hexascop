@@ -54,6 +54,5 @@ const sources: [string, string][] = [
       <p class="sources">{sources.filter(([k]) => meta.sources[k]?.page).map(([k, lib], n) => (<Fragment>{n > 0 && ' · '}<a href={meta.sources[k].page} rel="noopener">{lib}</a></Fragment>))}</p>
       <p class="note">Données publiques uniquement ; une donnée manquante est signalée « donnée indisponible », jamais estimée en silence. Données générées le {genere}. Le détail du calcul est dans la méthode de la <a href={racine}>carte</a>.</p>
     </footer>
-    <script>import '../tri-tableau';</script>
   </body>
 </html>
