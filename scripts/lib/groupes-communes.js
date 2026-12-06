@@ -5,6 +5,7 @@ export const GROUPES = {
   revenus: ['rev'], // niveau de vie Filosofi
   salaires: ['sal', 'salx'], // salaire des emplois locaux : indicateur et mode « emplois locaux »
   appartements: ['la', 'fa'], // loyer appartement toutes typologies : page Méthode
+  marche: ['zabc', 'zt', 'enc'], // zonage A/B/C, zone tendue, encadrement des loyers : fiche, comparateur
 };
 
 /** Sépare l'objet communes complet en fichier principal + un fichier par groupe. */

@@ -71,6 +71,10 @@ export interface Communes {
   rev: (number | null)[];
   sal: (number | null)[];
   salx: (number | null)[];
+  /** Zonage A/B/C (indice dans meta.sources.zonage_abc.zones), zone tendue (0/1), encadrement (0 non, 1 toute la commune, 2 en partie). */
+  zabc: (number | null)[];
+  zt: number[];
+  enc: number[];
 }
 
 /** Format publié : codes Insee et centroïdes encodés en écarts successifs (voir scripts/build-data.js). */
@@ -85,6 +89,7 @@ export const GROUPES = {
   revenus: ['rev'],
   salaires: ['sal', 'salx'],
   appartements: ['la', 'fa'],
+  marche: ['zabc', 'zt', 'enc'],
 } as const satisfies Record<string, readonly (keyof Communes)[]>;
 export type Groupe = keyof typeof GROUPES;
 export const TOUS_GROUPES = Object.keys(GROUPES) as Groupe[];

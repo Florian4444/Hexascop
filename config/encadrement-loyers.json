@@ -1,0 +1,424 @@
+{
+ "_description": "Communes où s'applique l'encadrement du niveau des loyers (loi ELAN, art. 140). Liste recopiée de la page officielle ci-dessous ; codes Insee en géographie au 1er janvier 2025, vérifiés à chaque build contre les contours (le build échoue si un code ou un nom ne correspond plus). Ne pas modifier sans source.",
+ "titre": "Encadrement des loyers : communes concernées",
+ "producteur": "Service-Public.fr (Direction de l'information légale et administrative)",
+ "page": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1314",
+ "verifie_le": "2026-12-06",
+ "page_verifiee_le": "2026-11-24",
+ "notes": [
+  "Pierrefitte-sur-Seine, citée par la page, a fusionné avec Saint-Denis au 1er janvier 2025 (code 93066) : son territoire est couvert par l'entrée Saint-Denis.",
+  "Hellemmes et Lomme sont des communes associées à Lille (code 59350).",
+  "Paris et Lyon : l'encadrement s'applique à tous les arrondissements.",
+  "« partielle » : seule une partie du territoire de la commune est concernée (Grenoble-Alpes Métropole)."
+ ],
+ "communes": [
+  {
+   "code": "75056",
+   "nom": "Paris",
+   "territoire": "Paris",
+   "portee": "entiere"
+  },
+  {
+   "code": "93006",
+   "nom": "Bagnolet",
+   "territoire": "Est Ensemble",
+   "portee": "entiere"
+  },
+  {
+   "code": "93008",
+   "nom": "Bobigny",
+   "territoire": "Est Ensemble",
+   "portee": "entiere"
+  },
+  {
+   "code": "93010",
+   "nom": "Bondy",
+   "territoire": "Est Ensemble",
+   "portee": "entiere"
+  },
+  {
+   "code": "93061",
+   "nom": "Le Pré Saint-Gervais",
+   "territoire": "Est Ensemble",
+   "portee": "entiere"
+  },
+  {
+   "code": "93045",
+   "nom": "Les Lilas",
+   "territoire": "Est Ensemble",
+   "portee": "entiere"
+  },
+  {
+   "code": "93048",
+   "nom": "Montreuil",
+   "territoire": "Est Ensemble",
+   "portee": "entiere"
+  },
+  {
+   "code": "93053",
+   "nom": "Noisy-le-Sec",
+   "territoire": "Est Ensemble",
+   "portee": "entiere"
+  },
+  {
+   "code": "93055",
+   "nom": "Pantin",
+   "territoire": "Est Ensemble",
+   "portee": "entiere"
+  },
+  {
+   "code": "93063",
+   "nom": "Romainville",
+   "territoire": "Est Ensemble",
+   "portee": "entiere"
+  },
+  {
+   "code": "93001",
+   "nom": "Aubervilliers",
+   "territoire": "Plaine Commune",
+   "portee": "entiere"
+  },
+  {
+   "code": "93027",
+   "nom": "La Courneuve",
+   "territoire": "Plaine Commune",
+   "portee": "entiere"
+  },
+  {
+   "code": "93031",
+   "nom": "Épinay-sur-Seine",
+   "territoire": "Plaine Commune",
+   "portee": "entiere"
+  },
+  {
+   "code": "93039",
+   "nom": "L'Île-Saint-Denis",
+   "territoire": "Plaine Commune",
+   "portee": "entiere"
+  },
+  {
+   "code": "93066",
+   "nom": "Saint-Denis",
+   "territoire": "Plaine Commune",
+   "portee": "entiere"
+  },
+  {
+   "code": "93070",
+   "nom": "Saint-Ouen-sur-Seine",
+   "territoire": "Plaine Commune",
+   "portee": "entiere"
+  },
+  {
+   "code": "93072",
+   "nom": "Stains",
+   "territoire": "Plaine Commune",
+   "portee": "entiere"
+  },
+  {
+   "code": "93079",
+   "nom": "Villetaneuse",
+   "territoire": "Plaine Commune",
+   "portee": "entiere"
+  },
+  {
+   "code": "33063",
+   "nom": "Bordeaux",
+   "territoire": "Bordeaux",
+   "portee": "entiere"
+  },
+  {
+   "code": "38057",
+   "nom": "Bresson",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "entiere"
+  },
+  {
+   "code": "38111",
+   "nom": "Claix",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "entiere"
+  },
+  {
+   "code": "38150",
+   "nom": "Domène",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "entiere"
+  },
+  {
+   "code": "38158",
+   "nom": "Eybens",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "entiere"
+  },
+  {
+   "code": "38170",
+   "nom": "Fontanil-Cornillon",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "entiere"
+  },
+  {
+   "code": "38179",
+   "nom": "Gières",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "entiere"
+  },
+  {
+   "code": "38229",
+   "nom": "Meylan",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "entiere"
+  },
+  {
+   "code": "38271",
+   "nom": "Murianette",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "entiere"
+  },
+  {
+   "code": "38309",
+   "nom": "Poisat",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "entiere"
+  },
+  {
+   "code": "38516",
+   "nom": "La Tronche",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "entiere"
+  },
+  {
+   "code": "38486",
+   "nom": "Seyssins",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "entiere"
+  },
+  {
+   "code": "38524",
+   "nom": "Varces-Allières-et-Risset",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "entiere"
+  },
+  {
+   "code": "38533",
+   "nom": "Venon",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "entiere"
+  },
+  {
+   "code": "38151",
+   "nom": "Échirolles",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "partielle"
+  },
+  {
+   "code": "38169",
+   "nom": "Fontaine",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "partielle"
+  },
+  {
+   "code": "38185",
+   "nom": "Grenoble",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "partielle"
+  },
+  {
+   "code": "38317",
+   "nom": "Le Pont-de-Claix",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "partielle"
+  },
+  {
+   "code": "38382",
+   "nom": "Saint-Égrève",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "partielle"
+  },
+  {
+   "code": "38421",
+   "nom": "Saint-Martin-d’Hères",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "partielle"
+  },
+  {
+   "code": "38474",
+   "nom": "Sassenage",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "partielle"
+  },
+  {
+   "code": "38485",
+   "nom": "Seyssinet-Pariset",
+   "territoire": "Grenoble-Alpes Métropole",
+   "portee": "partielle"
+  },
+  {
+   "code": "59350",
+   "nom": "Lille",
+   "territoire": "Lille",
+   "portee": "entiere"
+  },
+  {
+   "code": "69123",
+   "nom": "Lyon",
+   "territoire": "Lyon et Villeurbanne",
+   "portee": "entiere"
+  },
+  {
+   "code": "69266",
+   "nom": "Villeurbanne",
+   "territoire": "Lyon et Villeurbanne",
+   "portee": "entiere"
+  },
+  {
+   "code": "34172",
+   "nom": "Montpellier",
+   "territoire": "Montpellier",
+   "portee": "entiere"
+  },
+  {
+   "code": "64009",
+   "nom": "Ahetze",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64024",
+   "nom": "Anglet",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64035",
+   "nom": "Arbonne",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64038",
+   "nom": "Arcangues",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64065",
+   "nom": "Ascain",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64100",
+   "nom": "Bassussarry",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64102",
+   "nom": "Bayonne",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64122",
+   "nom": "Biarritz",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64125",
+   "nom": "Bidart",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64130",
+   "nom": "Biriatou",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64140",
+   "nom": "Boucau",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64189",
+   "nom": "Ciboure",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64249",
+   "nom": "Guéthary",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64260",
+   "nom": "Hendaye",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64282",
+   "nom": "Jatxou",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64304",
+   "nom": "Lahonce",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64317",
+   "nom": "Larressore",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64407",
+   "nom": "Mouguerre",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64483",
+   "nom": "Saint-Jean-de-Luz",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64496",
+   "nom": "Saint-Pierre-d'Irube",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64540",
+   "nom": "Urcuit",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64545",
+   "nom": "Urrugne",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64547",
+   "nom": "Ustaritz",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  },
+  {
+   "code": "64558",
+   "nom": "Villefranque",
+   "territoire": "Pays Basque",
+   "portee": "entiere"
+  }
+ ]
+}

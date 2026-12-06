@@ -62,6 +62,12 @@ export function renduMethode(): string {
       <dd>${esc(m.panier.enquete)}. ${Object.values(z).filter((x) => x.url).map((x) => `${esc(x.libelle)} : ${x.ecart_pct > 0 ? '+' : ''}${pct(x.ecart_pct)} (${lien(x.url!, 'source')})`).join(' · ')}. Province : référence (0 %). La « région parisienne » de l’Insee est l’unité urbaine de Paris, pas toute l’Île-de-France.</dd>
       <dt>Dépenses courantes par défaut</dt>
       <dd>${esc(base.libelle)} : ${esc(base.calcul)} Sources : ${base.sources.map((x) => lien(x.url, x.titre)).join(' ; ')}.</dd>
+      ${s.zonage_abc ? `<dt>Zonage A/B/C</dt>
+      <dd>${lien(s.zonage_abc.page, s.zonage_abc.titre)} — ${esc(s.zonage_abc.producteur)}${s.zonage_abc.vigueur ? `, en vigueur depuis le ${esc(s.zonage_abc.vigueur)}` : ''}. ${esc(s.zonage_abc.definition)}</dd>` : ''}
+      ${s.zones_tendues ? `<dt>Zones tendues</dt>
+      <dd>${lien(s.zones_tendues.page, s.zones_tendues.titre)} — ${esc(s.zones_tendues.producteur)}. ${esc(s.zones_tendues.definition)}${s.zones_tendues.rattaches?.length ? ` Codes de communes fusionnées depuis la liste, rattachés à leur commune actuelle : ${esc(s.zones_tendues.rattaches.join(', '))}.` : ''}</dd>` : ''}
+      ${s.encadrement ? `<dt>Encadrement des loyers</dt>
+      <dd>${lien(s.encadrement.page, s.encadrement.titre)} — ${esc(s.encadrement.producteur)}, page vérifiée par Service-Public.fr le ${new Date(s.encadrement.page_verifiee_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}, liste recopiée le ${new Date(s.encadrement.verifie_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}. ${s.encadrement.notes.map((n: string) => esc(n)).join(' ')}</dd>` : ''}
       <dt>Taxe foncière</dt>
       <dd>${lien(s.taxe_fonciere.page, s.taxe_fonciere.titre)} — ${esc(s.taxe_fonciere.producteur)}, ${s.taxe_fonciere.annee}. Taux affichés à titre indicatif, non comptés dans le reste à vivre. Couverture : ${cv('tf')}.</dd>
       <dt>Population et géographie</dt>

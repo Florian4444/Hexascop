@@ -23,6 +23,32 @@ function periodeCarburant(): string {
   return s.depuis && s.date ? `relevés du ${dateCourte(s.depuis)} au ${dateCourte(s.date)}` : 'période indisponible';
 }
 
+/** Zonage A/B/C, zone tendue et encadrement des loyers d'une commune (listes officielles). */
+export function marche(i: number) {
+  const c = etat.communes!;
+  const zones: string[] = etat.meta.sources.zonage_abc?.zones ?? [];
+  return {
+    zonage: c.zabc?.[i] != null ? zones[c.zabc[i]!] ?? null : null,
+    tendue: c.zt ? c.zt[i] === 1 : null,
+    encadrement: c.enc ? (['non', 'toute la commune', 'une partie de la commune'] as const)[c.enc[i]] ?? null : null,
+  };
+}
+
+function blocMarche(i: number): string {
+  const s = etat.meta.sources;
+  const m = marche(i);
+  const oui = (v: boolean | null) => (v == null ? INDISPO : v ? 'Oui' : 'Non');
+  return `<section class="bloc">
+    <h3>Règles du marché locatif <span class="discret">listes officielles</span></h3>
+    <table class="valeurs"><tbody>
+      <tr><th>Zonage A/B/C <span class="sous-val">tension du marché, de Abis (la plus forte) à C${s.zonage_abc?.vigueur ? ` ; en vigueur depuis le ${esc(s.zonage_abc.vigueur)}` : ''}</span></th><td>${m.zonage ?? INDISPO}</td></tr>
+      <tr><th>Zone tendue <span class="sous-val">${m.tendue ? 'préavis d’un mois pour le locataire d’un logement vide' : 'liste du décret n° 2013-392 modifié'}</span></th><td>${oui(m.tendue)}</td></tr>
+      <tr><th>Encadrement des loyers ${m.encadrement && m.encadrement !== 'non' ? '<span class="sous-val">loyer plafonné à l’aide de loyers de référence</span>' : ''}</th><td>${m.encadrement == null ? INDISPO : m.encadrement === 'non' ? 'Non' : m.encadrement === 'toute la commune' ? 'Oui' : 'Sur une partie de la commune'}</td></tr>
+    </tbody></table>
+    <p class="note">Le zonage A/B/C sert notamment aux plafonds du prêt à taux zéro et du logement intermédiaire.${m.encadrement && m.encadrement !== 'non' && s.encadrement?.page ? ` Loyers de référence et conditions : <a href="${esc(s.encadrement.page)}" target="_blank" rel="noopener">Service-Public.fr</a>.` : ''}</p>
+  </section>`;
+}
+
 /** Bornes de l'axe d'une cascade (pour partager l'échelle entre deux communes). */
 export function domaineCascade(d: Detail): [number, number] {
   const ref = etat.reference.rav;
@@ -170,6 +196,8 @@ export function renduFiche(i: number, det: DetailCommune | null): string {
     <table class="valeurs"><tbody>${ligneLoyer('app12')}${ligneLoyer('app3')}${ligneLoyer('mai')}</tbody></table>
     <p class="note">Intervalle de prédiction à 95 % et nombre d’annonces dans la commune.${niveauLoyer ? ` Estimation calculée au niveau : ${niveauLoyer}.` : ''} Seuil T1-T2 / T3 et plus : ${55} m².</p>
   </section>
+
+  ${blocMarche(i)}
 
   <section class="bloc">
     <h3>Acheter ici <span class="discret">ventes DVF ${etat.meta.sources.achat.annees.join('-')}, médianes</span></h3>

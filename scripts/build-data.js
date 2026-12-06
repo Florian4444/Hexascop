@@ -7,8 +7,9 @@ import path from 'node:path';
 import { ROOT, OUT, log, round, writeJSON, humanSize } from './lib/util.js';
 import { decouper } from './lib/groupes-communes.js';
 import {
-  loadContours, loadPopulation, loadUnitesUrbaines, loadCogMouvements, makeCodeMapper, plmParent,
+  loadContours, loadPopulation, loadUnitesUrbaines, loadCogMouvements, makeCodeMapper, plmParent, PLM,
 } from './steps/referentiel.js';
+import { loadZonageAbc, loadZonesTendues, loadEncadrement } from './steps/zonages.js';
 import { loadLoyers, FRAGILITE } from './steps/loyers.js';
 import { loadDvf } from './steps/dvf.js';
 import { loadFilosofi, loadCarburants, loadRei, loadSalaires } from './steps/autres.js';
@@ -46,6 +47,11 @@ async function main() {
   const carb = await loadCarburants(sources.carburants);
   const rei = await loadRei(sources.rei);
   const sal = await loadSalaires(sources.salaires);
+  // Zonages du logement : les listes nomment Paris, Lyon et Marseille, appliquées ensuite à leurs arrondissements.
+  const NOMS_PLM = { '75056': 'Paris', '69123': 'Lyon', '13055': 'Marseille' };
+  const zabc = await loadZonageAbc(sources.zonage_abc);
+  const zt = await loadZonesTendues(sources.zones_tendues, makeCodeMapper(events, new Set([...validCodes, ...Object.keys(PLM)]), '2025-01-01'));
+  const enc = loadEncadrement(new Map([...units.map((u) => [u.code, u.nom]), ...Object.entries(NOMS_PLM)]));
 
   // Filosofi est en géographie 2026 : rattachement des codes 2025 qui auraient changé.
   const mvt2026 = new Map();
@@ -91,6 +97,9 @@ async function main() {
       salaire: salCommune, salaireEpci: salEpci, epci, epciNom: epci ? sal.nomEpci.get(epci) ?? null : null,
       carburant: c ? { gazole: c.gazole, e10: c.e10, sp95: c.sp95 } : null,
       tfpb: tf ? { ...tf, niveau: parent && !rei.communes.has(code) ? 'commune PLM' : 'commune' } : null,
+      zonage: zabc.zones.get(code) ?? (parent ? zabc.zones.get(parent) : null) ?? null,
+      tendue: zt.codes.has(code) || (parent != null && zt.codes.has(parent)),
+      encadrement: enc.portee.get(code) ?? (parent ? enc.portee.get(parent) : null) ?? null,
     });
   }
 
@@ -118,6 +127,7 @@ async function main() {
       fa: 'fragilité ANIL (bits : 1 R² < 0,5 ; 2 < 30 obs. ; 4 IP large)',
       pa: 'prix médian appartement (€/m²)', pm: 'prix médian maison (€/m²)', pva: 'prix médian d’un appartement vendu (€)', pvm: 'prix médian d’une maison vendue (€)', rev: 'niveau de vie médian (€/an)', sal: 'salaire net mensuel moyen EQTP de la commune (€)', salx: 'à défaut, celui de l’intercommunalité (€)',
       z: 'indice de zone panier',
+      zabc: `zonage A/B/C : indice dans ${JSON.stringify(sources.zonage_abc.zones)}`, zt: 'zone tendue (1) ou non (0)', enc: 'encadrement des loyers : 0 non, 1 toute la commune, 2 une partie',
       cs: 'code Insee = dep + suffixe sur 5 − longueur(dep) chiffres ; suffixe en écart avec la commune précédente du même département (sinon valeur absolue)',
       x: 'longitude × 1000, écart avec la précédente valeur non nulle', y: 'latitude × 1000, idem',
     },
@@ -144,6 +154,9 @@ async function main() {
     rev: col((c) => c.revenu),
     sal: col((c) => c.salaire),
     salx: col((c) => (c.salaire == null ? c.salaireEpci : null)),
+    zabc: col((c) => (c.zonage == null ? null : sources.zonage_abc.zones.indexOf(c.zonage))),
+    zt: col((c) => (c.tendue ? 1 : 0)),
+    enc: col((c) => (c.encadrement === 'entiere' ? 1 : c.encadrement === 'partielle' ? 2 : 0)),
   };
   // Taux de taxe foncière : dans les fichiers de détail ; ici, seulement la couverture (page Méthode).
   const couvertureTfpb = communes.filter((c) => c.tfpb?.total != null).length;
@@ -210,6 +223,9 @@ async function main() {
       population: pick(sources.population, ['titre', 'producteur', 'page']),
       unites_urbaines: pick(sources.unites_urbaines, ['titre', 'producteur', 'page']),
       contours: pick(sources.contours, ['titre', 'producteur', 'page']),
+      zonage_abc: { ...pick(sources.zonage_abc, ['titre', 'producteur', 'page', 'definition', 'zones']), vigueur: zabc.vigueur },
+      zones_tendues: { ...pick(sources.zones_tendues, ['titre', 'producteur', 'page', 'definition', 'simulateur']), rattaches: zt.rattaches },
+      encadrement: enc.meta,
     },
     panier,
     revenu_france: filosofi.france,
@@ -252,6 +268,9 @@ function buildReport({ communes, dvf, carb, rei, filosofi }) {
     ['Salaire moyen : commune ou intercommunalité', (c) => c.salaire != null || c.salaireEpci != null],
     ['Carburants (médiane départementale)', (c) => c.carburant?.gazole != null],
     ['Taxe foncière (REI)', (c) => c.tfpb != null],
+    ['Zonage A/B/C', (c) => c.zonage != null],
+    ['  dont zone tendue', (c) => c.tendue],
+    ['  dont encadrement des loyers (tout ou partie)', (c) => c.encadrement != null],
   ];
   const out = ['# Rapport de couverture des données', '', `Unités géographiques : **${fmt(N)}** (communes au 1er janvier 2025, dont les 45 arrondissements de Paris, Lyon et Marseille à la place des trois communes).`, '', '| Indicateur | Communes couvertes | % | Manquantes |', '|---|---:|---:|---:|'];
   for (const [label, test] of rows) {

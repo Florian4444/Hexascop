@@ -16,7 +16,7 @@ const MENTION_ANIL = 'Estimations ANIL, à partir des données du Groupe SeLoger
 const meta = lire('meta.json');
 if (meta.sources?.loyers?.mention !== MENTION_ANIL) err(`meta.json : mention ANIL absente ou modifiée (« ${meta.sources?.loyers?.mention} »)`);
 if (Number.isNaN(Date.parse(meta.genere_le))) err('meta.json : date de génération illisible');
-for (const s of ['loyers', 'achat', 'revenu', 'salaires', 'carburants', 'taxe_fonciere', 'population', 'contours']) {
+for (const s of ['loyers', 'achat', 'revenu', 'salaires', 'carburants', 'taxe_fonciere', 'population', 'contours', 'zonage_abc', 'zones_tendues', 'encadrement']) {
   if (!meta.sources?.[s]?.page) err(`meta.json : source « ${s} » sans page de référence`);
 }
 const zones = meta.panier?.zones ?? {};
@@ -56,7 +56,8 @@ for (const f of fs.readdirSync(DIR).filter((x) => /^communes-.+\.json$/.test(x))
 const COLONNES = { nom: null, dep: null, pop: [0, 3_000_000], x: null, y: null, z: null,
   la: [2, 60], la12: [2, 60], la3: [2, 60], lm: [2, 60], fa: [0, 7], fa12: [0, 7], fa3: [0, 7], fm: [0, 7],
   pa: [meta.sources.achat.bornes.prix_m2_min, meta.sources.achat.bornes.prix_m2_max], pm: [meta.sources.achat.bornes.prix_m2_min, meta.sources.achat.bornes.prix_m2_max],
-  pva: [5_000, 20_000_000], pvm: [5_000, 20_000_000], rev: [5_000, 100_000], sal: [800, 20_000], salx: [800, 20_000] };
+  pva: [5_000, 20_000_000], pvm: [5_000, 20_000_000], rev: [5_000, 100_000], sal: [800, 20_000], salx: [800, 20_000],
+  zabc: [0, 4], zt: [0, 1], enc: [0, 2] };
 for (const [k, plage] of Object.entries(COLONNES)) {
   if (!Array.isArray(c[k])) { err(`communes : colonne ${k} absente`); continue; }
   if (c[k].length !== n) { err(`communes : colonne ${k} de longueur ${c[k].length}, ${n} attendue`); continue; }
@@ -72,9 +73,13 @@ for (let i = 0; i < n; i++) {
 // Une commune ne peut pas avoir à la fois un salaire publié et une valeur de repli.
 const doublons = c.sal.filter((v, i) => v != null && c.salx[i] != null).length;
 if (doublons) err(`communes : ${doublons} communes avec salaire communal et intercommunal`);
+// Zones tendues et encadrement : ordres de grandeur des listes officielles (1 434 et 69 communes, arrondissements comptés à part).
+const nZt = c.zt.filter((v) => v === 1).length, nEnc = c.enc.filter((v) => v > 0).length;
+if (nZt < 1000 || nZt > 2000) err(`communes : ${nZt} communes en zone tendue, entre 1 000 et 2 000 attendues`);
+if (nEnc < 60 || nEnc > 150) err(`communes : ${nEnc} communes avec encadrement des loyers, entre 60 et 150 attendues`);
 // Couverture minimale : une chute brutale signale un fichier source modifié ou mal lu.
 const couverture = (k) => c[k].filter((v) => v != null).length / n;
-for (const [k, min] of [['la12', 0.98], ['la3', 0.98], ['lm', 0.98], ['pop', 0.98], ['rev', 0.8], ['pm', 0.35]]) {
+for (const [k, min] of [['la12', 0.98], ['la3', 0.98], ['lm', 0.98], ['pop', 0.98], ['rev', 0.8], ['pm', 0.35], ['zabc', 0.99]]) {
   if (couverture(k) < min) err(`communes : couverture de ${k} à ${(couverture(k) * 100).toFixed(1)} %, minimum ${min * 100} %`);
 }
 

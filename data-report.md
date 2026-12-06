@@ -21,6 +21,9 @@ Unités géographiques : **34 917** (communes au 1er janvier 2025, dont les 45
 | Salaire moyen : commune ou intercommunalité | 34 897 | 99,9 % | 20 |
 | Carburants (médiane départementale) | 34 788 | 99,6 % | 129 |
 | Taxe foncière (REI) | 34 915 | 100,0 % | 2 |
+| Zonage A/B/C | 34 917 | 100,0 % | 0 |
+|   dont zone tendue | 1 474 | 4,2 % |  |
+|   dont encadrement des loyers (tout ou partie) | 95 | 0,3 % |  |
 
 ## Communes manquantes (aperçu)
 - **Loyers ANIL** (17) — par département : 976 : 17
@@ -86,10 +89,15 @@ Exemple de calcul (paramètres d'illustration, à valider) : salaire net 2 000
 
 | Fichier(s) | Nombre | Taille | gzip | Plus gros fichier |
 |---|---:|---:|---:|---:|
-| communes.json | 1 | 3.29 Mo | 745.5 Ko | 3.29 Mo |
+| communes-appartements.json | 1 | 215.6 Ko | 42.6 Ko | 215.6 Ko |
+| communes-marche.json | 1 | 204.6 Ko | 6.8 Ko | 204.6 Ko |
+| communes-revenus.json | 1 | 200.6 Ko | 61.3 Ko | 200.6 Ko |
+| communes-salaires.json | 1 | 341.0 Ko | 52.3 Ko | 341.0 Ko |
+| communes-ventes.json | 1 | 717.3 Ko | 99.7 Ko | 717.3 Ko |
+| communes.json | 1 | 1.85 Mo | 491.3 Ko | 1.85 Mo |
 | departements.json | 1 | 39.5 Ko | 8.1 Ko | 39.5 Ko |
 | detail/* | 101 | 12.10 Mo | 1.34 Mo | 312.7 Ko |
 | geo/* | 2 | 149.4 Ko | 43.9 Ko | 113.7 Ko |
 | geo/communes/* | 101 | 11.79 Mo | 3.98 Mo | 255.0 Ko |
-| meta.json | 1 | 10.1 Ko | 3.4 Ko | 10.1 Ko |
-| **Total** | 207 | 27.38 Mo | 6.10 Mo | |
+| meta.json | 1 | 12.0 Ko | 4.1 Ko | 12.0 Ko |
+| **Total** | 212 | 27.58 Mo | 6.11 Mo | |

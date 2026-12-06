@@ -40,7 +40,7 @@ export function renduComparateur(a: number | null, b: number | null, largeur: nu
         : `<p class="phrase">À <strong>${esc(c.nom[b])}</strong>, ${p.salaireMode === 'local' ? 'avec le salaire moyen local, il resterait' : 'il vous resterait'} <strong>${euros(Math.abs(diff))} ${diff > 0 ? 'de plus' : 'de moins'}</strong> par mois qu’à ${esc(c.nom[a])}, soit ${euros(Math.abs(diff) * 12)} par an.</p>`;
 
     const prixVotre = (i: number) => { const m2 = p.logement === 'mai' ? c.pm[i] : c.pa[i]; return m2 == null ? null : Math.round((m2 * p.surface) / 1000) * 1000; };
-    type Ligne = [string, number | null, number | null, (v: number | null) => string, boolean?];
+    type Ligne = [string, number | null, number | null, (v: number | null) => string, boolean?, 'qualitatif'?];
     const lignes: Ligne[] = [
       ...(p.salaireMode === 'local' ? [['Salaire moyen local', da.salaire, db.salaire, euros] as Ligne] : []),
       ...(p.impot ? [['Impôt sur le revenu estimé', da.impot, db.impot, euros, true] as Ligne] : []),
@@ -54,11 +54,14 @@ export function renduComparateur(a: number | null, b: number | null, largeur: nu
       [`Prix d’${p.logement === 'mai' ? 'une maison' : 'un appartement'} de ${p.surface} m²`, prixVotre(a), prixVotre(b), euros, true],
       ['Niveau de vie médian (an)', c.rev[a], c.rev[b], euros],
       ...(p.salaireMode === 'local' ? [] : [['Salaire net moyen local', c.sal[a], c.sal[b], euros] as Ligne]),
+      ['Zonage A/B/C', c.zabc?.[a] ?? null, c.zabc?.[b] ?? null, (v) => (v == null ? INDISPO : etat.meta.sources.zonage_abc?.zones?.[v] ?? INDISPO), false, 'qualitatif'],
+      ['Zone tendue', c.zt?.[a] ?? null, c.zt?.[b] ?? null, (v) => (v == null ? INDISPO : v ? 'oui' : 'non'), false, 'qualitatif'],
+      ['Encadrement des loyers', c.enc?.[a] ?? null, c.enc?.[b] ?? null, (v) => (v == null ? INDISPO : ['non', 'oui', 'en partie'][v]), false, 'qualitatif'],
       ['Taxe foncière, taux total', det[0]?.tf?.total ?? null, det[1]?.tf?.total ?? null, (v) => (v == null ? INDISPO : pct(v, 2)), true],
     ];
     const fmtDiff = (l: Ligne) => {
-      const [, va, vb, f, cout] = l;
-      if (va == null || vb == null) return '<td class="discret">—</td>';
+      const [, va, vb, f, cout, nature] = l;
+      if (va == null || vb == null || nature === 'qualitatif') return '<td class="discret">—</td>';
       const dd = vb - va;
       const txt = f === euros ? eurosSigne(dd) : f(Math.abs(dd)).replace(/^/, dd > 0 ? '+' : dd < 0 ? '−' : '');
       // Pour une dépense, une hausse est défavorable (coût) ; pour le reste à vivre ou le revenu, favorable.

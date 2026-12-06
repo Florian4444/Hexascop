@@ -117,5 +117,29 @@
     "libelle": "Salaire net mensuel moyen en équivalent temps plein des salariés du privé, au lieu de travail (hors agriculture et particuliers employeurs)",
     "epci_url": "https://www.insee.fr/fr/statistiques/fichier/2510634/EPCI_au_01-01-2026.zip",
     "epci_page": "https://www.insee.fr/fr/information/2510634"
+  },
+  "zonage_abc": {
+    "titre": "Liste des communes selon le zonage ABC",
+    "producteur": "Ministère de la Transition écologique",
+    "dataset_id": "656715871172d08f8f680063",
+    "motif": "ensemble.*communes.*\\.csv$",
+    "page": "https://www.data.gouv.fr/datasets/656715871172d08f8f680063/",
+    "definition": "Article D304-1 du code de la construction et de l'habitation : classement des communes selon le déséquilibre entre l'offre et la demande de logements, par tension décroissante Abis, A, B1, B2, C.",
+    "zones": [
+      "Abis",
+      "A",
+      "B1",
+      "B2",
+      "C"
+    ]
+  },
+  "zones_tendues": {
+    "titre": "Simulateur des zones tendues : données de référence",
+    "producteur": "Direction de l'information légale et administrative (Premier ministre)",
+    "page": "https://www.data.gouv.fr/datasets/simulateur-des-zones-tendues",
+    "url": "https://gitlab.com/pidila/sp-simulateurs-data/-/raw/master/donnees-de-reference/TaxeLogementVacant.json",
+    "liste": "PlusDe50000",
+    "definition": "Communes des zones d'urbanisation continue de plus de 50 000 habitants listées par le décret n° 2013-392 modifié (dernière modification : décret n° 2023-822 du 25 août 2023). C'est la liste qu'utilise le simulateur officiel de Service-Public.fr. Selon ce simulateur, la zone détermine, pour un logement loué, le droit du locataire à un préavis d'un mois (logement vide) et l'application de l'encadrement des loyers.",
+    "simulateur": "https://www.service-public.fr/particuliers/vosdroits/R49131"
   }
 }
