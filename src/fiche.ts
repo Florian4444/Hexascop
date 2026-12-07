@@ -110,7 +110,7 @@ export function cascade(d: Detail, p: Params, o: OptionsCascade): string {
   };
   if (p.impot) retire('Impôt sur le revenu', `estimé, ${libelleMenage(p)}`, d.impot);
   retire('Loyer', d.loyerM2 != null ? `${p.surface} m² × ${nf1.format(d.loyerM2)} €` : 'estimation absente', d.loyer);
-  retire('Carburant', p.km ? `${entier(p.km)} km, ${d.carbuLibelle}` : 'pas de voiture', d.carbu);
+  retire('Carburant', d.kmMois ? `${entier(d.kmMois)} km${d.kmTrajets ? ` dont ${entier(d.kmTrajets)} de trajets` : ''}, ${d.carbuLibelle}` : 'pas de voiture', d.carbu);
   retire('Dépenses courantes', d.panierCoef != null ? `zone ${d.panierCoef >= 1 ? '+' : ''}${nf1.format((d.panierCoef - 1) * 100)} %${d.uc !== 1 ? `, × ${nf1.format(d.uc)} UC` : ''}` : '', d.panier);
   etapes.push({ lib: 'Reste à vivre', de: 0, a: d.rav, val: d.rav, type: 'rav' });
 
@@ -184,7 +184,7 @@ export function syntheseFiche(i: number, det: DetailCommune | null, ctx: Context
        <p>Loyer ${LIB_LOYER[d.indicateur].toLowerCase()} : ${raisons.join(' ; ')}.</p></div>` : '';
 
   const phrase = d.rav == null
-    ? `<p class="phrase">Reste à vivre non calculable : ${d.manque.map((m) => (m === 'loyer' ? 'estimation de loyer' : m === 'carburant' ? 'prix du carburant' : 'niveau de prix')).join(', ')} indisponible.</p>`
+    ? `<p class="phrase">Reste à vivre non calculable : ${d.manque.map((m) => (m === 'loyer' ? 'estimation de loyer' : m === 'carburant' ? 'prix du carburant' : m === 'trajet' ? 'temps de trajet (lieu de travail à plus d’une heure)' : m === 'salaire' ? 'salaire' : 'niveau de prix')).join(', ')} indisponible.</p>`
     : `<p class="phrase">Il vous resterait <strong>${euros(d.rav)}</strong> par mois.</p>
        ${!avecEcart ? '' : `<p class="ecart"><span class="pastille" style="background:${couleur}"></span>${estChezMoi ? 'C’est votre « chez moi » : la référence de la carte.' : ecart == null ? 'Écart non calculable' : `${eurosSigne(ecart)} par mois par rapport à ${refLib === 'chez moi' ? `chez moi (${esc(ctx.chezMoi!.nom)})` : 'la commune du Français médian'}`}</p>`}`;
 

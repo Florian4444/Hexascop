@@ -47,6 +47,7 @@ const CHAMPS: { [K in keyof Params]: Champ } = {
   logement: { cle: 'logement', ...choix({ app: 'appartement', mai: 'maison' }) },
   surface: { cle: 'surface', lire: nombre(9, 250), ecrire: String },
   km: { cle: 'km', lire: nombre(0, 4000), ecrire: String },
+  jours: { cle: 'jours', lire: (v) => { const n = nombre(0, 31)(v) as number | undefined; return n == null ? undefined : Math.round(n); }, ecrire: String },
   carburant: { cle: 'carburant', ...choix({ gazole: 'gazole', e10: 'e10' }) },
   conso: { cle: 'conso', lire: nombre(2, 20), ecrire: String },
   panierBase: { cle: 'depenses', lire: nombre(0, 10_000), ecrire: String },

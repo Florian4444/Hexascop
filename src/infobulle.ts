@@ -107,7 +107,7 @@ export function afficherInfobulle(f: F | null, x: number, y: number, niveau: Niv
       ${etat.params.salaireMode === 'local' ? `<dt>Salaire moyen${d.salaireSource === 'departement' ? ' (département)' : d.salaireSource === 'epci' ? ' (intercommunalité)' : ''}</dt><dd>${euros(d.salaire)}</dd>` : ''}
       ${etat.params.impot ? `<dt>Impôt sur le revenu</dt><dd>${euros(d.impot)}</dd>` : ''}
       <dt>Loyer ${d.indicateur === 'mai' ? 'maison' : d.indicateur === 'app12' ? 'T1-T2' : 'T3 et +'}</dt><dd>${d.loyer == null ? 'donnée indisponible' : `${euros(d.loyer)} <span style="color:var(--encre-3)">(${eurM2(d.loyerM2)})</span>`}</dd>
-      <dt>Carburant${etat.params.km ? ` (${d.carbuLibelle})` : ''}</dt><dd>${euros(d.carbu)}</dd>
+      <dt>Carburant${d.kmMois ? ` (${d.carbuLibelle})` : ''}</dt><dd>${d.trajet === null ? 'trajet de plus d’une heure' : euros(d.carbu)}</dd>
       <dt>Dépenses courantes</dt><dd>${euros(d.panier)}</dd>
     </dl>${badge}
     ${niveau === 'commune' ? `<p class="sous" style="margin:8px 0 0">Cliquez pour ouvrir la fiche.</p>` : ''}`;
