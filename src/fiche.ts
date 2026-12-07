@@ -26,7 +26,11 @@ export interface ContexteFiche {
   trajet?: (i: number) => Trajet | null | undefined;
   /** Durée maximale des trajets calculés (minutes). */
   limiteTrajet?: number;
+  /** false : sans les notes de méthode identiques pour toutes les communes (pages statiques, qui renvoient à la méthode). */
+  notesFixes?: boolean;
 }
+/** Note de méthode commune à toutes les communes : omise des pages statiques (35 000 répétitions). */
+const fixe = (ctx: Pick<ContexteFiche, 'notesFixes'>, html: string) => (ctx.notesFixes === false ? '' : html);
 
 const SENS_RANG: Partial<Record<ColonneRang, [string, string]>> = {
   la12: ['plus cher', 'moins cher'], la3: ['plus cher', 'moins cher'], lm: ['plus cher', 'moins cher'], pa: ['plus cher', 'moins cher'], pm: ['plus cher', 'moins cher'],
@@ -47,6 +51,8 @@ export interface OptionsCascade {
   domaine?: [number, number];
   couleurRav: string;
   ref?: { rav: number | null; libelle: string } | null;
+  /** Cadre seul (dimensions et description), dessiné ensuite par le script : pages statiques. */
+  vide?: boolean;
 }
 
 const moisLong = (m: string) => new Date(`${m}-15`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
@@ -79,7 +85,9 @@ function blocMarche(i: number, ctx: ContexteFiche, h: NiveauTitre): string {
       <tr><th>Zone tendue <span class="sous-val">${m.tendue ? 'préavis d’un mois pour le locataire d’un logement vide' : 'liste du décret n° 2013-392 modifié'}</span></th><td>${oui(m.tendue)}</td></tr>
       <tr><th>Encadrement des loyers ${m.encadrement && m.encadrement !== 'non' ? '<span class="sous-val">loyer plafonné à l’aide de loyers de référence</span>' : ''}</th><td>${m.encadrement == null ? INDISPO : m.encadrement === 'non' ? 'Non' : m.encadrement === 'toute la commune' ? 'Oui' : 'Sur une partie de la commune'}</td></tr>
     </tbody></table>
-    <p class="note">Le zonage A/B/C sert notamment aux plafonds du prêt à taux zéro et du logement intermédiaire.${m.encadrement && m.encadrement !== 'non' && s.encadrement?.page ? ` Loyers de référence et conditions : <a href="${esc(s.encadrement.page)}" target="_blank" rel="noopener">Service-Public.fr</a>.` : ''}</p>
+    ${(() => { const lien = m.encadrement && m.encadrement !== 'non' && s.encadrement?.page ? ` Loyers de référence et conditions : <a href="${esc(s.encadrement.page)}" target="_blank" rel="noopener">Service-Public.fr</a>.` : '';
+      const txt = (ctx.notesFixes === false ? '' : 'Le zonage A/B/C sert notamment aux plafonds du prêt à taux zéro et du logement intermédiaire.') + lien;
+      return txt ? `<p class="note">${txt.trim()}</p>` : ''; })()}
   </section>`;
 }
 
@@ -120,7 +128,8 @@ export function cascade(d: Detail, p: Params, o: OptionsCascade): string {
   etapes.push({ lib: 'Reste à vivre', de: 0, a: d.rav, val: d.rav, type: 'rav' });
 
   const H = haut + etapes.length * ligne + 16;
-  let svg = `<svg class="cascade" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Décomposition du budget mensuel : ${etapes.map((e) => `${e.lib} ${e.val == null ? INDISPO : euros(e.val)}`).join(', ')}">`;
+  let svg = `<svg class="cascade" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Décomposition du budget mensuel : ${etapes.map((e) => `${e.lib} ${e.val == null ? INDISPO : euros(e.val)}`).join(', ')}"${o.vide ? ' data-vide' : ''}>`;
+  if (o.vide) return svg + '</svg>';
   svg += `<path class="axe" d="M${x(0)} ${haut - 2}V${H - 4}"/>`;
   // Liaisons pointillées entre barres : un seul chemin (le SVG est répété dans 35 000 pages statiques).
   let liaisons = '';
@@ -177,7 +186,7 @@ function preparer(i: number, det: DetailCommune | null, ctx: ContexteFiche) {
 }
 
 /** Phrase de synthèse, alerte de fragilité et cascade du budget. */
-export function syntheseFiche(i: number, det: DetailCommune | null, ctx: ContexteFiche, { largeur = 340, ecart: avecEcart = true }: { largeur?: number; ecart?: boolean } = {}): string {
+export function syntheseFiche(i: number, det: DetailCommune | null, ctx: ContexteFiche, { largeur = 340, ecart: avecEcart = true, graphiqueVide = false }: { largeur?: number; ecart?: boolean; graphiqueVide?: boolean } = {}): string {
   const { c, meta, p, d, ecart, couleur, estChezMoi, refLib } = preparer(i, det, ctx);
   const fa = d.indicateur === 'mai' ? c.fm[i] : d.indicateur === 'app12' ? c.fa12[i] : c.fa3[i];
   const lUse = det?.l?.[d.indicateur];
@@ -205,7 +214,7 @@ export function syntheseFiche(i: number, det: DetailCommune | null, ctx: Context
   ${tr}
   <figure class="bloc">
     <figcaption>Votre budget mensuel ici</figcaption>
-    ${cascade(d, ctx.params, { largeur, couleurRav: couleur, ref: estChezMoi || !avecEcart ? null : { rav: ctx.reference.rav, libelle: refLib === 'chez moi' ? 'chez moi' : 'référence' } })}
+    ${cascade(d, ctx.params, { largeur, couleurRav: couleur, vide: graphiqueVide, ref: estChezMoi || !avecEcart ? null : { rav: ctx.reference.rav, libelle: refLib === 'chez moi' ? 'chez moi' : 'référence' } })}
   </figure>`;
 }
 
@@ -272,7 +281,8 @@ export function sectionsFiche(i: number, det: DetailCommune | null, ctx: Context
   const sLoyer = `<section class="bloc">
     <${h}>Loyer d’annonce <span class="discret">charges comprises, 2025</span></${h}>
     <table class="valeurs"><tbody>${ligneLoyer('app12')}${ligneLoyer('app3')}${ligneLoyer('mai')}</tbody></table>
-    <p class="note">Intervalle de prédiction à 95 % et nombre d’annonces dans la commune.${niveauLoyer ? ` Estimation calculée au niveau : ${niveauLoyer}.` : ''} Seuil T1-T2 / T3 et plus : ${55} m².</p>
+    ${ctx.notesFixes === false ? (niveauLoyer ? `<p class="note">Estimation calculée au niveau : ${niveauLoyer}.</p>` : '')
+      : `<p class="note">Intervalle de prédiction à 95 % et nombre d’annonces dans la commune.${niveauLoyer ? ` Estimation calculée au niveau : ${niveauLoyer}.` : ''} Seuil T1-T2 / T3 et plus : ${55} m².</p>`}
   </section>`;
 
   const sMarche = blocMarche(i, ctx, h);
@@ -299,7 +309,7 @@ export function sectionsFiche(i: number, det: DetailCommune | null, ctx: Context
         ${cap ? `<p class="achat-votre">Avec ${deux ? 'vos revenus' : 'votre revenu'}, vous pourriez emprunter environ <strong>${euros(Math.round(cap.emprunt / 1000) * 1000)}</strong>${p.apport > 0 ? ` (budget de ${euros(Math.round(cap.budget / 1000) * 1000)} avec l’apport)` : ''} : de quoi acheter <strong>${entier(cap.budget / m2)} m²</strong> ${p.logement === 'mai' ? 'de maison' : 'd’appartement'} ici.</p>
         <p class="note">Mensualité de ${euros(cap.mensualite)} (35 % des revenus nets) sur ${cap.duree} ans au taux moyen de ${nf2.format(cap.taux)} % (crédits nouveaux à l’habitat, ${moisLong(cr!.mois)}, Banque de France), règle du Haut Conseil de stabilité financière. Assurance emprunteur, frais de notaire et de garantie non déduits : le budget réel est plus faible.</p>`
           : `<p class="note">Capacité d’emprunt non calculable : ${d.salaire == null ? 'revenus indisponibles' : 'taux des crédits à l’habitat indisponible'}.</p>`}
-        <p class="note">Estimation = surface × prix médian au m², hors frais de notaire. Le prix médian d’un bien et sa surface médiane sont calculés séparément : leur rapport ne donne pas le prix au m².</p>`;
+        ${fixe(ctx, `<p class="note">Estimation = surface × prix médian au m², hors frais de notaire. Le prix médian d’un bien et sa surface médiane sont calculés séparément : leur rapport ne donne pas le prix au m².</p>`)}`;
     })()}`}
   </section>`;
 
@@ -344,7 +354,7 @@ export function sectionsFiche(i: number, det: DetailCommune | null, ctx: Context
       <tr><th>Taux communal</th><td >${tf?.commune != null ? pct(tf.commune, 2) : INDISPO}</td></tr>
       <tr><th>Taux toutes collectivités</th><td >${tf?.total != null ? pct(tf.total, 2) : INDISPO}</td></tr>
     </tbody></table>
-    <p class="note">Non comptée dans le reste à vivre : son montant dépend de la valeur locative cadastrale du logement, inconnue ici. Elle concerne les propriétaires.</p>
+    ${fixe(ctx, `<p class="note">Non comptée dans le reste à vivre : son montant dépend de la valeur locative cadastrale du logement, inconnue ici. Elle concerne les propriétaires.</p>`)}
   </section>`;
   return grouperThemes({ logement: [sLoyer, sMarche, sAchat, sLogements, vie.logement], budget: [sRevenus, sDepenses, sCarburant, sTaxe], emploi: [sEmploi, vie.emploi], services: [sServices], cadre: vie.cadre, risques: [sRisques], mobilite: [sMobilite] });
 }
@@ -388,7 +398,7 @@ function blocTerritoire(i: number, det: DetailCommune | null, ctx: ContexteFiche
       ${r?.ici != null ? ligne('Actifs travaillant dans la commune', 'parmi les actifs occupés qui y résident', pc(r.ici), pc(fr?.part_travail_ici)) : ''}
     </tbody></table>
     ${sect ? `<p class="note">Emplois par secteur : ${sect.map((v: number | null, k: number) => `${SECTEURS[k].toLowerCase()} ${pc(v)}`).join(' · ')}.</p>` : ''}
-    <p class="note">Chômage déclaré au recensement, différent du taux de chômage au sens du BIT.</p>
+    ${fixe(ctx, `<p class="note">Chômage déclaré au recensement, différent du taux de chômage au sens du BIT.</p>`)}
   </section>`];
 }
 
@@ -439,7 +449,7 @@ function blocCadre(i: number, det: DetailCommune | null, ctx: ContexteFiche, h: 
       ${ligne('Fibre optique', `locaux raccordables, ${esc(s.fibre?.trimestre ?? '')}`, `${pc(c.fib[i])}${fr?.fibre != null ? ` <span class="sous-val">France : ${pc(fr.fibre)}</span>` : ''}`)}
       ${equip}
     </tbody></table>
-    <p class="note">Nombre dans la commune ; à défaut, distance au plus proche. Sous ${nf1.format(s.apl?.seuil_sous_dense ?? 2.5)} consultations par an et par habitant : zone sous-dense (DREES).</p>
+    ${fixe(ctx, `<p class="note">Nombre dans la commune ; à défaut, distance au plus proche. Sous ${nf1.format(s.apl?.seuil_sous_dense ?? 2.5)} consultations par an et par habitant : zone sous-dense (DREES).</p>`)}
   </section>`,
 
   `<section class="bloc">
@@ -450,7 +460,7 @@ function blocCadre(i: number, det: DetailCommune | null, ctx: ContexteFiche, h: 
       ${ligne('Jours très chauds par an', `vers 2050${fourchette ? ` (${fourchette})` : ''}`, ch?.[2] != null ? `${jours(ch[2])} <span class="sous-val">${jours(ch[0])} en 1976-2005, ${jours(ch[5])} vers 2100</span>${position(ctx, 'jtc', i)}` : INDISPO)}
       ${vie.risques}
     </tbody></table>
-    <p class="note">Un arrêté reconnaît un événement indemnisé, pas le risque actuel. Jours très chauds : projections Météo-France, au moins 35 °C dans l’Hexagone.</p>
+    ${fixe(ctx, `<p class="note">Un arrêté reconnaît un événement indemnisé, pas le risque actuel. Jours très chauds : projections Météo-France, au moins 35 °C dans l’Hexagone.</p>`)}
   </section>`,
 
   `<section class="bloc">
@@ -462,7 +472,7 @@ function blocCadre(i: number, det: DetailCommune | null, ctx: ContexteFiche, h: 
       ${ligne('Travail à vélo ou à pied', '', `${tr?.[1] != null && tr?.[2] != null ? pc(tr[1] + tr[2]) : INDISPO}${trF?.[1] != null && trF?.[2] != null ? ` <span class="sous-val">France : ${pc(trF[1] + trF[2])}</span>` : ''}`)}
       ${vie.mobilite}
     </tbody></table>
-    <p class="note">Trains qui s’arrêtent en gare, dans les deux sens, horaires SNCF${s.gares?.jour ? ` du mardi ${new Date(s.gares.jour).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}.</p>
+    ${fixe(ctx, `<p class="note">Trains qui s’arrêtent en gare, dans les deux sens, horaires SNCF${s.gares?.jour ? ` du mardi ${new Date(s.gares.jour).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}.</p>`)}
   </section>`];
 }
 
@@ -496,18 +506,18 @@ function blocVie(i: number, det: DetailCommune | null, ctx: ContexteFiche, h: Ni
       ${tr('Eau conforme : physico-chimie', '', conf(cv.eau?.[1], fr.eau))}
       ${tr('Prix de l’eau', `TTC, base 120 m³ par an${s.prix_eau?.annee ? `, au 1er janvier ${s.prix_eau.annee + 1}` : ''}`, prix)}
     </tbody></table>
-    <p class="note">Air : pollution de fond modélisée (Hexagone), hors abords des grands axes. Prix : moyenne des services de la commune.</p>
+    ${fixe(ctx, `<p class="note">Air : pollution de fond modélisée (Hexagone), hors abords des grands axes. Prix : moyenne des services de la commune.</p>`)}
   </section>`;
   const ind = s.delinquance.indicateurs as [string, string][];
   const delits = ind.map(([k, lib], n) => {
-    const v = cv.de?.[n], u = k === 'cam' ? '‰ logements' : '‰ hab.';
-    const val = v === 'nd' ? `non diffusé${SOUS('peu de faits, secret statistique')}` : v == null ? INDISPO : `${nf1.format(v)} ${u}${SOUS(frs(fr.delits[n], '‰'))}`;
-    return tr(lib, '', val);
+    const v = cv.de?.[n];
+    const val = v === 'nd' ? `non diffusé${SOUS('peu de faits, secret statistique')}` : v == null ? INDISPO : `${nf1.format(v)} ‰${SOUS(frs(fr.delits[n], '‰'))}`;
+    return tr(lib, k === 'cam' ? 'pour 1 000 logements' : 'pour 1 000 habitants', val);
   }).join('');
   const sDelits = `<section class="bloc">
-    <${h}>Délinquance enregistrée <span class="discret">${s.delinquance.annee}, pour 1 000 habitants ou logements</span></${h}>
+    <${h}>Délinquance enregistrée <span class="discret">${s.delinquance.annee}</span></${h}>
     <table class="valeurs"><tbody>${delits}</tbody></table>
-    <p class="note">Faits constatés par la police et la gendarmerie, au lieu de commission : une hausse peut venir de plaintes plus nombreuses.</p>
+    ${fixe(ctx, `<p class="note">Faits constatés par la police et la gendarmerie, au lieu de commission : une hausse peut venir de plaintes plus nombreuses.</p>`)}
   </section>`;
   const tm = cv.tm, gel = cv.gel;
   const risques = (tm?.[0] != null ? tr('Température moyenne', 'climat 1976-2005', `${unite(tm[0], '°C')}${SOUS(tm[1] != null ? `${nf1.format(tm[1])} °C vers 2050` : '')}`) : '')

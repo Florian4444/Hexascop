@@ -108,13 +108,22 @@ function demarrer(d: DonneesIle, meta: Meta, form: HTMLFormElement) {
   const rendreAvec = (det: DetailCommune | null) => {
     // L'écart à la référence (commune du Français médian) n'est connu que pour les réglages par défaut.
     const defaut = parDefaut(params);
-    const ctx: ContexteFiche = { c: d.c, meta, params, dep: () => d.dep ?? undefined, reference: { rav: defaut ? d.reference : null, libelle: '' }, chezMoi: null, centiles: d.centiles };
+    const ctx: ContexteFiche = { c: d.c, meta, params, dep: () => d.dep ?? undefined, reference: { rav: defaut ? d.reference : null, libelle: '' }, chezMoi: null, centiles: d.centiles, notesFixes: false };
     resultat.innerHTML = syntheseFiche(0, det, ctx, { largeur: Math.max(300, Math.min(resultat.clientWidth || 520, 560)), ecart: defaut });
     sections.innerHTML = sectionsFiche(0, det, ctx, 'h2');
     document.getElementById('sim-reinit')!.hidden = defaut;
   };
 
   remplir();
+  // Graphique du budget : la page statique n'en contient que le cadre (dimensions et description), dessiné ici.
+  const vide = resultat.querySelector('svg.cascade[data-vide]');
+  if (vide && parDefaut(params)) {
+    const ctx: ContexteFiche = { c: d.c, meta, params, dep: () => d.dep ?? undefined, reference: { rav: d.reference, libelle: '' }, chezMoi: null, centiles: d.centiles };
+    const t = document.createElement('div');
+    t.innerHTML = syntheseFiche(0, null, ctx, { largeur: 520 });
+    const svg = t.querySelector('svg.cascade');
+    if (svg) vide.replaceWith(svg);
+  }
   // Réglages par défaut : la fiche statique est déjà juste, rien à recalculer.
   if (!parDefaut(params)) rendre();
   form.addEventListener('input', () => {

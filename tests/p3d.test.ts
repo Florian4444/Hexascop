@@ -35,7 +35,7 @@ describe('cadre de vie dans la fiche', () => {
     expect(h).toContain('6,5 µg/m³');
     expect(h).toContain('repère OMS : 5');
     expect(h).toContain('4,40 €/m³');
-    expect(h).toContain('4,2 ‰ logements');
+    expect(h).toMatch(/Cambriolages de logement.*pour 1 000 logements.*4,2 ‰/);
     expect(h).toMatch(/Violences physiques hors cadre familial.*non diffusé/);
     expect(h).toContain('12,5 %');
     expect(h).toContain('5 pour 1 000 hab.');

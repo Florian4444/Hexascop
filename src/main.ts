@@ -79,6 +79,8 @@ async function demarrer() {
   (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200)))(() => construireIndex());
   if (carte.zoom >= SEUIL_ZOOM_COMMUNES - 0.4) chargerCommunesVisibles(carte.zoneUtile());
   appliquerVue(depuisUrl.vue, true);
+  // Lien « méthode » des pages communes : la méthode s'ouvre directement.
+  if (new URLSearchParams(location.search).has('methode')) $('btn-methode').click();
   // Lien vers la carte des trajets : la carte s'ouvre autour du lieu de travail (sauf fiche ouverte, qui centre déjà).
   const it = etat.travail ? etat.idx.get(etat.travail.code) : undefined;
   if (etat.indicateur === 'trajet' && it != null && depuisUrl.vue.type !== 'fiche' && c.x[it] != null && c.y[it] != null) carte.flyTo([c.x[it]!, c.y[it]!], 8.4);
