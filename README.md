@@ -38,6 +38,14 @@ Uniquement des données ouvertes. Une donnée manquante s'affiche « donnée ind
   très chauds projeté (Météo-France, Climadiag Commune).
 - **Mobilité** : horaires théoriques des trains SNCF (GTFS, SNCF Voyageurs) et du RER, du Transilien et des tram-trains
   franciliens (GTFS, Île-de-France Mobilités) : gare desservie la plus proche et trains par jour.
+- **Cadre de vie** : qualité de l'air de fond (PM2,5, NO₂), température moyenne et jours de gel, conformité de l'eau
+  distribuée (indicateurs territoriaux d'Ecolab, d'après l'Ineris, Météo-France et le ministère de la Santé) ; prix de
+  l'eau (SISPEA, Office français de la biodiversité) ; délinquance enregistrée (SSMSI, ministère de l'Intérieur) ;
+  diagnostics de performance énergétique (ADEME) ; logements commencés (Sitadel, SDES) ; créations d'entreprises
+  (Insee, SIDE) ; bornes de recharge (base nationale consolidée IRVE, transport.data.gouv.fr).
+- **Quartiers (IRIS)** des communes d'au moins 10 000 habitants : contours (IGN, Géoplateforme), niveau de vie médian
+  (Insee, Filosofi 2021), logement et activité (Insee, recensement 2022). Les fichiers SISPEA sont au format `.xls` :
+  leur lecture demande Python et `xlrd` (`pip install xlrd`).
 - **Population** : Insee, populations de référence 2023. **Contours** : Etalab, d'après IGN Admin Express COG 2025.
 - **Règles du marché locatif** : zonage A/B/C (ministère du Logement), zones tendues (liste du simulateur de
   Service-Public.fr), encadrement des loyers (liste de Service-Public.fr recopiée dans `config/encadrement-loyers.json`).
@@ -47,6 +55,12 @@ Uniquement des données ouvertes. Une donnée manquante s'affiche « donnée ind
 (`.github/workflows/donnees.yml`) les régénère chaque lundi (et à la demande depuis l'onglet Actions), les contrôle et
 les publie dans la release [`donnees`](../../releases/tag/donnees) (version précédente conservée), puis relance la
 mise en ligne. Pour travailler sur le site, `npm run donnees` installe la dernière version publiée dans `public/data/`.
+
+Les temps de trajet en voiture entre communes (lieu de travail) viennent du workflow « Trajets »
+(`.github/workflows/trajets.yml`) : il prépare le réseau routier OpenStreetMap de France métropolitaine avec OSRM,
+calcule les trajets de moins de 60 minutes (`scripts/trajets.js`), les publie dans la release
+[`trajets`](../../releases/tag/trajets) puis relance « Données ». Calcul lourd (environ 1 h 15) : il tourne
+automatiquement une fois par an, le 12 janvier, et peut être lancé à la demande depuis l'onglet Actions.
 
 Chaque mois, le workflow « Vérification des sources » (`scripts/verifier-sources.js`) signale dans un ticket
 « sources » les liens cassés, les nouvelles éditions (carte des loyers, année DVF) et toute valeur recopiée

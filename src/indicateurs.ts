@@ -4,12 +4,12 @@ import { etat, detailCommune, detailDepartement, trajetCommune } from './etat';
 import { SEUIL_T12_M2, capaciteAchat } from './calc';
 import { euros, eurM2, entier, INDISPO } from './format';
 import { bornesQuantiles } from './scale';
-import type { Recensement, Departement } from './data';
+import type { Recensement, Departement, ColonneVie } from './data';
 import { INDICES, scores, poidsEnTexte, type IndiceId } from './indices';
 
 export interface Indicateur {
   id: IndicateurId;
-  groupe: 'Budget' | 'Immobilier' | 'Revenus' | 'Logement' | 'Emploi et population' | 'Services' | 'Risques et climat' | 'Mobilité' | 'Indices et familles';
+  groupe: 'Budget' | 'Immobilier' | 'Revenus' | 'Logement' | 'Emploi et population' | 'Services' | 'Environnement' | 'Sécurité' | 'Risques et climat' | 'Mobilité' | 'Indices et familles';
   court: string;
   libelle: () => string;
   unite: string;
@@ -193,6 +193,47 @@ Object.assign(INDICATEURS, {
     'tc', (d) => d.recensement?.transports?.[5], '%', 1, (v) => `${nf1.format(v)} %`),
 } satisfies Partial<Record<IndicateurId, Indicateur>>);
 
+// ——— Cadre de vie (3.9) ———
+/** Colonne communale du groupe « vie » et moyenne départementale pondérée par la population. */
+function vie(id: IndicateurId, groupe: Indicateur['groupe'], court: string, libelle: () => string, col: ColonneVie, unite: string, pas: number,
+  fmt: (v: number) => string, sansValeur = INDISPO): Indicateur {
+  return {
+    id, groupe, court, unite, pas, libelle,
+    fmt: (v) => (v == null ? sansValeur : fmt(v)),
+    commune: (i) => etat.communes![col]?.[i] ?? null,
+    departement: (c) => etat.depByCode.get(c)?.vie?.[col] ?? null,
+  };
+}
+const src = () => etat.meta?.sources ?? {};
+const ug = (v: number) => `${nf1.format(v)} µg/m³`;
+const pourMille = (v: number, de: string) => `${nf1.format(v)} pour 1 000 ${de}`;
+Object.assign(INDICATEURS, {
+  particules: vie('particules', 'Environnement', 'Particules fines (PM2,5)', () => `Particules fines PM2,5 : concentration moyenne annuelle de fond en ${src().air?.annee ?? ''} (µg/m³ ; valeur guide de l’OMS : 5)`,
+    'pf', 'µg/m³', 0.5, ug),
+  dioxyde: vie('dioxyde', 'Environnement', 'Dioxyde d’azote (NO₂)', () => `Dioxyde d’azote : concentration moyenne annuelle de fond en ${src().air?.annee ?? ''} (µg/m³ ; valeur guide de l’OMS : 10)`,
+    'no2', 'µg/m³', 1, ug),
+  eau: vie('eau', 'Environnement', 'Qualité de l’eau du robinet', () => `Prélèvements d’eau distribuée conformes aux limites physico-chimiques (pesticides, nitrates…) en ${src().eau?.annee ?? ''} (%)`,
+    'eau', '%', 1, (v) => `${nf1.format(v)} %`),
+  temperature: vie('temperature', 'Risques et climat', 'Température moyenne', () => 'Température moyenne annuelle, climat de référence 1976-2005 (°C ; Météo-France, Hexagone)',
+    'tmo', '°C', 0.5, (v) => `${nf1.format(v)} °C`),
+  gel: vie('gel', 'Risques et climat', 'Jours de gel', () => 'Jours de gel par an, climat de référence 1976-2005 (Météo-France, Hexagone)',
+    'gel', 'jours', 1, (v) => `${entier(v)} jour${v >= 2 ? 's' : ''} par an`),
+  prixeau: vie('prixeau', 'Budget', 'Prix de l’eau potable', () => `Prix TTC de l’eau potable pour 120 m³ par an, hors assainissement (€/m³, au 1er janvier ${src().prix_eau?.annee ? src().prix_eau.annee + 1 : ''} ; SISPEA)`,
+    'pxe', '€/m³', 0.1, (v) => `${nf2.format(v)} €/m³`),
+  cambriolages: vie('cambriolages', 'Sécurité', 'Cambriolages', () => `Cambriolages de logement enregistrés en ${src().delinquance?.annee ?? ''} pour 1 000 logements (police et gendarmerie)`,
+    'cam', '‰', 0.5, (v) => pourMille(v, 'logements'), 'non diffusé ou indisponible'),
+  violences: vie('violences', 'Sécurité', 'Violences physiques', () => `Violences physiques hors cadre familial enregistrées en ${src().delinquance?.annee ?? ''} pour 1 000 habitants (police et gendarmerie)`,
+    'vio', '‰', 0.5, (v) => pourMille(v, 'habitants'), 'non diffusé ou indisponible'),
+  dpe: vie('dpe', 'Logement', 'DPE classés F ou G', () => 'Part des diagnostics de performance énergétique classés F ou G depuis juillet 2021 (%, ADEME)',
+    'dpe', '%', 1, (v) => `${nf1.format(v)} %`),
+  construction: vie('construction', 'Logement', 'Construction neuve', () => `Logements commencés par an pour 1 000 habitants, moyenne ${src().construction?.debut ?? ''}-${src().construction?.fin ?? ''} (Sitadel)`,
+    'con', '‰', 0.5, (v) => `${nf1.format(v)} pour 1 000 hab. par an`),
+  creations: vie('creations', 'Emploi et population', 'Créations d’entreprises', () => `Entreprises créées en ${src().creations?.annee ?? ''} pour 1 000 habitants, micro-entreprises comprises (Insee)`,
+    'cre', '‰', 0.5, (v) => pourMille(v, 'habitants')),
+  bornes: vie('bornes', 'Mobilité', 'Borne de recharge', () => 'Distance à la borne de recharge publique la plus proche (km, à vol d’oiseau ; 0 si la commune en compte une)',
+    'irv', 'km', 0.5, (v) => (v === 0 ? 'dans la commune' : `${nf1.format(v)} km`)),
+} satisfies Partial<Record<IndicateurId, Indicateur>>);
+
 // ——— Indices synthétiques et familles de communes ———
 /** Moyenne par département, pondérée par la population, d'une valeur communale (cache par tableau de valeurs). */
 const cacheDep = new WeakMap<object, Map<string, number | null>>();
@@ -258,6 +299,8 @@ export function bornesIndicateur(id: IndicateurId): number[] {
   // Curseur temporel : seuils communs à toutes les années (septiles de l'ensemble des prix annuels), pour des couleurs comparables.
   // Temps de trajet : seuils fixes (zones de 15, 30 et 45 minutes et intermédiaires).
   if (id === 'trajet') return [5, 10, 15, 20, 30, 45];
+  // Qualité de l'eau : la moitié des communes est à 100 %, des quantiles n'auraient pas de sens.
+  if (id === 'eau') return [70, 90, 95, 99, 100];
   if (id === 'achat' && rangAnnee() >= 0) {
     const cle = `achat-${p.logement}-annees`;
     const s = p.logement === 'mai' ? etat.communes?.svm : etat.communes?.sva;
@@ -287,7 +330,7 @@ export function bornesIndicateur(id: IndicateurId): number[] {
 
 /** Options groupées (Budget, Immobilier, Revenus) pour les listes d'indicateurs. */
 export function optionsIndicateurs(actif: IndicateurId, exclure: IndicateurId[] = []): string {
-  const groupes = ['Budget', 'Indices et familles', 'Immobilier', 'Revenus', 'Logement', 'Emploi et population', 'Services', 'Risques et climat', 'Mobilité'] as const;
+  const groupes = ['Budget', 'Indices et familles', 'Immobilier', 'Revenus', 'Logement', 'Emploi et population', 'Services', 'Environnement', 'Sécurité', 'Risques et climat', 'Mobilité'] as const;
   return groupes.map((g) => `<optgroup label="${g}">${Object.values(INDICATEURS).filter((x) => x.groupe === g && !exclure.includes(x.id))
     .map((x) => `<option value="${x.id}" ${x.id === actif ? 'selected' : ''}>${x.court}</option>`).join('')}</optgroup>`).join('');
 }

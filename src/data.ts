@@ -25,6 +25,11 @@ export interface Meta {
   recensement_france?: Recensement | null;
   /** Moyenne France de l'APL aux médecins généralistes (pondérée par la population standardisée) et part des locaux raccordables à la fibre. */
   services_france?: { apl: number | null; fibre: number | null };
+  /** Cadre de vie, France entière : moyennes pondérées par la population (air, climat, eau, prix de l'eau potable et de
+   * l'assainissement, distance à une borne) ; taux nationaux des délits (ordre de meta.sources.delinquance.indicateurs) ;
+   * part des DPE en F-G ; logements commencés et créations d'entreprises pour 1 000 habitants. Absent des données antérieures. */
+  vie_france?: { pf: number | null; no2: number | null; tmo: number | null; gel: number | null; eau: number | null; eaub: number | null;
+    pxe: number | null; pxa: number | null; delits: (number | null)[]; dpe: number | null; con: number | null; cre: number | null; irv: number | null };
   /** Intercommunalités : [code SIREN, nom], dans l'ordre des indices de la colonne communale `ep`. */
   epcis?: [string, string][];
   /** Familles de communes ; absent des données antérieures. */
@@ -73,7 +78,12 @@ export interface Departement {
   recensement?: Recensement | null;
   /** Moyennes des communes pondérées par la population : APL, fibre (%), arrêtés CatNat, jours très chauds 2050, distance à une gare (km). */
   cadre?: { apl: number | null; fib: number | null; cat: number | null; jtc: number | null; gar: number | null } | null;
+  /** Cadre de vie : mêmes clés que les colonnes communales du groupe « vie ». */
+  vie?: Partial<Record<ColonneVie, number | null>> | null;
 }
+
+/** Colonnes communales du cadre de vie (3.9). */
+export type ColonneVie = 'pf' | 'no2' | 'tmo' | 'gel' | 'eau' | 'pxe' | 'cam' | 'vio' | 'dpe' | 'con' | 'cre' | 'irv';
 
 /** Série annuelle DVF : [année, prix médian au m² (null sous le seuil de ventes), nombre de ventes]. */
 export type SerieDvf = [number, number | null, number][];
@@ -127,6 +137,12 @@ export interface Communes {
   sva: ((number | null)[] | null)[]; svm: ((number | null)[] | null)[];
   /** Famille de communes : indice dans meta.typologie.familles (null : trop de données manquantes). */
   typ: (number | null)[];
+  /** Cadre de vie : PM2,5 et NO2 (µg/m³), température moyenne et jours de gel (climat 1976-2005), conformité physico-chimique
+   * de l'eau (%), prix de l'eau potable (€/m³), cambriolages (‰ logements) et violences physiques hors famille (‰ habitants ;
+   * nuls si non diffusés), part des DPE en F-G (%), logements commencés et créations d'entreprises (‰ habitants), distance à
+   * une borne de recharge (km, 0 dans la commune). */
+  pf: (number | null)[]; no2: (number | null)[]; tmo: (number | null)[]; gel: (number | null)[]; eau: (number | null)[]; pxe: (number | null)[];
+  cam: (number | null)[]; vio: (number | null)[]; dpe: (number | null)[]; con: (number | null)[]; cre: (number | null)[]; irv: (number | null)[];
 }
 
 /** Typologie des territoires (scripts/lib/typologie.js). */
@@ -166,6 +182,7 @@ export const GROUPES = {
   epci: ['ep'],
   series: ['sva', 'svm'],
   typologie: ['typ'],
+  vie: ['pf', 'no2', 'tmo', 'gel', 'eau', 'pxe', 'cam', 'vio', 'dpe', 'con', 'cre', 'irv'],
 } as const satisfies Record<string, readonly (keyof Communes)[]>;
 export type Groupe = keyof typeof GROUPES;
 /** Groupes lus par la fiche, le comparateur, les classements et la recherche (les séries annuelles, réservées au curseur temporel, à part). */
@@ -227,6 +244,18 @@ export const loadDepShapes = async () => topoToGeo(await getJSON('geo/departemen
 export const loadRegionShapes = async () => topoToGeo(await getJSON('geo/regions.json'));
 export const loadEpciShapes = async () => topoToGeo(await getJSON('geo/epci.json'));
 
+/** Quartiers IRIS d'un département (communes d'au moins 10 000 habitants) : code IRIS, nom, commune, type, valeurs
+ *  [niveau de vie médian, chômage %, propriétaires %, HLM %, logements vacants %, population des ménages]. */
+export interface ProprietesIris { code: string; n: string; m: string; t: string; v: (number | null)[] }
+const irisCache = new Map<string, Promise<FeatureCollection<Geometry, ProprietesIris>>>();
+export function loadIris(dep: string): Promise<FeatureCollection<Geometry, ProprietesIris>> {
+  if (!irisCache.has(dep)) {
+    irisCache.set(dep, getJSON(`iris/${dep}.json`).then((t) => topoToGeo(t) as unknown as FeatureCollection<Geometry, ProprietesIris>)
+      .catch((e) => { irisCache.delete(dep); throw e; }));
+  }
+  return irisCache.get(dep)!;
+}
+
 const communeShapeCache = new Map<string, Promise<Shapes>>();
 export function loadCommuneShapes(dep: string): Promise<Shapes> {
   if (!communeShapeCache.has(dep)) {
@@ -256,6 +285,17 @@ export interface DetailCommune {
   ch?: (number | null)[] | null;
   /** Gare desservie la plus proche : nom, distance (km), trains par jour un mardi type, 1 si desservie par le RER, le Transilien ou un tram-train francilien (horaires IDFM). */
   ga?: [nom: string, km: number, trains: number, idf?: 0 | 1] | null;
+  /** Cadre de vie (scripts/build-data.js) ; absent des données antérieures. */
+  cv?: DetailVie;
+}
+/** Cadre de vie d'une commune : air [PM2,5, NO2] ; température et gel [référence 1976-2005, 2050] ; eau [microbiologie,
+ * physico-chimie] (%) ; prix [eau potable, assainissement] (€/m³) ; délits (taux, « nd » si non diffusé ; ordre de
+ * meta.sources.delinquance.indicateurs) ; DPE [nombre, part F-G %] ; logements commencés par an ; créations d'entreprises ;
+ * bornes [points de charge dans la commune (null pour un arrondissement), distance à la plus proche (km)]. */
+export interface DetailVie {
+  air: [number | null, number | null] | null; tm: [number | null, number | null] | null; gel: [number | null, number | null] | null;
+  eau: [number | null, number | null] | null; px: [number | null, number | null] | null; de: (number | 'nd' | null)[] | null;
+  dpe: [number, number | null] | null; lo: number | null; cr: number | null; bo: [number | null, number | null];
 }
 const detailCache = new Map<string, Promise<Record<string, DetailCommune>>>();
 export function loadDetail(dep: string): Promise<Record<string, DetailCommune>> {

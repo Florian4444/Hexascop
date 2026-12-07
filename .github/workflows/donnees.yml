@@ -34,6 +34,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Prix de l'eau (SISPEA) : fichiers .xls lus par scripts/lib/xls-csv.py.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install xlrd==2.0.2
       - name: Cache des téléchargements
         if: ${{ !inputs.complet }}
         uses: actions/cache/restore@v4

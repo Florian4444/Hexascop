@@ -60,24 +60,11 @@ const jsonld = [{
   <section class="simulateur" aria-labelledby="sim-titre">
     <h2 id="sim-titre">Votre budget à {nom}</h2>
     <form id="simulateur" autocomplete="off">
-      <fieldset class="sim-champs">
-        <legend class="visuel-masque">Vos réglages</legend>
-        <label>Ménage<select name="menage"><option value="seul">Seul</option><option value="couple">En couple</option></select></label>
-        <label>Enfants à charge<input name="enfants" type="number" inputmode="numeric" min="0" max="8" step="1" value={params.enfants} /></label>
-        <label>Salaire net mensuel (€)<input name="salaire" type="number" inputmode="numeric" min="0" max="50000" step="50" value={params.salaire} /></label>
-        <label class="sim-conjoint" hidden>Salaire net du conjoint (€)<input name="salaire2" type="number" inputmode="numeric" min="0" max="50000" step="50" value={params.salaire2} /></label>
-        <label>Salaire pris en compte<select name="salaireMode"><option value="perso">Le mien</option><option value="local">Salaire moyen local</option></select></label>
-        <label>Logement<select name="logement"><option value="app">Appartement</option><option value="mai">Maison</option></select></label>
-        <label>Surface (m²)<input name="surface" type="number" inputmode="numeric" min="9" max="250" step="1" value={params.surface} /></label>
-        <label>Km en voiture par mois<input name="km" type="number" inputmode="numeric" min="0" max="4000" step="50" value={params.km} /></label>
-        <label>Carburant<select name="carburant"><option value="gazole">Gazole</option><option value="e10">SP95-E10</option></select></label>
-        <label>Apport pour acheter (€)<input name="apport" type="number" inputmode="numeric" min="0" max="5000000" step="1000" value={params.apport} /></label>
-        <label>Durée du crédit (ans)<input name="duree" type="number" inputmode="numeric" min="5" max="25" step="1" value={params.duree} /></label>
-        <label class="case"><input name="impot" type="checkbox" checked={params.impot} /> Déduire l’impôt sur le revenu</label>
-      </fieldset>
+      <fieldset class="sim-champs" data-attente><legend class="visuel-masque">Vos réglages</legend></fieldset>
+      <noscript><style>.sim-champs[data-attente],.cascade[data-vide]{display:none}</style></noscript>
       <p class="sim-hypotheses">Locataire ; dépenses courantes d’une personne seule {euros(params.panierBase)} par mois, ajustées au niveau des prix de la zone et à la taille du ménage. Prestations sociales non comptées. <button type="button" class="bouton petit" id="sim-reinit" hidden>Réglages par défaut</button></p>
     </form>
-    <div id="sim-resultat" aria-live="polite" set:html={compact(syntheseFiche(i, det, ctx, { largeur: 520 }))} />
+    <div id="sim-resultat" aria-live="polite" set:html={compact(syntheseFiche(i, det, ctx, { largeur: 520, graphiqueVide: true }))} />
     <p class="carte-cta">
       <a class="bouton" href={`${racine}?commune=${code}`}>Voir {nom} sur la carte</a>
       <a class="bouton" href={`${racine}?comparer=${code}`}>Comparer avec une autre commune</a>
@@ -85,7 +72,8 @@ const jsonld = [{
   </section>
 
   <nav class="sommaire" aria-label="Thèmes de la fiche">{THEMES.map(([id, lib]) => <a href={`#theme-${id}`}>{lib}</a>)}</nav>
-  <div id="sections" set:html={compact(sectionsFiche(i, det, ctx, 'h2'))} />
+  <div id="sections" set:html={compact(sectionsFiche(i, det, { ...ctx, notesFixes: false }, 'h2'))} />
+  <p class="note">Définitions, sources et limites de chaque donnée : <a href={`${racine}?methode`}>méthode</a>.</p>
 
   {proches.length > 0 && (
     <section class="bloc" aria-labelledby="proches-titre">

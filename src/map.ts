@@ -9,6 +9,8 @@ import type { RGB } from './oklch';
 import { ACCENT, INDISPO_RGB } from './scale';
 
 export const SEUIL_ZOOM_COMMUNES = 7;
+/** Zoom à partir duquel les communes d'au moins 10 000 habitants sont découpées en IRIS (indicateurs disponibles à ce niveau). */
+export const SEUIL_ZOOM_IRIS = 10.5;
 export const VUE_FRANCE = { center: [2.45, 46.35] as [number, number], zoom: 5.25 };
 
 /** Marges de la carte pour que la France reste dans la zone libre entre les panneaux. */
@@ -74,9 +76,9 @@ export interface Unite {
 
 export type Props = { code: string; u?: Unite };
 /** Niveau d'une unité de la carte. */
-export type Niveau = 'region' | 'departement' | 'epci' | 'commune';
+export type Niveau = 'region' | 'departement' | 'epci' | 'hexagone' | 'commune' | 'iris';
 /** Niveau choisi : automatique (départements puis communes au zoom) ou imposé. */
-export type ModeNiveau = 'auto' | 'region' | 'departement' | 'epci';
+export type ModeNiveau = 'auto' | 'region' | 'departement' | 'epci' | 'hexagone';
 export type F = Feature<Geometry, Props>;
 
 export interface CarteCallbacks {
@@ -91,6 +93,11 @@ export class Carte {
   private deps: F[] = [];
   private regions: F[] = [];
   private epcis: F[] = [];
+  /** Grille d'hexagones affichée (sa taille dépend du zoom) ; l'identifiant du calque change avec elle. */
+  private hexagones: { id: string; f: F[] } = { id: '', f: [] };
+  /** Quartiers IRIS par département, et indicateur affiché disponible à ce niveau. */
+  private iris = new Map<string, F[]>();
+  irisActif = false;
   /** Niveau affiché : automatique, ou région, département, intercommunalité quel que soit le zoom. */
   mode: ModeNiveau = 'auto';
   /** Communes par lot (départements chargés ensemble) : un calque par lot, dont les données ne changent plus
@@ -151,6 +158,9 @@ export class Carte {
   setDepartements(f: F[]) { this.deps = f; this.version++; this.render(); }
   setRegions(f: F[]) { this.regions = f; this.version++; this.render(); }
   setEpcis(f: F[]) { this.epcis = f; this.version++; this.render(); }
+  ajouterIris(dep: string, f: F[]) { if (!this.iris.has(dep)) { this.iris.set(dep, f); this.render(); } }
+  setIrisActif(b: boolean) { if (b !== this.irisActif) { this.irisActif = b; this.render(); } }
+  setHexagones(id: string, f: F[]) { this.hexagones = { id, f }; this.version++; this.render(); }
   setMode(m: ModeNiveau) { this.mode = m; this.render(); }
   /** Niveau effectivement affiché au zoom courant. */
   get niveauAffiche(): Niveau {
@@ -194,7 +204,7 @@ export class Carte {
       visible,
       filled: true,
       // Fin liseré entre communes pour lire les limites (couleur fixe : jamais recalculé).
-      stroked: niveau === 'commune' || niveau === 'epci',
+      stroked: niveau !== 'region' && niveau !== 'departement',
       getLineColor: [10, 20, 40, 150],
       lineWidthUnits: 'pixels',
       getLineWidth: 0.5,
@@ -273,7 +283,9 @@ export class Carte {
         this.layer('regions', this.regions, 'region', this.mode === 'region'),
         this.layer('departements', this.deps, 'departement', this.mode === 'departement' || (this.mode === 'auto' && !communes)),
         this.layer('epcis', this.epcis, 'epci', this.mode === 'epci'),
+        ...(this.hexagones.id ? [this.layer(`hexagones-${this.hexagones.id}`, this.hexagones.f, 'hexagone', this.mode === 'hexagone')] : []),
         ...[...this.communes].map(([dep, f]) => this.layer(`communes-${dep}`, f, 'commune', affiches.has(dep), this.versionCalque(dep, affiches.has(dep)))),
+        ...[...this.iris].map(([dep, f]) => this.layer(`iris-${dep}`, f, 'iris', communes && this.irisActif && this.zoom >= SEUIL_ZOOM_IRIS)),
         contours,
         new GeoJsonLayer({
           id: 'contours-reg', data: this.regions as any, visible: this.mode === 'region', filled: false, stroked: true,

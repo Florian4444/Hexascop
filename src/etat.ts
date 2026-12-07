@@ -9,12 +9,15 @@ export { DEFAUTS, HORS_DVF, raisonHorsDvf, esc } from './commun';
 export type IndicateurId = 'rav' | 'loyer' | 'achat' | 'bien' | 'votrebien' | 'surfaceachat' | 'annees' | 'evolution' | 'ventes' | 'revenu' | 'salaire'
   | 'chomage' | 'emplois' | 'evolemploi' | 'evolpop' | 'proprietaires' | 'sociaux' | 'residsec' | 'vacants'
   | 'medecins' | 'fibre' | 'catnat' | 'chaleur' | 'gare' | 'transports'
-  | 'ilogement' | 'iservices' | 'idynamisme' | 'iattractivite' | 'iclimat' | 'famille' | 'trajet';
+  | 'ilogement' | 'iservices' | 'idynamisme' | 'iattractivite' | 'iclimat' | 'famille' | 'trajet'
+  | 'particules' | 'dioxyde' | 'temperature' | 'gel' | 'eau' | 'prixeau' | 'cambriolages' | 'violences' | 'dpe' | 'construction' | 'creations' | 'bornes';
 
 /** Indicateurs du recensement (groupe de colonnes « territoire »). */
 export const INDICATEURS_TERRITOIRE: IndicateurId[] = ['chomage', 'emplois', 'evolemploi', 'evolpop', 'proprietaires', 'sociaux', 'residsec', 'vacants'];
 /** Services, risques et mobilité (groupe de colonnes « cadre »). */
 export const INDICATEURS_CADRE: IndicateurId[] = ['medecins', 'fibre', 'catnat', 'chaleur', 'gare', 'transports'];
+/** Cadre de vie : air, climat actuel, eau, délinquance, DPE, construction, créations d'entreprises, bornes (groupe « vie »). */
+export const INDICATEURS_VIE: IndicateurId[] = ['particules', 'dioxyde', 'temperature', 'gel', 'eau', 'prixeau', 'cambriolages', 'violences', 'dpe', 'construction', 'creations', 'bornes'];
 
 export const etat = {
   params: { ...DEFAUTS, ...JSON.parse(localStorage.getItem('ccvi-params') ?? '{}') } as Params,
@@ -27,7 +30,7 @@ export const etat = {
   reference: { rav: null as number | null, libelle: '' },
   indicateur: 'rav' as IndicateurId,
   /** Niveau de la carte : automatique (départements puis communes) ou imposé. */
-  niveau: 'auto' as 'auto' | 'region' | 'departement' | 'epci',
+  niveau: 'auto' as 'auto' | 'region' | 'departement' | 'epci' | 'hexagone',
   /** Année du prix d'achat au m² (curseur temporel) ; null : période récente (deux dernières années). */
   annee: null as number | null,
   /** Second indicateur de la carte bivariée ; null : carte d'un seul indicateur. */
@@ -77,6 +80,7 @@ export function groupesRequis(indicateur: IndicateurId, salaireMode: Params['sal
   if (indicateur === 'revenu') g.add('revenus');
   if (INDICATEURS_TERRITOIRE.includes(indicateur)) g.add('territoire');
   if (INDICATEURS_CADRE.includes(indicateur)) g.add('cadre');
+  if (INDICATEURS_VIE.includes(indicateur)) g.add('vie');
   if (indicateur === 'salaire' || salaireMode === 'local') g.add('salaires');
   return [...g];
 }

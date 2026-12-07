@@ -120,10 +120,13 @@ export interface DonneesIle {
   reference: number | null;
   centiles: Partial<Record<ColonneRang, number>>;
 }
+/** Colonnes que la fiche d'une page commune ne lit pas (cadre de vie : détail du département ; positions : centiles
+ *  précalculés ; séries, famille, intercommunalité, coordonnées : carte seulement). */
+const HORS_ILE = new Set(['pf', 'no2', 'tmo', 'gel', 'eau', 'pxe', 'cam', 'vio', 'dpe', 'con', 'cre', 'irv', 'sva', 'svm', 'typ', 'ep', 'x', 'y', 'la', 'fa', 'gar', 'jtc']);
 export function donneesIle(i: number): DonneesIle {
   const { c, reference, depByCode } = donnees();
   const un: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(c)) if (Array.isArray(v) && k !== 'zones') un[k] = [v[i]];
+  for (const [k, v] of Object.entries(c)) if (Array.isArray(v) && k !== 'zones' && !HORS_ILE.has(k)) un[k] = [v[i]];
   un.zones = [c.zones[c.z[i]]];
   un.z = [0];
   // Du département, la fiche et le calcul n'utilisent que le nom, le salaire moyen (repli) et les carburants.

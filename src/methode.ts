@@ -1,6 +1,7 @@
 // Bloc « Méthode et sources » : le calcul, les données (avec leur couverture réelle), les choix et les limites.
 import { etat, esc } from './etat';
 import { entier, pct } from './format';
+import { surfaceHex } from './hexagones';
 import { SEUIL_T12_M2 } from './calc';
 import { INDICES, SEUIL_POIDS, centilesVariable, correlation, scores, poidsDe } from './indices';
 import { ABATTEMENT, BAREME, DECOTE, DECOTE_COUPLE, PLAFOND_QF, SEUIL_RECOUVREMENT } from './impot';
@@ -17,7 +18,8 @@ function couverture(): Record<string, { n: number; total: number }> {
   const frag = { n: c.fa.filter((v) => v != null && v > 0).length, total: c.fa.filter((v) => v != null).length };
   const vide = { n: 0, total };
   return { apl: c.apl ? compte(c.apl) : vide, fib: c.fib ? compte(c.fib) : vide, gar: c.gar ? compte(c.gar) : vide, jtc: c.jtc ? compte(c.jtc) : vide, rad: c.rad ? compte(c.rad) : vide,
-    cho: c.cho ? compte(c.cho) : vide, loyer: compte(c.la), pa: compte(c.pa), pm: compte(c.pm), rev: compte(c.rev), sal: compte(c.sal), carb, tf: { n: etat.meta.couverture?.tfpb ?? 0, total }, frag };
+    cho: c.cho ? compte(c.cho) : vide, loyer: compte(c.la), pa: compte(c.pa), pm: compte(c.pm), rev: compte(c.rev), sal: compte(c.sal), carb, tf: { n: etat.meta.couverture?.tfpb ?? 0, total }, frag,
+    ...Object.fromEntries((['pf', 'tmo', 'eau', 'pxe', 'cam', 'dpe', 'con', 'cre', 'irv'] as const).map((k) => [k, c[k] ? compte(c[k]!) : vide])) };
 }
 
 /** Indices : variables, sens, poids, couverture et corrélations entre variables d'un même indice. */
@@ -89,6 +91,20 @@ export function renduMethode(): string {
       <dd>${lien(s.catnat.page, s.catnat.titre)} — ${esc(s.catnat.producteur)}, arrêtés de ${s.catnat.premier} à ${s.catnat.dernier}. ${esc(s.catnat.definition)} Les arrêtés « sécheresse » concernent les dégâts dus au retrait-gonflement des argiles. Paris, Lyon et Marseille : valeur de la commune entière pour chaque arrondissement.
         ${s.radon ? `${lien(s.radon.page, s.radon.titre)} — ${esc(s.radon.producteur)}. ${esc(s.radon.definition)} Couverture : ${cv('rad')}.` : ''}
         ${s.chaleur ? `${lien(s.chaleur.page, s.chaleur.titre)} — ${esc(s.chaleur.producteur)}. ${esc(s.chaleur.definition)} Ce sont des projections climatiques, pas des observations. Couverture : ${cv('jtc')}.` : ''}</dd>` : ''}
+      ${s.air ? `<dt>Air, eau et climat actuel</dt>
+      <dd>${lien(s.air.page, s.air.titre)} — ${esc(s.air.producteur)}, ${s.air.annee}. ${esc(s.air.definition)} Indicateur publié par Ecolab « en cours de revue ». Couverture : ${cv('pf')}.
+        ${s.eau ? `${lien(s.eau.page, s.eau.titre)} — ${esc(s.eau.producteur)}, ${s.eau.annee}. ${esc(s.eau.definition)} Quand plusieurs réseaux desservent la commune, le plus faible taux est retenu. Couverture : ${cv('eau')}.` : ''}
+        ${s.prix_eau ? `${lien(s.prix_eau.page, s.prix_eau.titre)} — ${esc(s.prix_eau.producteur)}, exercice ${s.prix_eau.annee} (prix au 1er janvier ${s.prix_eau.annee + 1}). ${esc(s.prix_eau.definition)} Moyenne simple des services quand la commune en a plusieurs. Couverture : ${cv('pxe')} ; les services qui ne déclarent pas leur prix n’ont pas de valeur.` : ''}
+        ${s.temperature ? `${lien(s.temperature.page, s.temperature.titre)} — ${esc(s.temperature.producteur)}. ${esc(s.temperature.definition)} ${s.gel ? esc(s.gel.definition) : ''} Couverture : ${cv('tmo')} (Hexagone et Corse).` : ''}</dd>` : ''}
+      ${s.delinquance ? `<dt>Délinquance enregistrée</dt>
+      <dd>${lien(s.delinquance.page, s.delinquance.titre)} — ${esc(s.delinquance.producteur)}, ${s.delinquance.annee}. ${esc(s.delinquance.definition)} Indicateurs retenus : ${(s.delinquance.indicateurs as [string, string][]).map(([, l]) => esc(l.toLowerCase())).join(', ')}. Une commune dont un indicateur compte moins de 5 faits sur l’une des trois dernières années n’est pas diffusée (secret statistique) : elle est grise sur la carte, et non comptée comme sans délit. Taux France : faits de toutes les communes, non diffusées comprises. Couverture des cambriolages : ${cv('cam')}.</dd>` : ''}
+      ${s.dpe ? `<dt>Logement : énergie et construction</dt>
+      <dd>${lien(s.dpe.page, s.dpe.titre)} — ${esc(s.dpe.producteur)}, extraction du ${dateFr(s.dpe.extrait)} (${entier(s.dpe.total)} diagnostics). ${esc(s.dpe.definition)} Seuls les logements diagnostiqués (vente, location, construction) sont comptés : ce n’est pas tout le parc. Valeur affichée à partir de ${s.dpe.min} diagnostics. Couverture : ${cv('dpe')}.
+        ${s.construction ? `${lien(s.construction.page, s.construction.titre)} — ${esc(s.construction.producteur)}, ${s.construction.debut}-${s.construction.fin}. ${esc(s.construction.definition)} Couverture : ${cv('con')}.` : ''}</dd>` : ''}
+      ${s.creations ? `<dt>Créations d’entreprises</dt>
+      <dd>${lien(s.creations.page, s.creations.titre)} — ${esc(s.creations.producteur)}, ${s.creations.annee}. ${esc(s.creations.definition)} Couverture : ${cv('cre')}.</dd>` : ''}
+      ${s.irve ? `<dt>Bornes de recharge</dt>
+      <dd>${lien(s.irve.page, s.irve.titre)} — ${esc(s.irve.producteur)}${s.irve.maj ? `, mise à jour du ${dateFr(s.irve.maj)}` : ''} : ${entier(s.irve.points)} points de charge dans ${entier(s.irve.stations)} stations. ${esc(s.irve.definition)} Distance à vol d’oiseau depuis le point intérieur de la commune. Paris, Lyon et Marseille : distance seulement, la localisation des points par arrondissement étant peu fiable. Couverture : ${cv('irv')}.</dd>` : ''}
       ${s.gares ? `<dt>Mobilité</dt>
       <dd>${lien(s.gares.page, s.gares.titre)} — ${esc(s.gares.producteur)}, horaires du ${new Date(s.gares.debut).toLocaleDateString('fr-FR')} au ${new Date(s.gares.fin).toLocaleDateString('fr-FR')}, jour de référence : mardi ${new Date(s.gares.jour).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.
         ${s.gares.idf ? `${lien(s.gares.idf.page, s.gares.idf.titre)} — ${esc(s.gares.idf.producteur)}, horaires du ${new Date(s.gares.idf.debut).toLocaleDateString('fr-FR')} au ${new Date(s.gares.idf.fin).toLocaleDateString('fr-FR')}, jour de référence : mardi ${new Date(s.gares.idf.jour).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}${s.gares.idf.jour !== s.gares.jour ? ' (ce jeu ne couvre que quelques semaines : à défaut du jour retenu pour la SNCF, le mardi le mieux desservi de la période, les vacances scolaires et les travaux allégeant l’offre)' : ''}. Lignes retenues : ${esc(s.gares.idf.lignes)}. ${entier(s.gares.idf.gares)} gares, dont ${entier(s.gares.idf.doublons)} aussi desservies par des trains SNCF.` : ''}
@@ -117,6 +133,12 @@ export function renduMethode(): string {
       <dd>${lien(s.population.page, s.population.titre)} ; ${lien(s.unites_urbaines.page, s.unites_urbaines.titre)} ; ${lien(s.contours.page, s.contours.titre)}. Les données sont jointes par code Insee, en géographie au 1er janvier 2025 ; Paris, Lyon et Marseille sont découpés en arrondissements.</dd>
       <dt>Régions et intercommunalités</dt>
       <dd>Rattachement des communes aux intercommunalités : ${lien(s.salaires.epci_page ?? 'https://www.insee.fr/fr/information/2510634', 'composition communale des EPCI')} (Insee). Contours des intercommunalités obtenus en réunissant ceux de leurs communes. La valeur d’une intercommunalité est la moyenne de ses communes pondérée par leur population ; celle d’une région, la moyenne de ses départements pondérée de même. Ces moyennes situent un territoire mais masquent les écarts entre ses communes.</dd>
+      ${s.iris ? `<dt>Quartiers (IRIS)</dt>
+      <dd>${lien(s.iris.page, s.iris.titre)} — ${esc(s.iris.producteur)}, via le service de la Géoplateforme. ${esc(s.iris.definition)} Ici, ${entier(s.iris.iris)} IRIS dans les ${entier(s.iris.communes)} communes et arrondissements d’au moins ${entier(s.iris.seuil)} habitants, affichés en zoomant pour le niveau de vie médian, le chômage, les propriétaires, les logements sociaux et la vacance.
+        ${lien(s.iris.revenus.page, s.iris.revenus.titre)} — ${esc(s.iris.revenus.producteur)}. ${esc(s.iris.revenus.definition)} Valeurs ${s.iris.filosofi}, dans la géographie des IRIS de l’époque : un IRIS redécoupé depuis n’a pas de valeur. Niveau de vie connu pour ${entier(s.iris.couverture.rev)} IRIS.
+        ${lien(s.iris.logement.page, s.iris.logement.titre)} et ${lien(s.iris.activite.page, s.iris.activite.titre)} — ${esc(s.iris.logement.producteur)}, ${s.iris.recensement} : parts calculées comme pour les communes (chômage au sens du recensement, 15-64 ans). Ces petits effectifs sont issus de sondages : un écart de quelques points entre deux quartiers n’est pas significatif.</dd>` : ''}
+      <dt>Vue en hexagones</dt>
+      <dd>La France est découpée en hexagones de même surface : environ ${entier(surfaceHex(12))} km² en vue d’ensemble, ${entier(surfaceHex(5))} km² puis ${entier(surfaceHex(2.5))} km² en zoomant. Chaque commune est rattachée à l’hexagone qui contient son point de référence (une commune étendue n’est comptée que dans un seul) ; la valeur d’un hexagone est la moyenne de ses communes pondérée par la population. Contrairement aux communes, qui vont de moins d’un km² à plus de 700 km², ces cellules donnent le même poids visuel à chaque portion de territoire. La grille suit la projection de la carte : la surface est exacte au centre de l’Hexagone, à 10 % près entre le nord et le sud, plus petite outre-mer. Un hexagone sans habitant n’a pas de valeur.</dd>
       <dt>Prix d’achat année par année</dt>
       <dd>Médiane des prix au m² des ventes DVF de chaque année (${(s.achat?.toutes ?? []).join(', ')}), avec la même règle que pour la période récente ; une année comptant moins de ${s.achat?.min_ventes ?? 10} ventes dans la commune n’a pas de valeur. Les couleurs utilisent les mêmes seuils pour toutes les années (septiles de l’ensemble des prix annuels des communes), si bien qu’une commune qui change de couleur a changé de prix. Prix de chaque année, sans correction de l’inflation.</dd>
       <dt>Carte croisée (deux indicateurs)</dt>

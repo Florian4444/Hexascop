@@ -11,6 +11,7 @@ import type { DetailCommune } from './data';
 export const MAX_COMPARES = 4;
 export const LETTRES = ['A', 'B', 'C', 'D'];
 
+const n1 = (v: number) => v.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 type Nature = 'cout' | 'gain' | 'qualitatif';
 /** Ligne du tableau : libellé, unité (pour l'export), valeur par commune, format, nature de l'écart. */
 interface Ligne { lib: string; u: string; v: (number | null)[]; f: (v: number | null) => string; n: Nature; util?: boolean }
@@ -40,6 +41,14 @@ function lignesComparees(liste: number[], det: (DetailCommune | null)[]): Ligne[
     ...(p.salaireMode === 'local' ? [] : [L('Salaire net moyen local', '€/mois', col('sal'), euros, 'gain')]),
     L('Taux de chômage', '%', col('cho'), (v) => (v == null ? INDISPO : pct(v, 1)), 'cout'),
     L('Accès aux médecins généralistes', 'consultations/an/hab.', col('apl'), (v) => (v == null ? INDISPO : v.toLocaleString('fr-FR', { maximumFractionDigits: 1 })), 'gain'),
+    L('Particules fines PM2,5', 'µg/m³', col('pf'), (v) => (v == null ? INDISPO : `${n1(v)} µg/m³`), 'cout'),
+    L('Eau conforme (physico-chimie)', '%', col('eau'), (v) => (v == null ? INDISPO : pct(v, 1)), 'gain'),
+    L('Prix de l’eau potable', '€/m³', col('pxe'), (v) => (v == null ? INDISPO : `${v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €/m³`), 'cout'),
+    L('Cambriolages de logement', '‰ logements', col('cam'), (v) => (v == null ? INDISPO : `${n1(v)} ‰`), 'cout'),
+    L('Violences physiques hors famille', '‰ hab.', col('vio'), (v) => (v == null ? INDISPO : `${n1(v)} ‰`), 'cout'),
+    L('Logements classés F ou G (DPE)', '%', col('dpe'), (v) => (v == null ? INDISPO : pct(v, 1)), 'cout'),
+    L('Température moyenne (1976-2005)', '°C', col('tmo'), (v) => (v == null ? INDISPO : `${n1(v)} °C`), 'qualitatif'),
+    L('Borne de recharge la plus proche', 'km', col('irv'), (v) => (v == null ? INDISPO : v === 0 ? 'dans la commune' : `${n1(v)} km`), 'cout'),
     L('Gare la plus proche', 'km', col('gar'), (v) => (v == null ? INDISPO : `${v.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`), 'cout'),
     L('Zonage A/B/C', '', col('zabc'), (v) => (v == null ? INDISPO : etat.meta.sources.zonage_abc?.zones?.[v] ?? INDISPO), 'qualitatif'),
     L('Zone tendue', '', col('zt'), (v) => (v == null ? INDISPO : v ? 'oui' : 'non'), 'qualitatif'),

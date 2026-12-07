@@ -1,7 +1,9 @@
 // Info-bulle au survol (ou à l'appui sur écran tactile).
 import type { Detail } from './calc';
 import type { F, Niveau } from './map';
-import { agregats, encodage } from './vue-carte';
+import { agregats, encodage, grille, INDICATEURS_IRIS } from './vue-carte';
+import type { ProprietesIris } from './data';
+import { surfaceHex } from './hexagones';
 import { couleurEcart } from './scale';
 import { toHex } from './oklch';
 import { euros, eurosSigne, eurM2, entier } from './format';
@@ -36,7 +38,7 @@ export function afficherInfobulle(f: F | null, x: number, y: number, niveau: Niv
   const el = $('infobulle');
   if (!f || !f.properties.u || !colonnesPretes()) { el.hidden = true; marquerClasse(null); return; }
   const u = f.properties.u;
-  if (niveau === 'region' || niveau === 'epci') {
+  if (niveau === 'region' || niveau === 'epci' || niveau === 'hexagone') {
     // Région, intercommunalité : moyenne des communes (des départements pour une région) pondérée par la population.
     const a = agregats[niveau].get(u.code);
     if (!a) { el.hidden = true; return; }
@@ -45,14 +47,32 @@ export function afficherInfobulle(f: F | null, x: number, y: number, niveau: Niv
     const ind2 = encodage().ind2;
     const k = classeUnite(a.rav, a.v, a.v2);
     el.innerHTML = `<h3>${esc(u.nom)}</h3>
-      <p class="sous">${niveau === 'region' ? 'Région' : a.n > 1 ? 'Intercommunalité' : 'Commune sans intercommunalité'} · ${entier(a.n)} ${niveau === 'region' ? `département${a.n > 1 ? 's' : ''}` : `commune${a.n > 1 ? 's' : ''}`} · ${entier(a.pop)} hab.</p>
+      <p class="sous">${niveau === 'region' ? 'Région' : niveau === 'hexagone' ? `Hexagone d’environ ${entier(surfaceHex(grille?.km ?? 0))} km²` : a.n > 1 ? 'Intercommunalité' : 'Commune sans intercommunalité'} · ${entier(a.n)} ${niveau === 'region' ? `département${a.n > 1 ? 's' : ''}` : `commune${a.n > 1 ? 's' : ''}`} · ${entier(a.pop)} hab.</p>
       ${ind2 ? blocBiv(ind, ind2, u.rgb, k, en2d ? a.v : a.rav, a.v2) : en2d ? `<div class="grand${ind.categoriel ? ' texte' : ''}">${esc(ind.fmt(a.v))}</div><div class="ecart"><span class="pastille" style="background:${toHex(u.rgb)}"></span>${esc(court(ind))}</div>`
         : `<div class="grand">${a.rav == null ? 'Donnée indisponible' : euros(a.rav)}</div>
            <div class="ecart"><span class="pastille" style="background:${toHex(couleurEcart(u.ecart))}"></span>${u.ecart == null ? 'Écart non calculable' : `${eurosSigne(u.ecart)} par mois par rapport à ${etat.chezMoi ? 'chez moi' : 'la référence'}`}</div>`}
       ${en2d && !(ind2?.id === 'rav') ? `<dl><dt>Reste à vivre</dt><dd>${euros(a.rav)}</dd></dl>` : ''}
-      <p class="sous" style="margin:8px 0 0">${ind.categoriel ? 'Famille la plus répandue (en nombre de communes)' : `Moyenne ${niveau === 'region' ? 'des départements' : 'des communes'} pondérée par la population`} · cliquez pour zoomer.</p>
+      <p class="sous" style="margin:8px 0 0">${ind.categoriel ? 'Famille la plus répandue (en nombre de communes)' : `Moyenne ${niveau === 'region' ? 'des départements' : niveau === 'hexagone' ? 'des communes dont le centre est dans l’hexagone,' : 'des communes'} pondérée par la population`} · cliquez pour zoomer.</p>
       ${u.estompe ? `<p class="sous estompe-note">${classeChoisie != null ? 'Hors de la classe choisie, ou aucune commune retenue' : 'Aucune commune ne répond à vos critères'}</p>` : ''}`;
     marquerClasse(k);
+    placer(el, x, y);
+    return;
+  }
+  if (niveau === 'iris') {
+    // Quartier IRIS : valeur du quartier, rappel de celle de la commune.
+    const p = f.properties as unknown as ProprietesIris;
+    const ind = INDICATEURS[etat.indicateur];
+    const k = INDICATEURS_IRIS[etat.indicateur];
+    const v = k != null ? p.v[k] ?? null : null;
+    const i = etat.idx.get(p.m);
+    const s = etat.meta.sources.iris;
+    el.innerHTML = `<h3>${esc(p.n || p.code)}</h3>
+      <p class="sous">Quartier IRIS de ${esc(i != null ? etat.communes!.nom[i] : p.m)}${p.v[5] != null ? ` · ${entier(p.v[5])} hab.` : ''}</p>
+      <div class="grand">${v == null ? 'Donnée indisponible' : esc(ind.fmt(v))}</div>
+      <div class="ecart"><span class="pastille" style="background:${toHex(u.rgb)}"></span>${esc(court(ind))}</div>
+      ${i != null ? `<p class="sous">Ensemble de la commune : ${esc(ind.fmt(ind.commune(i)))}</p>` : ''}
+      <p class="sous" style="margin:8px 0 0">${k === 0 ? `Filosofi ${s?.filosofi ?? ''}${v == null ? ', non diffusé pour les quartiers peu peuplés' : ''}` : `Recensement ${s?.recensement ?? ''}`} · cliquez pour la fiche de la commune.</p>`;
+    marquerClasse(null);
     placer(el, x, y);
     return;
   }

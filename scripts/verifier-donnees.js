@@ -16,7 +16,7 @@ const MENTION_ANIL = 'Estimations ANIL, à partir des données du Groupe SeLoger
 const meta = lire('meta.json');
 if (meta.sources?.loyers?.mention !== MENTION_ANIL) err(`meta.json : mention ANIL absente ou modifiée (« ${meta.sources?.loyers?.mention} »)`);
 if (Number.isNaN(Date.parse(meta.genere_le))) err('meta.json : date de génération illisible');
-for (const s of ['loyers', 'achat', 'revenu', 'salaires', 'carburants', 'taxe_fonciere', 'population', 'contours', 'zonage_abc', 'zones_tendues', 'encadrement', 'credit', 'hcsf', 'recensement', 'apl', 'bpe', 'fibre', 'catnat', 'radon', 'chaleur', 'gares']) {
+for (const s of ['loyers', 'achat', 'revenu', 'salaires', 'carburants', 'taxe_fonciere', 'population', 'contours', 'zonage_abc', 'zones_tendues', 'encadrement', 'credit', 'hcsf', 'recensement', 'apl', 'bpe', 'fibre', 'catnat', 'radon', 'chaleur', 'gares', 'air', 'temperature', 'gel', 'eau', 'delinquance', 'dpe', 'construction', 'creations', 'irve']) {
   if (!meta.sources?.[s]?.page) err(`meta.json : source « ${s} » sans page de référence`);
 }
 const dansPlage = (v, min, max) => v == null || (Number.isFinite(v) && v >= min && v <= max);
@@ -37,6 +37,17 @@ if (!/^\d{4}-\d{2}-\d{2}$/.test(meta.sources?.gares?.jour ?? '')) err('meta.json
 else if (Date.parse(meta.sources.gares.fin) < Date.now()) avertissements.push(`horaires SNCF expirés (${meta.sources.gares.fin})`);
 if (!/^\d{4}-\d{2}-\d{2}$/.test(meta.sources?.gares?.idf?.jour ?? '')) err('meta.json : jour de référence des horaires IDFM (RER, Transilien) absent');
 else if (Date.parse(meta.sources.gares.idf.fin) < Date.now()) avertissements.push(`horaires IDFM expirés (${meta.sources.gares.idf.fin})`);
+// Cadre de vie : moyennes France plausibles (une erreur de lecture ou d'unité les ferait sortir des plages).
+const vf = meta.vie_france ?? {};
+for (const [k, min, max] of [['pf', 3, 20], ['no2', 3, 40], ['tmo', 8, 16], ['gel', 5, 90], ['eau', 80, 100], ['eaub', 80, 100], ['dpe', 3, 40], ['con', 1, 20], ['cre', 3, 40], ['irv', 0, 20]]) {
+  if (vf[k] == null || !dansPlage(vf[k], min, max)) err(`meta.json : moyenne France « ${k} » du cadre de vie invalide (${vf[k]})`);
+}
+if (meta.sources?.prix_eau) { if (!dansPlage(vf.pxe, 1, 6) || vf.pxe == null) err(`meta.json : prix moyen de l'eau potable invalide (${vf.pxe})`); }
+else avertissements.push('prix de l’eau absent (SISPEA injoignable ?)');
+const del = meta.sources?.delinquance;
+if (!del || del.indicateurs?.length !== (vf.delits ?? []).length || vf.delits.some((v) => !dansPlage(v, 0.5, 50) || v == null)) err(`meta.json : taux France de délinquance invalides (${vf.delits})`);
+if (!(del?.annee >= 2024)) err('meta.json : millésime de la délinquance absent');
+if (!(meta.sources?.irve?.points > 100_000)) err(`meta.json : ${meta.sources?.irve?.points} points de charge, plus de 100 000 attendus`);
 // Taux des crédits à l'habitat (Banque de France) et règle du HCSF
 const cr = meta.credit;
 if (!cr || !dansPlage(cr.taux, 0.1, 15) || cr.taux == null) err(`meta.json : taux des crédits à l'habitat invalide (${cr?.taux})`);
@@ -79,7 +90,8 @@ const COLONNES = { nom: null, dep: null, pop: [0, 3_000_000], x: null, y: null, 
   pa: [meta.sources.achat.bornes.prix_m2_min, meta.sources.achat.bornes.prix_m2_max], pm: [meta.sources.achat.bornes.prix_m2_min, meta.sources.achat.bornes.prix_m2_max],
   pva: [5_000, 20_000_000], pvm: [5_000, 20_000_000], eva: [-90, 1000], evm: [-90, 1000], rs: [0, 100], vac: [0, 100], prop: [0, 100], hlm: [0, 100], cho: [0, 100], ice: [0, 100_000], eve: [-100, 10_000], evp: [-30, 50], nva: [1, 200_000], nvm: [1, 200_000], rev: [5_000, 100_000], sal: [800, 20_000], salx: [800, 20_000],
   zabc: [0, 4], zt: [0, 1], enc: [0, 2],
-  apl: [0, 30], fib: [0, 100], cat: [0, 500], jtc: [0, 366], rad: [1, 3], gar: [0, 150], tc: [0, 100] };
+  apl: [0, 30], fib: [0, 100], cat: [0, 500], jtc: [0, 366], rad: [1, 3], gar: [0, 150], tc: [0, 100],
+  pf: [0, 40], no2: [0, 80], tmo: [-5, 30], gel: [0, 366], eau: [0, 100], pxe: [0.1, 20], cam: [0, 300], vio: [0, 300], dpe: [0, 100], con: [0, 1000], cre: [0, 10_000], irv: [0, 100] };
 for (const [k, plage] of Object.entries(COLONNES)) {
   if (!Array.isArray(c[k])) { err(`communes : colonne ${k} absente`); continue; }
   if (c[k].length !== n) { err(`communes : colonne ${k} de longueur ${c[k].length}, ${n} attendue`); continue; }
@@ -101,12 +113,25 @@ if (nZt < 1000 || nZt > 2000) err(`communes : ${nZt} communes en zone tendue, en
 if (nEnc < 60 || nEnc > 150) err(`communes : ${nEnc} communes avec encadrement des loyers, entre 60 et 150 attendues`);
 // Couverture minimale : une chute brutale signale un fichier source modifié ou mal lu.
 const couverture = (k) => c[k].filter((v) => v != null).length / n;
-for (const [k, min] of [['la12', 0.98], ['la3', 0.98], ['lm', 0.98], ['pop', 0.98], ['rev', 0.8], ['pm', 0.35], ['zabc', 0.99], ['apl', 0.97], ['fib', 0.97], ['cat', 0.97], ['jtc', 0.97], ['rad', 0.97], ['gar', 0.97], ['tc', 0.97]]) {
+for (const [k, min] of [['la12', 0.98], ['la3', 0.98], ['lm', 0.98], ['pop', 0.98], ['rev', 0.8], ['pm', 0.35], ['zabc', 0.99], ['apl', 0.97], ['fib', 0.97], ['cat', 0.97], ['jtc', 0.97], ['rad', 0.97], ['gar', 0.97], ['tc', 0.97],
+  ['pf', 0.95], ['tmo', 0.95], ['eau', 0.85], ['pxe', meta.sources?.prix_eau ? 0.8 : 0], ['cam', 0.2], ['dpe', 0.5], ['con', 0.7], ['cre', 0.7], ['irv', 0.97]]) {
   if (couverture(k) < min) err(`communes : couverture de ${k} à ${(couverture(k) * 100).toFixed(1)} %, minimum ${min * 100} %`);
 }
 // Île-de-France : gares du RER et du Transilien, d'après les horaires IDFM (toutes les communes en ont une à moins de 150 km).
 const sansGareIdf = c.dep.filter((d, i) => ['75', '77', '78', '91', '92', '93', '94', '95'].includes(d) && c.gar[i] == null).length;
 if (sansGareIdf) err(`communes : ${sansGareIdf} communes d'Île-de-France sans gare (horaires IDFM mal lus ?)`);
+
+// Quartiers IRIS (facultatifs) : un fichier par département annoncé, des valeurs pour la plupart des IRIS.
+const ir = meta.sources?.iris;
+if (!ir) avertissements.push('niveau IRIS absent : la carte reste au niveau communal');
+else {
+  const dossier = path.join(DIR, 'iris');
+  const fichiers = fs.existsSync(dossier) ? fs.readdirSync(dossier) : [];
+  if (ir.iris < 10_000) err(`IRIS : ${ir.iris} IRIS, plus de 10 000 attendus`);
+  if (ir.communes < 0.95 * ir.visees) err(`IRIS : ${ir.communes} communes découpées sur ${ir.visees} visées`);
+  if (fichiers.length < 0.9 * ir.deps.length) err(`IRIS : ${fichiers.length} fichiers pour ${ir.deps.length} départements`);
+  for (const [k, min] of [['rev', 0.75], ['cho', 0.9], ['prop', 0.9]]) if (ir.couverture[k] < min * ir.iris) err(`IRIS : ${ir.couverture[k]} valeurs de ${k} pour ${ir.iris} IRIS`);
+}
 
 // Temps de trajet (facultatifs : sans eux, le lieu de travail n'est pas proposé) : un fichier par lieu de travail,
 // pour presque toutes les communes, et la commune de travail présente dans son propre fichier à 0 minute.

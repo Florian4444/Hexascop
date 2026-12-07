@@ -6,9 +6,34 @@ import { DEFAUTS } from './commun';
 import { syntheseFiche, sectionsFiche, type ContexteFiche } from './fiche';
 import type { DonneesIle } from './serveur/donnees';
 
+/** Champs du simulateur (valeurs remplies ensuite par remplir()). */
+const CHAMPS = `<label>Ménage<select name="menage"><option value="seul">Seul</option><option value="couple">En couple</option></select></label>
+<label>Enfants à charge<input name="enfants" type="number" inputmode="numeric" min="0" max="8" step="1"></label>
+<label>Salaire net mensuel (€)<input name="salaire" type="number" inputmode="numeric" min="0" max="50000" step="50"></label>
+<label class="sim-conjoint" hidden>Salaire net du conjoint (€)<input name="salaire2" type="number" inputmode="numeric" min="0" max="50000" step="50"></label>
+<label>Salaire pris en compte<select name="salaireMode"><option value="perso">Le mien</option><option value="local">Salaire moyen local</option></select></label>
+<label>Logement<select name="logement"><option value="app">Appartement</option><option value="mai">Maison</option></select></label>
+<label>Surface (m²)<input name="surface" type="number" inputmode="numeric" min="9" max="250" step="1"></label>
+<label>Km en voiture par mois<input name="km" type="number" inputmode="numeric" min="0" max="4000" step="50"></label>
+<label>Carburant<select name="carburant"><option value="gazole">Gazole</option><option value="e10">SP95-E10</option></select></label>
+<label>Apport pour acheter (€)<input name="apport" type="number" inputmode="numeric" min="0" max="5000000" step="1000"></label>
+<label>Durée du crédit (ans)<input name="duree" type="number" inputmode="numeric" min="5" max="25" step="1"></label>
+<label class="case"><input name="impot" type="checkbox"> Déduire l’impôt sur le revenu</label>`;
+
 const CLE = 'ccvi-params';
 const brut = document.getElementById('donnees-commune')?.textContent;
 const form = document.getElementById('simulateur') as HTMLFormElement | null;
+const zone = form?.querySelector<HTMLFieldSetElement>('.sim-champs[data-attente]');
+if (zone && form) {
+  zone.insertAdjacentHTML('beforeend', CHAMPS);
+  zone.removeAttribute('data-attente');
+  // Valeurs affichées tout de suite (réglages enregistrés, sinon par défaut), avant le chargement des données.
+  const init: Record<string, unknown> = { ...DEFAUTS, ...(() => { try { return JSON.parse(localStorage.getItem(CLE) ?? '{}'); } catch { return {}; } })() };
+  for (const el of Array.from(form.elements) as HTMLInputElement[]) {
+    if (!el.name || !(el.name in init)) continue;
+    if (el.type === 'checkbox') el.checked = Boolean(init[el.name]); else el.value = String(init[el.name]);
+  }
+}
 if (brut && form) loadMeta().then((meta) => demarrer(JSON.parse(brut) as DonneesIle, meta, form)).catch((e) => {
   console.error(e);
   const p = document.createElement('p');
@@ -83,13 +108,22 @@ function demarrer(d: DonneesIle, meta: Meta, form: HTMLFormElement) {
   const rendreAvec = (det: DetailCommune | null) => {
     // L'écart à la référence (commune du Français médian) n'est connu que pour les réglages par défaut.
     const defaut = parDefaut(params);
-    const ctx: ContexteFiche = { c: d.c, meta, params, dep: () => d.dep ?? undefined, reference: { rav: defaut ? d.reference : null, libelle: '' }, chezMoi: null, centiles: d.centiles };
+    const ctx: ContexteFiche = { c: d.c, meta, params, dep: () => d.dep ?? undefined, reference: { rav: defaut ? d.reference : null, libelle: '' }, chezMoi: null, centiles: d.centiles, notesFixes: false };
     resultat.innerHTML = syntheseFiche(0, det, ctx, { largeur: Math.max(300, Math.min(resultat.clientWidth || 520, 560)), ecart: defaut });
     sections.innerHTML = sectionsFiche(0, det, ctx, 'h2');
     document.getElementById('sim-reinit')!.hidden = defaut;
   };
 
   remplir();
+  // Graphique du budget : la page statique n'en contient que le cadre (dimensions et description), dessiné ici.
+  const vide = resultat.querySelector('svg.cascade[data-vide]');
+  if (vide && parDefaut(params)) {
+    const ctx: ContexteFiche = { c: d.c, meta, params, dep: () => d.dep ?? undefined, reference: { rav: d.reference, libelle: '' }, chezMoi: null, centiles: d.centiles };
+    const t = document.createElement('div');
+    t.innerHTML = syntheseFiche(0, null, ctx, { largeur: 520 });
+    const svg = t.querySelector('svg.cascade');
+    if (svg) vide.replaceWith(svg);
+  }
   // Réglages par défaut : la fiche statique est déjà juste, rien à recalculer.
   if (!parDefaut(params)) rendre();
   form.addEventListener('input', () => {
