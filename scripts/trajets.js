@@ -140,6 +140,10 @@ async function main() {
   const stats = statistiques(res, c, px, py);
   Object.assign(stats, { limite_min: LIMITE_MIN, rayon_km: RAYON_KM, origines: origines.length, mairies, hors_route: horsRoute, requetes, cellules, duree_requetes_s: Math.round(duree) });
   fs.writeFileSync(path.join(SORTIE, 'trajets-stats.json'), JSON.stringify(stats, null, 1));
+  fs.writeFileSync(path.join(SORTIE, 'trajets-info.json'), JSON.stringify({
+    calcule_le: new Date().toISOString().slice(0, 10), osm_date: process.env.OSM_DATE || null, zones: process.env.ZONES || null,
+    limite_min: LIMITE_MIN, origines: origines.length, hors_route: horsRoute, points_mairie: mairies,
+  }, null, 1));
   console.log(JSON.stringify(stats, null, 1));
 }
 

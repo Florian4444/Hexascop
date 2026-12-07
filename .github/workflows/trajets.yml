@@ -6,17 +6,22 @@ on:
   workflow_dispatch:
     inputs:
       zone:
-        description: 'Extrait Geofabrik (ex. europe/france, europe/france/bretagne)'
-        default: 'europe/france/bretagne'
+        description: 'Extrait Geofabrik (ex. europe/france, europe/france/bretagne pour un essai)'
+        default: 'europe/france'
       deps:
         description: 'Départements d’origine, séparés par des virgules (vide : tous)'
-        default: '22,29,35,56'
+        default: ''
       limite:
         description: 'Durée maximale retenue (minutes)'
         default: '60'
+      publier:
+        description: 'Publier la matrice dans la release « trajets » (puis relancer « Données »)'
+        type: boolean
+        default: true
 
 permissions:
-  contents: read
+  contents: write
+  actions: write
 
 concurrency:
   group: trajets
@@ -38,7 +43,7 @@ jobs:
       - run: npm ci
       - name: Mémoire d'appoint
         run: |
-          sudo fallocate -l 12G /mnt/swap2 && sudo chmod 600 /mnt/swap2 && sudo mkswap /mnt/swap2 && sudo swapon /mnt/swap2
+          sudo fallocate -l 20G /mnt/swap2 && sudo chmod 600 /mnt/swap2 && sudo mkswap /mnt/swap2 && sudo swapon /mnt/swap2
           df -h / /mnt; free -g; nproc
       - name: Communes (release « donnees »)
         env:
@@ -57,9 +62,12 @@ jobs:
           curl -sSfL --retry 4 --retry-connrefused -o zone.osm.pbf "https://download.geofabrik.de/${{ inputs.zone }}-latest.osm.pbf" \
             || curl -sSfL --retry 4 --retry-connrefused -o zone.osm.pbf "https://download.openstreetmap.fr/extracts/${{ inputs.zone }}-latest.osm.pbf"
           ls -lh zone.osm.pbf
-          # Seules les routes ouvertes aux voitures (et les bacs) : le graphe tient en mémoire, la précision au niveau des communes est la même.
+          osmium fileinfo -g header.option.osmosis_replication_timestamp zone.osm.pbf > date.txt || true
+          echo "Date de l'extrait : $(cat date.txt)"
+          # Routes ouvertes aux voitures entre les communes (et les bacs), sans les rues résidentielles : le graphe de la France
+          # tient en mémoire ; les mairies s'accrochent à la route la plus proche, à quelques centaines de mètres au plus.
           /usr/bin/time -f 'osmium : %e s, %M Ko max' osmium tags-filter zone.osm.pbf \
-            w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential,living_street,road \
+            w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified \
             w/route=ferry r/type=restriction -o reseau.osm.pbf --overwrite
           rm zone.osm.pbf; ls -lh reseau.osm.pbf
       - name: Graphe OSRM
@@ -72,12 +80,25 @@ jobs:
         run: |
           docker run -d --name osrm -p 5000:5000 -v /mnt/osm:/data "$IMAGE" osrm-routed --algorithm ch --max-table-size 20000 /data/reseau.osrm
           for i in $(seq 1 60); do curl -sf "http://127.0.0.1:5000/route/v1/driving/-1.68,48.11;-1.67,48.12" >/dev/null && break; sleep 5; done
+          export OSM_DATE="$(cat /mnt/osm/date.txt 2>/dev/null)"
           /usr/bin/time -f 'trajets : %e s, %M Ko max' node scripts/trajets.js
           docker stats --no-stream osrm
         env:
           LIMITE_MIN: ${{ inputs.limite }}
           DEPS: ${{ inputs.deps }}
+          ZONES: ${{ inputs.zone }}
           SORTIE: trajets
+      - name: Publication dans la release « trajets »
+        if: ${{ inputs.publier && inputs.deps == '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view trajets >/dev/null 2>&1; then
+            gh release create trajets --title "Temps de trajet Hexascop" --notes "Matrice des temps de trajet en voiture entre communes." --latest=false
+          fi
+          gh release upload trajets trajets/trajets-brut.bin.gz trajets/trajets-info.json trajets/trajets-stats.json --clobber
+          gh release edit trajets --notes "Temps de trajet en voiture entre communes (moins de ${{ inputs.limite }} min), calculés le $(date -u '+%d/%m/%Y') avec OSRM sur l'extrait OpenStreetMap ${{ inputs.zone }} du $(cat /mnt/osm/date.txt) (© contributeurs OpenStreetMap, ODbL). Exécution ${{ github.run_id }}."
+          gh workflow run donnees.yml --ref main
       - uses: actions/upload-artifact@v4
         with:
           name: trajets
