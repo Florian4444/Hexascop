@@ -1,8 +1,9 @@
 // Mise à jour d'ensemble après un changement de réglage, d'indicateur ou de référence.
-import { assurerColonnes, colonnesPretes, detailDepartement, ecartRef, nomDep, etat } from './etat';
+import { assurerColonnes, colonnesPretes, detailDepartement, ecartRef, nomDep, etat, trajetsPrets } from './etat';
+import { chargerTrajets } from './travail';
 import { carte, depFeatures, communeFeatures, calculerRavs, calculerReference, encodage, majUnites, ravs, majAgregats } from './vue-carte';
 import { majLegende } from './legende';
-import { majResume } from './reglages';
+import { majResume, majChampTravail } from './reglages';
 import { rafraichirTiroir } from './tiroir';
 import { calculerFiltres, colonnesFiltres, uniteEstompee, estompee, filtreActif, selectionActive } from './filtres';
 import { chargerGroupes, TOUS_GROUPES } from './data';
@@ -14,6 +15,11 @@ export function majValeurs() {
   // précédent le temps du téléchargement, puis se met à jour.
   if (!colonnesPretes()) {
     assurerColonnes().then(majValeurs, (e) => console.error(e));
+    return;
+  }
+  // Lieu de travail choisi : ses temps de trajet d'abord.
+  if (etat.communes && !trajetsPrets()) {
+    chargerTrajets(etat.travail!.code).then(() => { majChampTravail(); majValeurs(); });
     return;
   }
   // Critères de recherche venus de l'adresse : leurs colonnes sont chargées d'abord.

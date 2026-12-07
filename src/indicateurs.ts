@@ -1,6 +1,6 @@
 // Indicateurs affichés sur la carte (et dans les classements).
 import type { IndicateurId } from './etat';
-import { etat, detailCommune, detailDepartement } from './etat';
+import { etat, detailCommune, detailDepartement, trajetCommune } from './etat';
 import { SEUIL_T12_M2, capaciteAchat } from './calc';
 import { euros, eurM2, entier, INDISPO } from './format';
 import { bornesQuantiles } from './scale';
@@ -157,6 +157,14 @@ Object.assign(INDICATEURS, {
   sociaux: recensement('sociaux', 'Logement', 'Logements sociaux', 'Part des résidences principales louées dans le parc social (HLM)', 'hlm', 'part_hlm', '%', 0.5),
   residsec: recensement('residsec', 'Logement', 'Résidences secondaires', 'Part des résidences secondaires et logements occasionnels dans les logements', 'rs', 'part_rs', '%', 1),
   vacants: recensement('vacants', 'Logement', 'Logements vacants', 'Part des logements vacants', 'vac', 'part_vac', '%', 0.5),
+  trajet: {
+    id: 'trajet', groupe: 'Mobilité', court: 'Temps de trajet vers le travail', unite: 'min', pas: 1,
+    libelle: () => (etat.travail ? `Temps de trajet en voiture vers ${etat.travail.nom}, sans embouteillages (minutes)` : 'Temps de trajet en voiture vers votre lieu de travail : choisissez-le dans les réglages'),
+    fmt: (v) => (v == null ? (etat.travail ? `plus de ${etat.trajets?.limite ?? 60} min` : INDISPO) : v < 1 ? 'moins d’une minute' : `${entier(v)} min`),
+    commune: (i) => trajetCommune(i)?.min ?? null,
+    // Pas de valeur départementale : la carte se resserre autour du lieu de travail.
+    departement: (): number | null => null,
+  },
 } satisfies Partial<Record<IndicateurId, Indicateur>>);
 
 /** Services, risques et mobilité : colonne communale et valeur départementale (moyenne pondérée par la population). */
@@ -248,6 +256,8 @@ const cacheBornes = new Map<string, number[]>();
 export function bornesIndicateur(id: IndicateurId): number[] {
   const p = etat.params;
   // Curseur temporel : seuils communs à toutes les années (septiles de l'ensemble des prix annuels), pour des couleurs comparables.
+  // Temps de trajet : seuils fixes (zones de 15, 30 et 45 minutes et intermédiaires).
+  if (id === 'trajet') return [5, 10, 15, 20, 30, 45];
   if (id === 'achat' && rangAnnee() >= 0) {
     const cle = `achat-${p.logement}-annees`;
     const s = p.logement === 'mai' ? etat.communes?.svm : etat.communes?.sva;
@@ -261,7 +271,7 @@ export function bornesIndicateur(id: IndicateurId): number[] {
   const cle = id === 'loyer' ? `loyer-${p.logement}-${p.surface < SEUIL_T12_M2}`
     : id === 'achat' || id === 'bien' || id === 'evolution' || id === 'ventes' ? `${id}-${p.logement}`
     : id === 'votrebien' ? `${id}-${p.logement}-${p.surface}`
-    : id === 'rav' || id === 'surfaceachat' || id === 'annees' ? `${id}-${JSON.stringify(p)}`
+    : id === 'rav' || id === 'surfaceachat' || id === 'annees' ? `${id}-${JSON.stringify(p)}-${etat.travail?.code ?? ''}`
     : INDICES.some((x) => x.id === id) ? `${id}-${poidsEnTexte()}` : id;
   if (!cacheBornes.has(cle) && etat.communes) {
     const ind = INDICATEURS[id];

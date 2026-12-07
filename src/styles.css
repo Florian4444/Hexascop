@@ -47,6 +47,13 @@ h1 { margin: 0; font-family: var(--titre); font-weight: 600; font-size: clamp(30
 .suggestions li[aria-selected='true'] .nom { color: var(--accent); }
 .suggestions .info { color: var(--encre-3); font-size: 12px; white-space: nowrap; }
 .suggestions .vide { color: var(--encre-3); cursor: default; }
+.recherche-travail { position: relative; }
+.recherche-travail input {
+  width: 100%; background: var(--surface-2); border: 1px solid var(--trait); border-radius: 6px; color: var(--encre);
+  padding: 7px 10px; font: 500 14px var(--texte);
+}
+.recherche-travail input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.recherche-travail input::placeholder { color: var(--encre-3); }
 
 /* Panneau de réglages */
 .panneau {
@@ -433,3 +440,6 @@ table.contrib select { width: 100%; min-width: 0; padding: 3px 4px; font-size: 1
 table.contrib tr.ignoree th, table.contrib tr.ignoree td.barre-c { opacity: 0.45; }
 .famille-nom { display: flex; align-items: center; gap: 8px; margin: 4px 0 6px; font-size: 15px; }
 .famille-nom .pastille { width: 14px; height: 14px; border-radius: 3px; flex: none; }
+
+.trajet-fiche { margin: 6px 0 10px; font-size: 13.5px; color: var(--encre-2); }
+.trajet-fiche strong { color: var(--encre); }

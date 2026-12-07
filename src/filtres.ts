@@ -1,6 +1,6 @@
 // « Trouver ma commune » : critères combinés, et classe de couleur choisie dans la légende.
 // Les communes qui ne répondent pas sont estompées sur la carte ; la liste des autres s'affiche dans le panneau.
-import { etat, ecartRef } from './etat';
+import { etat, ecartRef, trajetCommune } from './etat';
 import { INDICATEURS, bornesIndicateur, type Indicateur } from './indicateurs';
 import { classeEcart, classeSeq, classeTercile, terciles } from './scale';
 import { TAILLES } from './classements';
@@ -14,6 +14,8 @@ export interface Critere {
   sens: 'min' | 'max';
   options: [number, string][];
   valeur: (i: number, rav: number) => number | null;
+  /** Critère proposé seulement dans certains cas (trajet : lieu de travail choisi). */
+  dispo?: () => boolean;
 }
 
 const col = (k: Col) => (i: number) => ((etat.communes as any)?.[k]?.[i] ?? null) as number | null;
@@ -22,6 +24,8 @@ const nf = (v: number) => v.toLocaleString('fr-FR');
 export const CRITERES: Critere[] = [
   { id: 'rav', lib: 'Reste à vivre d’au moins', sens: 'min', valeur: (_i, r) => (Number.isNaN(r) ? null : r),
     options: [0, 200, 400, 600, 800, 1000, 1500].map((v) => [v, `${nf(v)} € par mois`]) },
+  { id: 'trajet', lib: 'Trajet vers le travail d’au plus', sens: 'max', valeur: (i) => trajetCommune(i)?.min ?? null, dispo: () => !!etat.travail,
+    options: [15, 20, 30, 45].map((v) => [v, `${v} min en voiture`]) },
   { id: 'achat', lib: 'Prix d’achat au m² d’au plus', sens: 'max', valeur: (i) => (etat.params.logement === 'mai' ? col('pm')(i) : col('pa')(i)),
     options: [1000, 1500, 2000, 2500, 3000, 4000, 5000].map((v) => [v, `${nf(v)} €/m²`]) },
   { id: 'medecins', lib: 'Accès aux médecins généralistes', sens: 'min', valeur: col('apl'),
@@ -44,7 +48,7 @@ export const filtres = { seuils: {} as Record<string, number>, taille: 0, region
 export let classeChoisie: number | null = null;
 export function choisirClasse(k: number | null) { classeChoisie = k; }
 
-export const filtreActif = () => Object.keys(filtres.seuils).length > 0 || filtres.taille > 0 || !!filtres.region || !!filtres.dep;
+export const filtreActif = () => Object.keys(filtres.seuils).some((k) => CRITERES.find((x) => x.id === k)?.dispo?.() ?? true) || filtres.taille > 0 || !!filtres.region || !!filtres.dep;
 export const selectionActive = () => filtreActif() || classeChoisie != null;
 /** Les critères lisent des colonnes chargées à la demande. */
 export const colonnesFiltres = () => !etat.communes || groupesPresents(etat.communes, TOUS_GROUPES);
@@ -116,7 +120,7 @@ export function calculerFiltres(ravs: Float64Array) {
   nbRetenues = 0;
   const avecEpci = !!c.ep;
   trie = null;
-  const actifs = colonnesFiltres() ? CRITERES.filter((k) => k.id in filtres.seuils) : [];
+  const actifs = colonnesFiltres() ? CRITERES.filter((k) => k.id in filtres.seuils && (k.dispo?.() ?? true)) : [];
   const [, pmin, pmax] = TAILLES[filtres.taille] ?? TAILLES[0];
   for (let i = 0; i < n; i++) {
     const v = valeurs[i];

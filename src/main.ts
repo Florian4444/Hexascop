@@ -9,7 +9,8 @@ import { lireUrl } from './url';
 import { $ } from './dom';
 import { carte, depFeatures, depBbox, bbox, chargerCommunesVisibles, margesCarte, choisirNiveau } from './vue-carte';
 import { majValeurs, majFiltres } from './maj';
-import { construireReglages, majHautOutils } from './reglages';
+import { construireReglages, majHautOutils, majChampTravail } from './reglages';
+import { choisirTravail } from './travail';
 import { construireOutils, construireOutremer } from './outils';
 import { brancherLegende, majLegende } from './legende';
 import { brancherTiroir, ouvrirFiche, ouvrirTiroir, rafraichirTiroir, tiroir } from './tiroir';
@@ -64,6 +65,10 @@ async function demarrer() {
   await chargerGroupes(c, groupesRequis(etat.indicateur, etat.params.salaireMode));
   etat.communes = c;
   etat.idx = new Map(c.code.map((x, i) => [x, i]));
+  // Lieu de travail venu de l'adresse (prime sur celui enregistré), ou retiré s'il n'existe plus.
+  if (depuisUrl.travail && etat.idx.has(depuisUrl.travail)) etat.travail = { code: depuisUrl.travail, nom: c.nom[etat.idx.get(depuisUrl.travail)!] };
+  else if (etat.travail && !etat.idx.has(etat.travail.code)) etat.travail = null;
+  majChampTravail();
   if (etat.niveau === 'epci') await choisirNiveau('epci', () => undefined).catch((e) => { console.error(e); etat.niveau = 'auto'; carte.setMode('auto'); });
   else if (etat.niveau === 'departement') carte.setMode('departement');
   majValeurs();
@@ -79,6 +84,7 @@ async function demarrer() {
     const u = lireUrl();
     if (u.filtre !== (filtreEnTexte() || null)) { lireFiltre(u.filtre); majFiltres(); }
     if ((u.poids ?? '') !== poidsEnTexte()) { lirePoids(u.poids); majValeurs(); }
+    if (u.travail !== (etat.travail?.code ?? null)) choisirTravail(u.travail == null ? null : etat.idx.get(u.travail) ?? null, false);
     if (u.niveau !== etat.niveau) choisirNiveau(u.niveau, majValeurs).catch((e) => console.error(e));
     appliquerIndicateur(u);
     appliquerVue(u.vue, true);

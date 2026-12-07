@@ -1,6 +1,6 @@
 // État partagé de l'application (paramètres, données chargées, référence).
 import { chargerGroupes, groupesPresents, type Communes, type Departement, type Groupe, type Meta } from './data';
-import { calcCommune, calcDepartement, type Detail, type Params } from './calc';
+import { calcCommune, calcDepartement, type Detail, type Params, type Trajet } from './calc';
 import { DEFAUTS } from './commun';
 import type { ContexteFiche } from './fiche';
 
@@ -9,7 +9,7 @@ export { DEFAUTS, HORS_DVF, raisonHorsDvf, esc } from './commun';
 export type IndicateurId = 'rav' | 'loyer' | 'achat' | 'bien' | 'votrebien' | 'surfaceachat' | 'annees' | 'evolution' | 'ventes' | 'revenu' | 'salaire'
   | 'chomage' | 'emplois' | 'evolemploi' | 'evolpop' | 'proprietaires' | 'sociaux' | 'residsec' | 'vacants'
   | 'medecins' | 'fibre' | 'catnat' | 'chaleur' | 'gare' | 'transports'
-  | 'ilogement' | 'iservices' | 'idynamisme' | 'iattractivite' | 'iclimat' | 'famille';
+  | 'ilogement' | 'iservices' | 'idynamisme' | 'iattractivite' | 'iclimat' | 'famille' | 'trajet';
 
 /** Indicateurs du recensement (groupe de colonnes « territoire »). */
 export const INDICATEURS_TERRITOIRE: IndicateurId[] = ['chomage', 'emplois', 'evolemploi', 'evolpop', 'proprietaires', 'sociaux', 'residsec', 'vacants'];
@@ -32,11 +32,27 @@ export const etat = {
   annee: null as number | null,
   /** Second indicateur de la carte bivariée ; null : carte d'un seul indicateur. */
   croiser: null as IndicateurId | null,
+  /** Lieu de travail choisi (commune) : trajets domicile-travail comptés dans le carburant. */
+  travail: JSON.parse(localStorage.getItem('ccvi-travail') ?? 'null') as { code: string; nom: string } | null,
+  /** Trajets en voiture vers le lieu de travail, par commune (minutes, km ; AU_DELA : plus loin que la durée calculée). */
+  trajets: null as { code: string; min: Uint8Array; km: Uint8Array; limite: number; erreur?: boolean } | null,
 };
+
+/** Valeur des tableaux de trajets pour une commune au-delà de la durée calculée. */
+export const AU_DELA = 255;
+/** Trajet vers le lieu de travail : undefined sans lieu de travail (ou trajets pas encore chargés), null s'il est trop loin. */
+export function trajetCommune(i: number): Trajet | null | undefined {
+  const t = etat.trajets;
+  if (!etat.travail || !t || t.code !== etat.travail.code || t.erreur) return undefined;
+  const m = t.min[i];
+  return m === AU_DELA ? null : { min: m, km: t.km[i] };
+}
+/** Trajets du lieu de travail choisi déjà chargés (ou aucun lieu de travail). */
+export const trajetsPrets = () => !etat.travail || !etat.meta?.sources.trajets || etat.trajets?.code === etat.travail.code;
 
 export function detailCommune(i: number): Detail {
   const c = etat.communes!;
-  return calcCommune(i, c, etat.depByCode.get(c.dep[i]), etat.meta, etat.params);
+  return calcCommune(i, c, etat.depByCode.get(c.dep[i]), etat.meta, etat.params, trajetCommune(i));
 }
 export function detailDepartement(code: string): Detail | null {
   const d = etat.depByCode.get(code);
@@ -74,5 +90,5 @@ export const assurerColonnes = (indicateur = etat.indicateur, salaireMode = etat
 /** Contexte de rendu de la fiche à partir de l'état de la carte. */
 export const contexteFiche = (): ContexteFiche => ({
   c: etat.communes!, meta: etat.meta, params: etat.params, dep: (code) => etat.depByCode.get(code),
-  reference: etat.reference, chezMoi: etat.chezMoi,
+  reference: etat.reference, chezMoi: etat.chezMoi, travail: etat.travail, trajet: trajetCommune, limiteTrajet: etat.trajets?.limite,
 });

@@ -20,6 +20,7 @@ import { buildGeo } from './steps/geo.js';
 import { loadApl, loadBpe, loadFibre, EQUIPEMENTS } from './steps/services.js';
 import { loadCatnat, loadRadon, loadChaleur } from './steps/risques.js';
 import { loadGares } from './steps/mobilite.js';
+import { ecrireTrajets } from './steps/trajets.js';
 import { indexPoints } from './lib/proximite.js';
 
 const sources = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/sources.json'), 'utf8'));
@@ -257,6 +258,8 @@ async function main() {
   const { base, fichiers } = decouper(core);
   await writeJSON('communes.json', base);
   for (const [f, g] of Object.entries(fichiers)) await writeJSON(f, g);
+  // Temps de trajet en voiture vers chaque lieu de travail (matrice OSRM calculée à part, release « trajets »).
+  const trajets = await ecrireTrajets(communes.map((c) => c.code), { limite: 60 });
 
   // Détail par département (chargé à l'ouverture d'une fiche commune)
   const byDep = new Map();
@@ -343,6 +346,10 @@ async function main() {
       radon: pick(sources.radon, ['titre', 'producteur', 'page', 'definition']),
       chaleur: pick(sources.chaleur, ['titre', 'producteur', 'page', 'definition']),
       gares: { ...pick(sources.gares, ['titre', 'producteur', 'page', 'definition']), jour: gares.jour, debut: gares.debut, fin: gares.fin },
+      ...(trajets ? { trajets: {
+        titre: 'Temps de trajet en voiture entre communes', producteur: 'Calcul Hexascop avec OSRM (Open Source Routing Machine) sur le réseau routier OpenStreetMap',
+        page: 'https://www.openstreetmap.org/copyright', licence: '© les contributeurs d’OpenStreetMap, licence ODbL', ...trajets,
+      } } : {}),
     },
     credit: { taux: credit.dernier.taux, mois: credit.dernier.mois, serie: credit.serie.map((o) => [o.mois, o.taux]), taux_effort_max: sources.hcsf.taux_effort_max, duree_max_ans: sources.hcsf.duree_max_ans },
     panier,

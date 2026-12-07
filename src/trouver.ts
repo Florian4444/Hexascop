@@ -18,7 +18,7 @@ function resultats(): number[] {
 }
 
 function resumeCriteres(): string {
-  const p: string[] = CRITERES.filter((k) => k.id in filtres.seuils)
+  const p: string[] = CRITERES.filter((k) => k.id in filtres.seuils && (k.dispo?.() ?? true))
     .map((k) => `${k.lib} ${k.options.find(([v]) => v === filtres.seuils[k.id])?.[1] ?? filtres.seuils[k.id]}`);
   if (filtres.taille) p.push(`Communes de ${TAILLES[filtres.taille][0].toLowerCase()}`);
   if (filtres.dep) p.push(nomDep(filtres.dep));
@@ -36,7 +36,7 @@ export function renduTrouver(): string {
   return `<header class="fiche-tete"><p class="surtitre">Trouver ma commune</p><h2 id="tiroir-titre" tabindex="-1">Les communes qui vous correspondent</h2></header>
   <p class="note">Avec vos réglages (salaire, ménage, logement). Combinez les critères : sur la carte, les autres communes s’estompent.</p>
   <form class="trouver" onsubmit="return false">
-    ${CRITERES.map((k) => `<label class="champ"><span class="etiquette">${k.lib}</span>
+    ${CRITERES.filter((k) => k.dispo?.() ?? true).map((k) => `<label class="champ"><span class="etiquette">${k.lib}</span>
       <select data-critere="${k.id}"><option value="">Peu importe</option>${k.options.map(([v, l]) => `<option value="${v}" ${filtres.seuils[k.id] === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}
     <label class="champ"><span class="etiquette">Région</span>
       <select data-zone="region"><option value="">Toutes</option>${REGIONS_TRIEES.map(([k, n]) => `<option value="${k}" ${k === filtres.region ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
@@ -63,7 +63,7 @@ export function renduTrouver(): string {
 
 export function csvTrouver(): { nom: string; contenu: string } {
   const c = etat.communes!;
-  const crit = CRITERES.filter((k) => k.id in filtres.seuils);
+  const crit = CRITERES.filter((k) => k.id in filtres.seuils && (k.dispo?.() ?? true));
   const t: Cellule[][] = [
     ['Commune', 'Code commune (Insee)', 'Département', 'Région', 'Habitants', 'Reste à vivre (€/mois)', ...crit.filter((k) => k.id !== 'rav').map((k) => k.lib)],
     ...resultats().map((i) => [c.nom[i], c.code[i], nomDep(c.dep[i]), nomRegion(etat.depByCode.get(c.dep[i])?.reg), c.pop[i], Number.isNaN(ravs[i]) ? null : ravs[i],

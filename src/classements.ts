@@ -48,6 +48,7 @@ const LIB_ORDRE: Record<IndicateurId, [string, string]> = {
   iattractivite: ['Les plus attractives', 'Les moins attractives'],
   iclimat: ['Les plus exposées', 'Les moins exposées'],
   famille: ['', ''],
+  trajet: ['Trajets les plus longs', 'Trajets les plus courts'],
 };
 
 interface LigneClassement { i: number; v: number; f: number }

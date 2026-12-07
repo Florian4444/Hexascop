@@ -103,6 +103,27 @@ for (const [k, min] of [['la12', 0.98], ['la3', 0.98], ['lm', 0.98], ['pop', 0.9
   if (couverture(k) < min) err(`communes : couverture de ${k} à ${(couverture(k) * 100).toFixed(1)} %, minimum ${min * 100} %`);
 }
 
+// Temps de trajet (facultatifs : sans eux, le lieu de travail n'est pas proposé) : un fichier par lieu de travail,
+// pour presque toutes les communes, et la commune de travail présente dans son propre fichier à 0 minute.
+const tr = meta.sources?.trajets;
+if (!tr) avertissements.push('temps de trajet absents : le lieu de travail ne sera pas proposé');
+else {
+  const dossier = path.join(DIR, 'trajets');
+  const fichiers = fs.existsSync(dossier) ? fs.readdirSync(dossier).filter((f) => f.endsWith('.bin')) : [];
+  if (fichiers.length !== tr.lieux) err(`trajets : ${fichiers.length} fichiers, ${tr.lieux} annoncés`);
+  if (fichiers.length < 0.95 * n) err(`trajets : ${fichiers.length} lieux de travail pour ${n} communes`);
+  if (!(tr.limite >= 30 && tr.limite <= 120)) err(`trajets : durée maximale invalide (${tr.limite})`);
+  const zlib = await import('node:zlib');
+  const idx = new Map(c.code.map((x, i) => [x, i]));
+  for (const code of ['75056', '75101', '35238', '69123', '13201', '31555'].filter((x) => idx.has(x) && fichiers.includes(`${x}.bin`)).slice(0, 3)) {
+    const b = zlib.gunzipSync(fs.readFileSync(path.join(dossier, `${code}.bin`)));
+    let o = 2, i = -1, soi = null, nb = 0;
+    while (o < b.length) { let d = 0, sh = 0, x; do { x = b[o++]; d |= (x & 0x7f) << sh; sh += 7; } while (x & 0x80); i += d + 1; const m = b[o++]; o++; nb++; if (i === idx.get(code)) soi = m; }
+    if (soi !== 0) err(`trajets : ${code} absent de son propre fichier`);
+    if (nb < 20) err(`trajets : ${code} n'atteint que ${nb} communes`);
+  }
+}
+
 for (const a of avertissements) console.warn(`Avertissement : ${a}`);
 if (erreurs.length) {
   console.error(`${erreurs.length} problème(s) dans ${DIR} :`);
