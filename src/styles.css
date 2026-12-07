@@ -327,6 +327,12 @@ dialog.methode::backdrop { background: rgba(4, 9, 22, 0.72); backdrop-filter: bl
   .legende .graduations.seq span:nth-child(even) { visibility: hidden; }
   .legende .histo { height: 12px; }
   .legende .classe .b { display: none; }
+  /* Légende dépliée : jamais sous la barre d'outils, défilement interne. */
+  .legende.ouverte { max-height: calc(100dvh - var(--haut-outils, 220px) - 80px); overflow-y: auto; }
+  /* Carte croisée : grille compacte. */
+  .legende .biv { max-width: 200px; }
+  .legende .biv .biv-grille .case { height: 22px; font-size: 10.5px; }
+  .legende .annees .annees-boutons button { min-height: 32px; }
 
   /* Tiroir : panneau du bas à deux hauteurs (mi-hauteur, la carte reste visible ; déplié) */
   .tiroir, .tiroir.tiroir-comparateur { height: 50vh; height: 50dvh; max-height: none; transition: height 260ms ease; }
@@ -364,3 +370,33 @@ dialog.methode::backdrop { background: rgba(4, 9, 22, 0.72); backdrop-filter: bl
 .tableau-carte tbody th button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 .tiroir a { color: var(--encre-2); }
 .masthead .evitement { pointer-events: auto; left: 0; }
+/* Curseur temporel : année des ventes */
+.legende .annees { margin: 0 0 8px; }
+.legende .annees-titre { display: block; margin-bottom: 4px; font-size: 11px; color: var(--encre-3); }
+.legende .annees-boutons { display: flex; gap: 2px; }
+.legende .annees-boutons button {
+  flex: 1 1 auto; min-width: 0; padding: 4px 2px; border: 1px solid var(--trait); border-radius: 4px; background: var(--surface-2);
+  color: var(--encre-2); font: 500 11px var(--texte); font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap;
+}
+.legende .annees-boutons button[aria-pressed='true'] { background: var(--encre); border-color: var(--encre); color: var(--nuit); }
+.legende .annees-boutons .jouer { flex: none; width: 28px; }
+.legende .annees-boutons button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Carte bivariée : grille 3 × 3 */
+.legende .biv { display: grid; gap: 4px; max-width: 220px; }
+.legende .biv-y, .legende .biv-x { font-size: 10.5px; color: var(--encre-3); }
+.legende .biv-x { text-align: right; }
+.legende .biv-grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.legende .biv-grille .case {
+  display: flex; align-items: center; justify-content: center; height: 30px; border: 0; border-radius: 3px; color: #0d1830; font: 600 11px var(--texte); font-variant-numeric: tabular-nums;
+}
+.legende .biv-grille .case.fonce { color: #fff; }
+.legende .biv.choix .case[aria-pressed='false'] { opacity: 0.35; }
+.legende .biv-grille .case[aria-pressed='true'], .legende .biv-grille .case.survol { box-shadow: 0 0 0 2px var(--nuit), 0 0 0 3.5px var(--encre); position: relative; z-index: 1; }
+.legende .biv-seuils { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 8px 0 0; font-size: 11px; }
+.legende .biv-seuils dt { color: var(--encre); }
+.legende .biv-seuils dd { margin: 0; }
+/* Communes similaires */
+ol.similaires { margin: 12px 0 0; padding-left: 22px; display: grid; gap: 8px; }
+ol.similaires li { padding-left: 2px; }
+ol.similaires .sous-val, ol.similaires .sim-val { display: block; }
+ol.similaires .sim-val { font-size: 12.5px; color: var(--encre-2); font-variant-numeric: tabular-nums; }

@@ -22,6 +22,8 @@ async function demarrer() {
   const depuisUrl = lireUrl();
   Object.assign(etat.params, depuisUrl.params);
   if (depuisUrl.indicateur) etat.indicateur = depuisUrl.indicateur;
+  etat.annee = depuisUrl.annee;
+  etat.croiser = depuisUrl.croiser;
   lireFiltre(depuisUrl.filtre);
   etat.niveau = depuisUrl.niveau;
   construireReglages();

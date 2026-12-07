@@ -3,14 +3,14 @@ import type { Geometry } from 'geojson';
 import { loadCommuneShapes, loadRegionShapes, loadEpciShapes, chargerGroupes } from './data';
 import { fragilite } from './calc';
 import { Carte, SEUIL_ZOOM_COMMUNES, type F, type ModeNiveau } from './map';
-import { couleurEcart, couleurSeq } from './scale';
+import { couleurEcart, couleurSeq, couleurBiv } from './scale';
 import { etat, detailCommune, detailDepartement, ecartRef } from './etat';
 import { INDICATEURS, bornesIndicateur } from './indicateurs';
 import { medianePonderee } from './stats';
 import { $, mobile } from './dom';
 import { afficherInfobulle } from './infobulle';
 import { ouvrirFiche, tiroir } from './tiroir';
-import { estompee, selectionActive, cleEpci, valeurs, uniteEstompee } from './filtres';
+import { estompee, selectionActive, cleEpci, valeurs, valeurs2, uniteEstompee, croisement, bornesBiv, classeUnite } from './filtres';
 import { nomRegion } from './regions';
 
 export const depFeatures: F[] = [];
@@ -67,14 +67,18 @@ export function calculerReference() {
   etat.reference = { rav, libelle: 'la commune du Français médian' };
 }
 
-/** Couleur selon l'indicateur : écart de reste à vivre (divergente) ou indicateur choisi (séquentielle). */
+/** Couleur selon l'indicateur : écart de reste à vivre (divergente), indicateur choisi (séquentielle),
+ *  ou croisement de deux indicateurs (bivariée, terciles). `ind2` : indicateur croisé, s'il y en a un. */
 export function encodage() {
   const ind = INDICATEURS[etat.indicateur];
+  const ind2 = bornesBiv ? croisement() : null;
   const seq = etat.indicateur !== 'rav';
-  const bornes = seq ? bornesIndicateur(etat.indicateur) : [];
+  const bornes = seq && !ind2 ? bornesIndicateur(etat.indicateur) : [];
   return {
     ind,
-    couleur: (rav: number | null, v: number | null) => (seq ? couleurSeq(v, bornes) : couleurEcart(ecartRef(rav))),
+    ind2,
+    couleur: (rav: number | null, v: number | null, v2: number | null = null) => (ind2 ? couleurBiv(classeUnite(rav, v, v2))
+      : seq ? couleurSeq(v, bornes) : couleurEcart(ecartRef(rav))),
   };
 }
 
@@ -82,37 +86,40 @@ export function encodage() {
 export function majUnites(features: F[]) {
   const c = etat.communes;
   if (!c) return;
-  const { ind, couleur } = encodage();
+  const { ind, ind2, couleur } = encodage();
+  const nn = (x: number) => (Number.isNaN(x) ? null : x);
   for (const f of features) {
     const i = etat.idx.get(f.properties.code);
     if (i == null) { f.properties.u = undefined; continue; }
-    const r = Number.isNaN(ravs[i]) ? null : ravs[i];
-    f.properties.u = { code: c.code[i], nom: c.nom[i], rav: r, ecart: ecartRef(r), fragile: fragilite(i, c, etat.params), rgb: couleur(r, ind.commune(i)), estompe: selectionActive() && estompee(i) };
+    const r = nn(ravs[i]);
+    const v = i < valeurs.length ? nn(valeurs[i]) : ind.commune(i);
+    f.properties.u = { code: c.code[i], nom: c.nom[i], rav: r, ecart: ecartRef(r), fragile: fragilite(i, c, etat.params), rgb: couleur(r, v, ind2 ? nn(valeurs2[i]) : null), estompe: selectionActive() && estompee(i) };
   }
 }
 
 // ——— Régions et intercommunalités ———
-export interface Agregat { nom: string; rav: number | null; v: number | null; pop: number; n: number }
+export interface Agregat { nom: string; rav: number | null; v: number | null; v2: number | null; pop: number; n: number }
 /** Valeurs des régions et intercommunalités : moyennes des communes (ou des départements) pondérées par la population. */
 export const agregats = { region: new Map<string, Agregat>(), epci: new Map<string, Agregat>() };
 
-function moyennes(cles: Iterable<[string, string, number, number, number]>): Map<string, Agregat> {
-  const acc = new Map<string, { nom: string; sr: number; wr: number; sv: number; wv: number; pop: number; n: number }>();
-  for (const [k, nom, pop, rav, v] of cles) {
+type Entree = [cle: string, nom: string, pop: number, rav: number, v: number, v2: number];
+function moyennes(cles: Iterable<Entree>): Map<string, Agregat> {
+  const acc = new Map<string, { nom: string; s: number[]; w: number[]; pop: number; n: number }>();
+  for (const [k, nom, pop, ...x] of cles) {
     let a = acc.get(k);
-    if (!a) acc.set(k, (a = { nom, sr: 0, wr: 0, sv: 0, wv: 0, pop: 0, n: 0 }));
+    if (!a) acc.set(k, (a = { nom, s: [0, 0, 0], w: [0, 0, 0], pop: 0, n: 0 }));
     a.n++; a.pop += pop;
-    if (!Number.isNaN(rav)) { a.sr += rav * pop; a.wr += pop; }
-    if (!Number.isNaN(v)) { a.sv += v * pop; a.wv += pop; }
+    for (let j = 0; j < 3; j++) if (!Number.isNaN(x[j])) { a.s[j] += x[j] * pop; a.w[j] += pop; }
   }
-  return new Map([...acc].map(([k, a]) => [k, { nom: a.nom, rav: a.wr ? a.sr / a.wr : null, v: a.wv ? a.sv / a.wv : null, pop: a.pop, n: a.n }]));
+  const m = (a: { s: number[]; w: number[] }, j: number) => (a.w[j] ? a.s[j] / a.w[j] : null);
+  return new Map([...acc].map(([k, a]) => [k, { nom: a.nom, rav: m(a, 0), v: m(a, 1), v2: m(a, 2), pop: a.pop, n: a.n }]));
 }
 
 /** Recalcule les valeurs et couleurs des régions et intercommunalités. */
 export function majAgregats() {
-  const { ind, couleur } = encodage();
+  const { ind, ind2, couleur } = encodage();
   const rav = etat.indicateur === 'rav';
-  agregats.region = moyennes(etat.deps.map((d) => [d.reg, nomRegion(d.reg), d.pop ?? 0, detailDepartement(d.code)?.rav ?? NaN, ind.departement(d.code) ?? NaN]));
+  agregats.region = moyennes(etat.deps.map((d) => [d.reg, nomRegion(d.reg), d.pop ?? 0, detailDepartement(d.code)?.rav ?? NaN, ind.departement(d.code) ?? NaN, ind2?.departement(d.code) ?? NaN]));
   const c = etat.communes;
   if (c?.ep && valeurs.length === c.code.length) {
     const noms = new Map((etat.meta.epcis ?? []).map(([k, n]) => [k, n]));
@@ -120,7 +127,7 @@ export function majAgregats() {
       for (let i = 0; i < c.code.length; i++) {
         const k = cleEpci(i);
         const p = c.pop[i] ?? 0;
-        yield [k, noms.get(k) ?? c.nom[i], p, ravs[i], rav ? ravs[i] : valeurs[i]] as [string, string, number, number, number];
+        yield [k, noms.get(k) ?? c.nom[i], p, ravs[i], rav ? ravs[i] : valeurs[i], ind2 ? valeurs2[i] : NaN] as Entree;
       }
     })());
   }
@@ -129,7 +136,7 @@ export function majAgregats() {
       const code = f.properties.code;
       const a = agregats[niveau].get(code);
       if (!a) { f.properties.u = undefined; continue; }
-      f.properties.u = { code, nom: a.nom, rav: a.rav, ecart: ecartRef(a.rav), fragile: null, rgb: couleur(a.rav, a.v), estompe: uniteEstompee(niveau, code, a.rav, a.v) };
+      f.properties.u = { code, nom: a.nom, rav: a.rav, ecart: ecartRef(a.rav), fragile: null, rgb: couleur(a.rav, a.v, a.v2), estompe: uniteEstompee(niveau, code, a.rav, a.v, a.v2) };
     }
   }
 }

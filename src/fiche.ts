@@ -453,7 +453,7 @@ function blocCadre(i: number, det: DetailCommune | null, ctx: ContexteFiche, h: 
 }
 
 /** Contenu HTML de la fiche d'une commune dans le tiroir de la carte. */
-export function renduFiche(i: number, det: DetailCommune | null, ctx: ContexteFiche): string {
+export function renduFiche(i: number, det: DetailCommune | null, ctx: ContexteFiche, similaires = ''): string {
   const { c, dep, estChezMoi } = preparer(i, det, ctx);
   return `
   <header class="fiche-tete">
@@ -466,7 +466,7 @@ export function renduFiche(i: number, det: DetailCommune | null, ctx: ContexteFi
     <button type="button" class="bouton" data-action="comparer">Comparer avec…</button>
   </div>
 
-  <div class="onglets" role="tablist" aria-label="Thèmes de la fiche">${THEMES.map(([id, lib]) => `<button type="button" role="tab" id="onglet-${id}" data-theme="${id}" aria-controls="theme-${id}">${lib}</button>`).join('')}</div>
-  ${sectionsFiche(i, det, ctx)}
+  <div class="onglets" role="tablist" aria-label="Thèmes de la fiche">${[...THEMES, ...(similaires ? [['similaires', 'Similaires']] : [])].map(([id, lib]) => `<button type="button" role="tab" id="onglet-${id}" data-theme="${id}" aria-controls="theme-${id}">${lib}</button>`).join('')}</div>
+  ${sectionsFiche(i, det, ctx)}${similaires ? `<div class="theme" id="theme-similaires" data-theme="similaires">${similaires}</div>` : ''}
   <p class="note code">Code Insee ${c.code[i]} · <a href="${racine()}${cheminCommune(c.nom[i], c.code[i])}">page de la commune</a></p>`;
 }

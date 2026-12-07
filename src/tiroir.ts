@@ -1,6 +1,9 @@
 // Tiroir latéral (ou du bas sur mobile) : fiche, comparateur, classements.
 import { chargerGroupes, groupesPresents, loadDetail, TOUS_GROUPES, type DetailCommune } from './data';
-import { etat, contexteFiche } from './etat';
+import { etat, contexteFiche, detailCommune, esc, nomDep } from './etat';
+import { similaires, CARACTERISTIQUES, MIN_COMMUNES } from './similaires';
+import { euros, eurosSigne, entier } from './format';
+import { ravs } from './vue-carte';
 import { brancherRecherche } from './recherche';
 import { renduFiche } from './fiche';
 import { activerOnglets } from './onglets';
@@ -13,6 +16,35 @@ import { filtres } from './filtres';
 import { majFiltres } from './maj';
 import { $ } from './dom';
 import { carte, margesCarte, depBbox, cadrerUnite } from './vue-carte';
+
+// ——— Communes similaires (onglet de la fiche, dans le tiroir seulement) ———
+let rayonSimilaires = 0;
+const RAYON = 50;
+let voisines: number[] = [];
+function renduSimilaires(i: number): string {
+  const c = etat.communes!;
+  const v = similaires(c, i, { rayon: rayonSimilaires, nombre: 10 });
+  voisines = v?.map((x) => x.i) ?? [];
+  const nn = (x: number) => (Number.isNaN(x) ? null : x);
+  const r0 = nn(ravs[i]);
+  const bascule = `<div class="puces" role="group" aria-label="Où chercher">
+    <button type="button" class="puce" data-action="sim-rayon" data-rayon="0" aria-pressed="${rayonSimilaires === 0}">Partout en France</button>
+    <button type="button" class="puce" data-action="sim-rayon" data-rayon="${RAYON}" aria-pressed="${rayonSimilaires === RAYON}">À moins de ${RAYON} km</button>
+  </div>`;
+  const liste = v == null ? `<p class="note">Donnée indisponible : moins de ${MIN_COMMUNES} des ${CARACTERISTIQUES.length} caractéristiques sont connues pour cette commune.</p>`
+    : !v.length ? `<p class="note">Aucune commune comparable à moins de ${RAYON} km.</p>`
+    : `<ol class="similaires">${v.map(({ i: j, km }) => {
+      const r = nn(ravs[j]);
+      const d = detailCommune(j);
+      return `<li><button type="button" class="lien" data-i="${j}">${esc(c.nom[j])}</button>
+        <span class="sous-val">${esc(nomDep(c.dep[j]))}${km != null ? ` · ${entier(Math.round(km))} km` : ''} · ${c.pop[j] != null ? `${entier(c.pop[j])} hab.` : 'population indisponible'}</span>
+        <span class="sim-val">Reste à vivre ${euros(r)}${r != null && r0 != null ? ` <span class="sous-val">(${eurosSigne(r - r0)})</span>` : ''} · loyer ${euros(d.loyer)}</span></li>`;
+    }).join('')}</ol>
+    <div class="actions"><button type="button" class="bouton" data-action="sim-comparer">Comparer avec les 3 premières</button></div>`;
+  return `<section class="bloc"><h3>Communes qui lui ressemblent</h3>
+    <p class="note">Les plus proches sur dix caractéristiques à poids égaux (${CARACTERISTIQUES.map((k) => k.court).join(', ')} ; détail dans Méthode). Entre parenthèses : reste à vivre comparé à ${esc(c.nom[i])}, avec vos réglages.</p>
+    ${bascule}${liste}</section>`;
+}
 import { definirChezMoi } from './reglages';
 import { synchroniserUrl } from './adresse';
 
@@ -80,11 +112,11 @@ export async function rafraichirTiroir(focus = false) {
     const i = tiroir.i;
     const jeton = ++jetonFiche;
     const dep = etat.communes.dep[i];
-    zone.innerHTML = renduFiche(i, null, contexteFiche());
+    zone.innerHTML = renduFiche(i, null, contexteFiche(), renduSimilaires(i));
     activerOnglets(zone);
     const det = await loadDetail(dep).catch(() => null);
     if (jeton !== jetonFiche || !tiroir || tiroir.type !== 'fiche') return;
-    zone.innerHTML = renduFiche(i, det?.[etat.communes.code[i]] ?? null, contexteFiche());
+    zone.innerHTML = renduFiche(i, det?.[etat.communes.code[i]] ?? null, contexteFiche(), renduSimilaires(i));
     activerOnglets(zone);
     carte.setSelection([etat.communes.code[i]]);
   } else if (tiroir.type === 'comparateur') {
@@ -158,6 +190,14 @@ export function brancherTiroir() {
         const cm = etat.chezMoi ? etat.idx.get(etat.chezMoi.code) ?? null : null;
         ouvrirTiroir({ type: 'comparateur', liste: cm != null && cm !== i ? [cm, i] : [i] });
       }
+      if (action === 'sim-comparer') ouvrirTiroir({ type: 'comparateur', liste: [i, ...voisines.slice(0, MAX_COMPARES - 1)] });
+      if (action === 'sim-rayon') {
+        rayonSimilaires = Number(t.closest<HTMLElement>('[data-rayon]')!.dataset.rayon);
+        rafraichirTiroir().then(() => refocaliser(`[data-rayon="${rayonSimilaires}"]`));
+        return;
+      }
+      const li = t.closest<HTMLElement>('#theme-similaires button[data-i]');
+      if (li) ouvrirFiche(Number(li.dataset.i), true);
     } else if (tiroir?.type === 'comparateur') {
       const t = tiroir;
       const k = Number((e.target as HTMLElement).closest<HTMLElement>('[data-k]')?.dataset.k);

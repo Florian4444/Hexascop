@@ -22,12 +22,13 @@ export function majValeurs() {
   calculerRavs();
   calculerReference();
   calculerFiltres(ravs);
-  const { ind, couleur } = encodage();
+  const { ind, ind2, couleur } = encodage();
   for (const f of depFeatures) {
     const code = f.properties.code;
     const r = detailDepartement(code)?.rav ?? null;
     const v = ind.departement(code);
-    f.properties.u = { code, nom: nomDep(code), rav: r, ecart: ecartRef(r), fragile: null, rgb: couleur(r, v), estompe: uniteEstompee('departement', code, r, v) };
+    const v2 = ind2?.departement(code) ?? null;
+    f.properties.u = { code, nom: nomDep(code), rav: r, ecart: ecartRef(r), fragile: null, rgb: couleur(r, v, v2), estompe: uniteEstompee('departement', code, r, v, v2) };
   }
   majUnites(communeFeatures);
   majAgregats();
@@ -49,10 +50,10 @@ export function majFiltres() {
 /** Classe choisie dans la légende (ou critères) modifiée : seules les communes estompées changent. */
 export function majEstompe() {
   const actif = selectionActive();
-  const ind = encodage().ind;
+  const { ind, ind2 } = encodage();
   for (const f of depFeatures) {
     const u = f.properties.u;
-    if (u) u.estompe = uniteEstompee('departement', u.code, u.rav, ind.departement(u.code));
+    if (u) u.estompe = uniteEstompee('departement', u.code, u.rav, ind.departement(u.code), ind2?.departement(u.code) ?? null);
   }
   for (const f of communeFeatures) {
     const u = f.properties.u;

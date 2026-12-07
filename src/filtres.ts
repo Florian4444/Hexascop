@@ -1,8 +1,8 @@
 // « Trouver ma commune » : critères combinés, et classe de couleur choisie dans la légende.
 // Les communes qui ne répondent pas sont estompées sur la carte ; la liste des autres s'affiche dans le panneau.
 import { etat, ecartRef } from './etat';
-import { INDICATEURS, bornesIndicateur } from './indicateurs';
-import { classeEcart, classeSeq } from './scale';
+import { INDICATEURS, bornesIndicateur, type Indicateur } from './indicateurs';
+import { classeEcart, classeSeq, classeTercile, terciles } from './scale';
 import { TAILLES } from './classements';
 import { groupesPresents, TOUS_GROUPES, type Communes } from './data';
 
@@ -52,6 +52,24 @@ export const colonnesFiltres = () => !etat.communes || groupesPresents(etat.comm
 // ——— Résultats, recalculés à chaque mise à jour de la carte ———
 /** Valeur de l'indicateur affiché, par commune (NaN : indisponible). */
 export let valeurs = new Float64Array(0);
+/** Valeur de l'indicateur croisé (carte bivariée), par commune. */
+export let valeurs2 = new Float64Array(0);
+/** Terciles de l'indicateur principal et de l'indicateur croisé (null : carte d'un seul indicateur). */
+export let bornesBiv: { a: [number, number]; b: [number, number] } | null = null;
+/** Indicateur croisé avec l'indicateur affiché, s'il y en a un. */
+export const croisement = (): Indicateur | null => (etat.croiser && etat.croiser !== etat.indicateur ? INDICATEURS[etat.croiser] : null);
+/** Classe bivariée (0 à 8 : 3 × tercile principal + tercile croisé), -1 si l'une des deux valeurs manque. */
+export function classeBiv(v: number | null, v2: number | null): number {
+  if (!bornesBiv) return -1;
+  const a = classeTercile(v, bornesBiv.a), b = classeTercile(v2, bornesBiv.b);
+  return a < 0 || b < 0 ? -1 : 3 * a + b;
+}
+/** Classe de couleur d'une unité (commune, département, agrégat) selon son reste à vivre, sa valeur et sa valeur croisée. */
+export function classeUnite(rav: number | null, v: number | null, v2: number | null = null): number {
+  const rv = etat.indicateur === 'rav';
+  if (bornesBiv && croisement()) return classeBiv(rv ? rav : v, v2);
+  return rv ? classeEcart(ecartRef(rav)) : classeSeq(v, bornesIndicateur(etat.indicateur));
+}
 /** Classe de couleur de chaque commune (-1 : donnée indisponible). */
 export let classes = new Int8Array(0);
 /** 1 si la commune répond aux critères (sans tenir compte de la classe choisie). */
@@ -76,13 +94,21 @@ export function calculerFiltres(ravs: Float64Array) {
   const c = etat.communes;
   if (!c) return;
   const n = c.code.length;
-  if (valeurs.length !== n) { valeurs = new Float64Array(n); classes = new Int8Array(n); retenues = new Uint8Array(n); }
+  if (valeurs.length !== n) { valeurs = new Float64Array(n); valeurs2 = new Float64Array(n); classes = new Int8Array(n); retenues = new Uint8Array(n); }
   const ind = INDICATEURS[etat.indicateur];
-  // Autre indicateur : autres classes, la classe choisie n'a plus de sens.
-  if (etat.indicateur !== indicateurCalcule) { classeChoisie = null; indicateurCalcule = etat.indicateur; }
+  const ind2 = croisement();
+  // Autre indicateur ou autre croisement : autres classes, la classe choisie n'a plus de sens.
+  const cleCalcul = `${etat.indicateur}|${ind2?.id ?? ''}`;
+  if (cleCalcul !== indicateurCalcule) { classeChoisie = null; indicateurCalcule = cleCalcul; }
   const rav = etat.indicateur === 'rav';
-  const bornes = rav ? [] : bornesIndicateur(etat.indicateur);
-  const nbClasses = rav ? 11 : bornes.length + 1;
+  for (let i = 0; i < n; i++) {
+    valeurs[i] = rav ? ravs[i] : ind.commune(i) ?? NaN;
+    if (ind2) valeurs2[i] = ind2.id === 'rav' ? ravs[i] : ind2.commune(i) ?? NaN;
+  }
+  const ta = ind2 ? terciles(valeurs, ind.pas) : null, tb = ind2 ? terciles(valeurs2, ind2.pas) : null;
+  bornesBiv = ta && tb ? { a: ta, b: tb } : null;
+  const bornes = rav || bornesBiv ? [] : bornesIndicateur(etat.indicateur);
+  const nbClasses = bornesBiv ? 9 : rav ? 11 : bornes.length + 1;
   effectifs = new Array(nbClasses).fill(0);
   depsRetenus.clear(); regionsRetenues.clear(); epcisRetenus.clear();
   nbRetenues = 0;
@@ -91,9 +117,8 @@ export function calculerFiltres(ravs: Float64Array) {
   const actifs = colonnesFiltres() ? CRITERES.filter((k) => k.id in filtres.seuils) : [];
   const [, pmin, pmax] = TAILLES[filtres.taille] ?? TAILLES[0];
   for (let i = 0; i < n; i++) {
-    const v = rav ? ravs[i] : ind.commune(i) ?? NaN;
-    valeurs[i] = v;
-    classes[i] = rav ? classeEcart(ecartRef(Number.isNaN(v) ? null : v)) : classeSeq(v, bornes);
+    const v = valeurs[i];
+    classes[i] = bornesBiv ? classeBiv(v, valeurs2[i]) : rav ? classeEcart(ecartRef(Number.isNaN(v) ? null : v)) : classeSeq(v, bornes);
     let ok = true;
     if (filtres.dep && c.dep[i] !== filtres.dep) ok = false;
     else if (filtres.region && etat.depByCode.get(c.dep[i])?.reg !== filtres.region) ok = false;
@@ -118,12 +143,11 @@ export const estompee = (i: number) => !retenues[i] || (classeChoisie != null &&
 
 /** Unité estompée (département, région, intercommunalité) : aucune commune retenue,
  *  ou classe de sa propre valeur différente de la classe choisie. */
-export function uniteEstompee(niveau: 'departement' | 'region' | 'epci', code: string, rav: number | null, v: number | null): boolean {
+export function uniteEstompee(niveau: 'departement' | 'region' | 'epci', code: string, rav: number | null, v: number | null, v2: number | null = null): boolean {
   const retenues = niveau === 'region' ? regionsRetenues : niveau === 'epci' ? epcisRetenus : depsRetenus;
   if (filtreActif() && !retenues.has(code)) return true;
   if (classeChoisie == null) return false;
-  const k = etat.indicateur === 'rav' ? classeEcart(ecartRef(rav)) : classeSeq(v, bornesIndicateur(etat.indicateur));
-  return k !== classeChoisie;
+  return classeUnite(rav, v, v2) !== classeChoisie;
 }
 
 /** Part des communes (en %) dont la valeur de l'indicateur affiché est inférieure ; les égalités comptent pour moitié. */

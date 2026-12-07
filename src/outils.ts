@@ -9,6 +9,7 @@ import { carte, depBbox } from './vue-carte';
 import { majValeurs } from './maj';
 import { ouvrirFiche, ouvrirTiroir } from './tiroir';
 import { synchroniserUrl } from './adresse';
+import { arreterLecture } from './legende';
 
 // ——— Barre d'outils : indicateur, recherche, classements, méthode ———
 export function construireOutils() {
@@ -17,8 +18,13 @@ export function construireOutils() {
   sel.addEventListener('change', async () => {
     // L'indicateur ne change qu'une fois ses colonnes arrivées (l'info-bulle les lit aussitôt).
     const v = sel.value as IndicateurId;
-    try { await assurerColonnes(v); } catch (e) { console.error(e); sel.value = etat.indicateur; return; }
+    // Le curseur temporel ne vaut que pour le prix d'achat ; un croisement avec l'indicateur lui-même n'a pas de sens.
+    const croiser = etat.croiser === v ? null : etat.croiser;
+    try { await assurerColonnes(v, etat.params.salaireMode, croiser, null); } catch (e) { console.error(e); sel.value = etat.indicateur; return; }
     if (sel.value !== v) return;
+    arreterLecture();
+    etat.annee = null;
+    etat.croiser = croiser;
     etat.indicateur = v;
     majValeurs();
     synchroniserUrl();

@@ -27,6 +27,10 @@ export const etat = {
   indicateur: 'rav' as IndicateurId,
   /** Niveau de la carte : automatique (départements puis communes) ou imposé. */
   niveau: 'auto' as 'auto' | 'region' | 'departement' | 'epci',
+  /** Année du prix d'achat au m² (curseur temporel) ; null : période récente (deux dernières années). */
+  annee: null as number | null,
+  /** Second indicateur de la carte bivariée ; null : carte d'un seul indicateur. */
+  croiser: null as IndicateurId | null,
 };
 
 export function detailCommune(i: number): Detail {
@@ -42,8 +46,10 @@ export const nomDep = (code: string) => etat.depByCode.get(code)?.nom ?? code;
 
 
 /** Groupes de colonnes communales nécessaires à la carte pour un indicateur et un mode de salaire. */
-export function groupesRequis(indicateur: IndicateurId, salaireMode: Params['salaireMode']): Groupe[] {
+export function groupesRequis(indicateur: IndicateurId, salaireMode: Params['salaireMode'], croiser = etat.croiser, annee = etat.annee): Groupe[] {
   const g = new Set<Groupe>();
+  if (croiser && croiser !== indicateur) for (const x of groupesRequis(croiser, salaireMode, null, null)) g.add(x);
+  if (indicateur === 'achat' && annee != null) g.add('series');
   if (['achat', 'bien', 'votrebien', 'surfaceachat', 'annees', 'evolution', 'ventes'].includes(indicateur)) g.add('ventes');
   if (indicateur === 'revenu') g.add('revenus');
   if (INDICATEURS_TERRITOIRE.includes(indicateur)) g.add('territoire');
@@ -53,9 +59,9 @@ export function groupesRequis(indicateur: IndicateurId, salaireMode: Params['sal
 }
 /** Colonnes prêtes pour l'état courant de la carte (sinon, une mise à jour attend leur chargement). */
 export const colonnesPretes = () => !etat.communes || groupesPresents(etat.communes, groupesRequis(etat.indicateur, etat.params.salaireMode));
-/** Charge ce qu'il faut pour un indicateur et un mode de salaire (rien si les communes ne sont pas encore là). */
-export const assurerColonnes = (indicateur = etat.indicateur, salaireMode = etat.params.salaireMode) =>
-  etat.communes ? chargerGroupes(etat.communes, groupesRequis(indicateur, salaireMode)) : Promise.resolve();
+/** Charge ce qu'il faut pour un indicateur, un mode de salaire, un croisement et une année (rien si les communes ne sont pas encore là). */
+export const assurerColonnes = (indicateur = etat.indicateur, salaireMode = etat.params.salaireMode, croiser = etat.croiser, annee = etat.annee) =>
+  etat.communes ? chargerGroupes(etat.communes, groupesRequis(indicateur, salaireMode, croiser, annee)) : Promise.resolve();
 
 
 /** Contexte de rendu de la fiche à partir de l'état de la carte. */

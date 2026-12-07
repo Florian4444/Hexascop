@@ -17,7 +17,7 @@ export function vueCourante(): Vue {
 /** Écrit l'état courant dans l'adresse ; `etape` ajoute une entrée à l'historique (bouton Retour). */
 export function synchroniserUrl(etape = false) {
   if (appliqueUrl || !etat.communes) return;
-  ecrireUrl(etat.params, etat.indicateur, vueCourante(), etape, filtreEnTexte(), etat.niveau);
+  ecrireUrl(etat.params, etat.indicateur, vueCourante(), etape, filtreEnTexte(), etat.niveau, etat.annee, etat.croiser);
 }
 /** Ouvre le panneau décrit par l'adresse (au chargement, ou au retour arrière). */
 export function appliquerVue(v: Vue, voler: boolean) {
@@ -35,9 +35,11 @@ export function appliquerVue(v: Vue, voler: boolean) {
 }
 export async function appliquerIndicateur(u: EtatUrl) {
   const ind = u.indicateur ?? 'rav';
-  if (ind === etat.indicateur) return;
-  await assurerColonnes(ind);
+  if (ind === etat.indicateur && u.annee === etat.annee && u.croiser === etat.croiser) return;
+  await assurerColonnes(ind, etat.params.salaireMode, u.croiser, u.annee);
   etat.indicateur = ind;
+  etat.annee = u.annee;
+  etat.croiser = u.croiser;
   $<HTMLSelectElement>('indicateur').value = ind;
   majValeurs();
 }

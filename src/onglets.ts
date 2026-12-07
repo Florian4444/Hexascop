@@ -1,19 +1,18 @@
 // Onglets thématiques de la fiche dans le tiroir de la carte (les pages communes affichent tous les thèmes).
-import { THEMES, type Theme } from './fiche';
-
-let actif: Theme = 'logement';
+// Thèmes lus sur les onglets présents (la fiche du tiroir ajoute « Similaires »).
+let actif = 'logement';
 
 /** Montre le thème actif, masque les autres et branche les onglets (clic, flèches, Début, Fin). */
 export function activerOnglets(zone: HTMLElement) {
   const liste = zone.querySelector<HTMLElement>('.onglets');
   if (!liste) return;
-  const presents = THEMES.map(([id]) => id).filter((id) => zone.querySelector(`#theme-${id}`));
+  const boutons = [...liste.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+  const presents = boutons.map((b) => b.dataset.theme!).filter((id) => zone.querySelector(`#theme-${id}`));
   if (!presents.length) { liste.hidden = true; return; }
   if (!presents.includes(actif)) actif = presents[0];
-  const boutons = [...liste.querySelectorAll<HTMLButtonElement>('[role=tab]')];
   const appliquer = (focus = false) => {
     for (const b of boutons) {
-      const id = b.dataset.theme as Theme;
+      const id = b.dataset.theme!;
       b.hidden = !presents.includes(id);
       const oui = id === actif;
       b.setAttribute('aria-selected', String(oui));
@@ -31,7 +30,7 @@ export function activerOnglets(zone: HTMLElement) {
   liste.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[role=tab]');
     if (!b) return;
-    actif = b.dataset.theme as Theme;
+    actif = b.dataset.theme!;
     appliquer();
   });
   liste.addEventListener('keydown', (e) => {

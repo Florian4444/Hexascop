@@ -31,6 +31,20 @@ const periodeEvolution = () => {
 /** Revenus nets mensuels du ménage et budget d'achat (emprunt HCSF + apport) pour une commune ou un département. */
 const budget = (revenu: number | null) => capaciteAchat(revenu, etat.params, etat.meta.credit)?.budget ?? null;
 const prixM2Dep = (c: string) => { const d = etat.depByCode.get(c); return d ? (etat.params.logement === 'mai' ? d.achat.mai : d.achat.app) : null; };
+/** Prix médian au m² de la période récente, quel que soit le curseur temporel (budget, surface achetable…). */
+const prixM2Commune = (i: number) => (etat.params.logement === 'mai' ? etat.communes!.pm[i] : etat.communes!.pa[i]);
+
+// ——— Curseur temporel du prix d'achat au m² ———
+/** Années des séries DVF complètes (meta.sources.achat.toutes). */
+export const anneesDvf = (): number[] => etat.meta?.sources.achat?.toutes ?? [];
+/** Rang de l'année choisie dans les séries (−1 : période récente). */
+export const rangAnnee = () => (etat.annee == null ? -1 : anneesDvf().indexOf(etat.annee));
+const serieCommune = (i: number, k: number) => (etat.params.logement === 'mai' ? etat.communes!.svm : etat.communes!.sva)?.[i]?.[k] ?? null;
+const serieDep = (c: string, an: number) => {
+  const d = etat.depByCode.get(c);
+  const s = d ? (etat.params.logement === 'mai' ? d.achat.mai_serie : d.achat.app_serie) : null;
+  return s?.find(([a]) => a === an)?.[1] ?? null;
+};
 
 const typeLoyer = () => {
   const p = etat.params;
@@ -54,10 +68,10 @@ export const INDICATEURS = {
   },
   achat: {
     id: 'achat', groupe: 'Immobilier', court: 'Prix d’achat au m²', unite: '€/m²', pas: 100, dvf: true,
-    libelle: () => `Prix de vente médian, ${etat.params.logement === 'mai' ? 'maisons' : 'appartements'}, ${etat.meta.sources.achat.annees.join('-')} (€/m²)`,
+    libelle: () => `Prix de vente médian, ${etat.params.logement === 'mai' ? 'maisons' : 'appartements'}, ${rangAnnee() >= 0 ? `${etat.annee} (€/m², prix de l’année)` : `${etat.meta.sources.achat.annees.join('-')} (€/m²)`}`,
     fmt: (v) => (v == null ? eurM2(null) : `${entier(v)} €/m²`),
-    commune: (i) => (etat.params.logement === 'mai' ? etat.communes!.pm[i] : etat.communes!.pa[i]),
-    departement: (c) => { const d = etat.depByCode.get(c); return d ? (etat.params.logement === 'mai' ? d.achat.mai : d.achat.app) : null; },
+    commune: (i) => { const k = rangAnnee(); return k < 0 ? prixM2Commune(i) : serieCommune(i, k); },
+    departement: (c) => (rangAnnee() < 0 ? prixM2Dep(c) : serieDep(c, etat.annee!)),
   },
   bien: {
     id: 'bien', groupe: 'Immobilier', court: 'Prix d’un bien vendu', unite: '€', pas: 5000, dvf: true,
@@ -70,14 +84,14 @@ export const INDICATEURS = {
     id: 'votrebien', groupe: 'Immobilier', court: 'Prix pour votre surface', unite: '€', pas: 5000, dvf: true,
     libelle: () => `Prix estimé d’${etat.params.logement === 'mai' ? 'une maison' : 'un appartement'} de ${etat.params.surface} m² (surface × prix médian au m²)`,
     fmt: (v) => euros(v),
-    commune: (i) => { const m2 = INDICATEURS.achat.commune(i); return m2 == null ? null : m2 * etat.params.surface; },
-    departement: (c) => { const m2 = INDICATEURS.achat.departement(c); return m2 == null ? null : m2 * etat.params.surface; },
+    commune: (i) => { const m2 = prixM2Commune(i); return m2 == null ? null : m2 * etat.params.surface; },
+    departement: (c) => { const m2 = prixM2Dep(c); return m2 == null ? null : m2 * etat.params.surface; },
   },
   surfaceachat: {
     id: 'surfaceachat', groupe: 'Immobilier', court: 'Surface achetable', unite: 'm²', pas: 5, dvf: true,
     libelle: () => `Surface ${etat.params.logement === 'mai' ? 'de maison' : 'd’appartement'} achetable avec vos revenus (crédit sur ${Math.min(etat.params.duree, etat.meta?.credit?.duree_max_ans ?? 25)} ans, mensualité à 35 % des revenus, taux moyen ${etat.meta?.credit ? `${nf1.format(etat.meta.credit.taux)} %` : INDISPO})`,
     fmt: (v) => (v == null ? INDISPO : `${entier(v)} m²`),
-    commune: (i) => { const m2 = INDICATEURS.achat.commune(i); const b = m2 == null ? null : budget(detailCommune(i).salaire); return b == null || m2 == null ? null : b / m2; },
+    commune: (i) => { const m2 = prixM2Commune(i); const b = m2 == null ? null : budget(detailCommune(i).salaire); return b == null || m2 == null ? null : b / m2; },
     departement: (c) => { const m2 = prixM2Dep(c); const b = m2 == null ? null : budget(detailDepartement(c)?.salaire ?? null); return b == null || m2 == null ? null : b / m2; },
   },
   annees: {
@@ -172,6 +186,17 @@ const cacheBornes = new Map<string, number[]>();
 /** Seuils de classes de l'indicateur, calculés sur les communes (mêmes couleurs aux deux niveaux). */
 export function bornesIndicateur(id: IndicateurId): number[] {
   const p = etat.params;
+  // Curseur temporel : seuils communs à toutes les années (septiles de l'ensemble des prix annuels), pour des couleurs comparables.
+  if (id === 'achat' && rangAnnee() >= 0) {
+    const cle = `achat-${p.logement}-annees`;
+    const s = p.logement === 'mai' ? etat.communes?.svm : etat.communes?.sva;
+    if (!cacheBornes.has(cle) && s) {
+      const v: number[] = [];
+      for (const serie of s) if (serie) for (const x of serie) if (x != null) v.push(x);
+      cacheBornes.set(cle, bornesQuantiles(v, INDICATEURS.achat.pas));
+    }
+    if (cacheBornes.has(cle)) return cacheBornes.get(cle)!;
+  }
   const cle = id === 'loyer' ? `loyer-${p.logement}-${p.surface < SEUIL_T12_M2}`
     : id === 'achat' || id === 'bien' || id === 'evolution' || id === 'ventes' ? `${id}-${p.logement}`
     : id === 'votrebien' ? `${id}-${p.logement}-${p.surface}`

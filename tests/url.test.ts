@@ -57,4 +57,20 @@ describe('adresse partageable', () => {
     ecrireUrl({ ...DEFAUTS, km: 100 }, 'rav', { type: 'fiche', code: '69123' }, true);
     expect(history.length).toBe(n + 1);
   });
+
+  it('garde l’année du prix d’achat et l’indicateur croisé', () => {
+    ecrireUrl({ ...DEFAUTS }, 'achat', { type: 'aucune' }, false, '', 'auto', 2022, 'medecins');
+    expect(location.search).toBe('?carte=achat&annee=2022&croiser=medecins');
+    const u = lireUrl();
+    expect(u.annee).toBe(2022);
+    expect(u.croiser).toBe('medecins');
+    // L'année ne vaut que pour le prix d'achat ; un croisement avec soi-même est ignoré.
+    ecrireUrl({ ...DEFAUTS }, 'loyer', { type: 'aucune' }, false, '', 'auto', 2022, 'loyer');
+    expect(location.search).toBe('?carte=loyer');
+    aller('?carte=rav&annee=2022&croiser=rav');
+    expect(lireUrl().annee).toBeNull();
+    expect(lireUrl().croiser).toBeNull();
+    aller('?croiser=inconnu');
+    expect(lireUrl().croiser).toBeNull();
+  });
 });

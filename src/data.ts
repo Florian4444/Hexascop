@@ -121,6 +121,8 @@ export interface Communes {
   gar: (number | null)[]; tc: (number | null)[];
   /** Intercommunalité de rattachement : indice dans meta.epcis. */
   ep: (number | null)[];
+  /** Prix médian au m² par année (années de meta.sources.achat.toutes ; null sous le seuil de ventes), appartements et maisons. */
+  sva: ((number | null)[] | null)[]; svm: ((number | null)[] | null)[];
 }
 
 /** Format publié : codes Insee et centroïdes encodés en écarts successifs (voir scripts/build-data.js). */
@@ -139,9 +141,11 @@ export const GROUPES = {
   territoire: ['rs', 'vac', 'prop', 'hlm', 'cho', 'ice', 'eve', 'evp'],
   cadre: ['apl', 'fib', 'cat', 'jtc', 'rad', 'gar', 'tc'],
   epci: ['ep'],
+  series: ['sva', 'svm'],
 } as const satisfies Record<string, readonly (keyof Communes)[]>;
 export type Groupe = keyof typeof GROUPES;
-export const TOUS_GROUPES = Object.keys(GROUPES) as Groupe[];
+/** Groupes lus par la fiche, le comparateur, les classements et la recherche (les séries annuelles, réservées au curseur temporel, à part). */
+export const TOUS_GROUPES = (Object.keys(GROUPES) as Groupe[]).filter((g) => g !== 'series');
 
 export function decoderCommunes(b: CommunesBrutes): Communes {
   const n = b.cs.length;

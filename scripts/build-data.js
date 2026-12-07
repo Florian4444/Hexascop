@@ -170,6 +170,13 @@ async function main() {
   // Intercommunalités : liste [code, nom] (meta.epcis) et indice par commune.
   const epcis = [...new Map(communes.filter((c) => c.epci).map((c) => [c.epci, c.epciNom ?? c.epci]))].sort((a, b) => a[0].localeCompare(b[0]));
   const idxEpci = new Map(epcis.map(([k], i) => [k, i]));
+  // Séries DVF : une valeur par année de dvf.toutes (null sous le seuil de ventes) ; null si aucune année n'est publiée.
+  const serieAnnuelle = (s) => {
+    if (!s) return null;
+    const parAn = new Map(s.map(([a, med]) => [a, med]));
+    const v = dvf.toutes.map((a) => parAn.get(a) ?? null);
+    return v.some((x) => x != null) ? v : null;
+  };
   const core = {
     v: 2,
     champs: {
@@ -182,6 +189,7 @@ async function main() {
       cat: 'arrêtés de catastrophe naturelle depuis 1982', jtc: 'jours très chauds par an à l’horizon 2050 (médiane)', rad: 'potentiel radon (catégorie 1 à 3)',
       gar: 'distance à la gare desservie la plus proche (km)', tc: 'part des actifs allant travailler en transports en commun (%)',
       ep: 'intercommunalité : indice dans meta.epcis',
+      sva: 'prix médian au m² des appartements par année (meta.sources.achat.toutes), nul sous le seuil de ventes', svm: 'idem, maisons',
       cho: 'taux de chômage au sens du recensement (%)', ice: 'emplois pour 100 actifs occupés résidents', eve: 'évolution du nombre d’emplois (%)', evp: 'évolution annuelle moyenne de la population (%)',
       zabc: `zonage A/B/C : indice dans ${JSON.stringify(sources.zonage_abc.zones)}`, zt: 'zone tendue (1) ou non (0)', enc: 'encadrement des loyers : 0 non, 1 toute la commune, 2 une partie',
       cs: 'code Insee = dep + suffixe sur 5 − longueur(dep) chiffres ; suffixe en écart avec la commune précédente du même département (sinon valeur absolue)',
@@ -230,6 +238,8 @@ async function main() {
     gar: col((c) => c.gare?.km ?? null),
     tc: col((c) => c.recensement?.transports?.[5] ?? null),
     ep: col((c) => (c.epci ? idxEpci.get(c.epci) : null)),
+    sva: col((c) => serieAnnuelle(c.achat.app.serie)),
+    svm: col((c) => serieAnnuelle(c.achat.mai.serie)),
     zabc: col((c) => (c.zonage == null ? null : sources.zonage_abc.zones.indexOf(c.zonage))),
     zt: col((c) => (c.tendue ? 1 : 0)),
     enc: col((c) => (c.encadrement === 'entiere' ? 1 : c.encadrement === 'partielle' ? 2 : 0)),
