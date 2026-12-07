@@ -34,11 +34,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Place disque et mémoire
+          cache: npm
+      - run: npm ci
+      - name: Mémoire d'appoint
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost &
           sudo fallocate -l 12G /mnt/swap2 && sudo chmod 600 /mnt/swap2 && sudo mkswap /mnt/swap2 && sudo swapon /mnt/swap2
-          wait
           df -h / /mnt; free -g; nproc
       - name: Communes (release « donnees »)
         env:

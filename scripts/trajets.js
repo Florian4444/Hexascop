@@ -136,22 +136,25 @@ async function main() {
   log(`requêtes : ${requetes} en ${Math.round(duree)} s, ${cellules} cellules, ${horsRoute} communes hors du réseau`);
 
   fs.mkdirSync(SORTIE, { recursive: true });
-  ecrireBrut(path.join(SORTIE, 'trajets-brut.bin'), res, n);
+  ecrireBrut(path.join(SORTIE, 'trajets-brut.bin.gz'), res, c.code);
   const stats = statistiques(res, c, px, py);
   Object.assign(stats, { limite_min: LIMITE_MIN, rayon_km: RAYON_KM, origines: origines.length, mairies, hors_route: horsRoute, requetes, cellules, duree_requetes_s: Math.round(duree) });
   fs.writeFileSync(path.join(SORTIE, 'trajets-stats.json'), JSON.stringify(stats, null, 1));
   console.log(JSON.stringify(stats, null, 1));
 }
 
-/** Format brut (toutes les paires retenues) : en-tête « TRJ1 », n (uint32), puis pour chaque commune i dans l'ordre :
- * nombre de destinations (uint16, 0xFFFF = hors réseau), puis par destination : indice (uint32),
- * durée en secondes (uint16), distance en hectomètres (uint16). */
-function ecrireBrut(fichier, res, n) {
-  let taille = 8;
+/** Format brut (toutes les paires retenues), indépendant de l'ordre des communes : en-tête « TRJ2 », n (uint32),
+ * durée maximale (uint16, minutes), les n codes Insee (5 octets ASCII chacun), puis pour chaque commune dans l'ordre
+ * des codes : nombre de destinations (uint16, 0xFFFF = hors du réseau routier), puis par destination : rang de son
+ * code (uint32), durée en secondes (uint16), distance en hectomètres (uint16). Compressé en gzip. */
+function ecrireBrut(fichier, res, codes) {
+  const n = codes.length;
+  let taille = 10 + 5 * n;
   for (let i = 0; i < n; i++) taille += 2 + (res.get(i)?.length ?? 0) * 8;
   const b = Buffer.alloc(taille);
-  b.write('TRJ1', 0); b.writeUInt32LE(n, 4);
-  let o = 8;
+  b.write('TRJ2', 0); b.writeUInt32LE(n, 4); b.writeUInt16LE(LIMITE_MIN, 8);
+  let o = 10;
+  for (const c of codes) { b.write(c.padEnd(5), o, 'ascii'); o += 5; }
   for (let i = 0; i < n; i++) {
     const l = res.get(i);
     if (l === undefined) { b.writeUInt16LE(0, o); o += 2; continue; }
@@ -159,8 +162,9 @@ function ecrireBrut(fichier, res, n) {
     b.writeUInt16LE(l.length, o); o += 2;
     for (const [j, s, m] of l) { b.writeUInt32LE(j, o); b.writeUInt16LE(Math.min(65535, s), o + 4); b.writeUInt16LE(Math.min(65535, Math.round(m / 100)), o + 6); o += 8; }
   }
-  fs.writeFileSync(fichier, b);
-  log(`${path.basename(fichier)} : ${(taille / 1e6).toFixed(1)} Mo`);
+  const gz = zlib.gzipSync(b, { level: 6 });
+  fs.writeFileSync(fichier, gz);
+  log(`${path.basename(fichier)} : ${(taille / 1e6).toFixed(1)} Mo, ${(gz.length / 1e6).toFixed(1)} Mo compressé`);
 }
 
 /** Volumes par seuil, asymétrie aller / retour, et taille des formats compacts envisagés pour le site. */
