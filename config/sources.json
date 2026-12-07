@@ -142,6 +142,14 @@
     "definition": "Communes des zones d'urbanisation continue de plus de 50 000 habitants listées par le décret n° 2013-392 modifié (dernière modification : décret n° 2023-822 du 25 août 2023). C'est la liste qu'utilise le simulateur officiel de Service-Public.fr. Selon ce simulateur, la zone détermine, pour un logement loué, le droit du locataire à un préavis d'un mois (logement vide) et l'application de l'encadrement des loyers.",
     "simulateur": "https://www.service-public.fr/particuliers/vosdroits/R49131"
   },
+  "zonage_apl": {
+    "titre": "Simulateur « Connaître le zonage de votre commune : 1, 1 bis, 2 ou 3 » : données de référence",
+    "producteur": "Direction de l'information légale et administrative (Premier ministre)",
+    "page": "https://www.data.gouv.fr/datasets/5bc9e9e88b4c412cccf9baf0",
+    "url": "https://gitlab.com/pidila/sp-simulateurs-data/-/raw/master/donnees-de-reference/Zone123.json",
+    "liste": "zone123",
+    "definition": "Zones 1, 2 et 3 de l'arrêté du 17 mars 1978 modifié, qui fixent les plafonds de loyer pris en compte par les aides personnelles au logement (APL et allocations de logement). La zone 1 bis, propre à d'autres dispositifs, compte comme la zone 1."
+  },
   "credit_habitat": {
     "titre": "Taux d'intérêt des crédits nouveaux à l'habitat aux ménages (France, taux annuel moyen, toutes durées de fixation)",
     "producteur": "Banque de France (statistiques MIR des taux d'intérêt bancaires), diffusées par la Banque centrale européenne",

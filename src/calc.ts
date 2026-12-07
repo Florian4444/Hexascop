@@ -1,7 +1,8 @@
-// Calcul du « reste à vivre » d'un ménage : salaires − impôt sur le revenu − loyer − carburant − dépenses courantes
+// Calcul du « reste à vivre » d'un ménage : salaires − impôt sur le revenu − loyer + aides au logement − carburant − dépenses courantes
 // (ajustées selon la zone de prix et la taille du ménage). Capacité d'achat immobilier selon la règle du HCSF.
 import type { Communes, Departement, Meta } from './data';
 import { impotMensuelFoyer } from './impot';
+import { aidesLogement, raisonSansAides, type AidesLogement, type ZoneApl } from './aides-logement';
 
 export type Logement = 'app' | 'mai';
 export type Carburant = 'gazole' | 'e10';
@@ -28,6 +29,8 @@ export interface Params {
   panierBase: number; // €/mois au niveau de prix de référence
   /** Déduire l'impôt sur le revenu estimé (foyer du ménage, barème le plus récent). */
   impot: boolean;
+  /** Ajouter les aides personnelles au logement estimées (locataire du parc privé). */
+  aides: boolean;
   /** Achat : apport personnel (€) et durée du crédit (années, 25 au plus selon le HCSF). */
   apport: number;
   duree: number;
@@ -63,6 +66,12 @@ export interface Detail {
   impot: number | null;
   loyerM2: number | null;
   loyer: number | null;
+  /** Aides au logement mensuelles estimées ; 0 si le calcul est désactivé, null si elles ne peuvent être estimées. */
+  aides: number | null;
+  /** Détail du calcul (commune) ; zone des aides au logement ; raison quand elles ne sont pas estimées. */
+  aidesDetail?: AidesLogement | null;
+  zoneApl?: ZoneApl | null;
+  aidesRaison?: string | null;
   indicateur: 'app12' | 'app3' | 'mai';
   carbuPrix: number | null;
   carbuLibelle: string;
@@ -87,7 +96,28 @@ function salairesMenage(p: Params, s1: number | null): number[] | null {
   return s2 > 0 ? [s1, s2] : [s1];
 }
 
-function finish(p: Params, sal: { v: number | null; src: Detail['salaireSource'] }, loyerM2: number | null, indicateur: Detail['indicateur'], carb: Departement['carburant'], coef: number | null, trajet?: Trajet | null): Detail {
+/** Lieu, au sens des aides au logement : département et zone (commune), ou parts de la population par zone (département). */
+type LieuAides = { dep: string; zone: ZoneApl | null } | { dep: string; parts: Partial<Record<ZoneApl, number>> | null };
+
+function aidesDuLieu(p: Params, salaires: number[] | null, loyer: number | null, lieu: LieuAides): Pick<Detail, 'aides' | 'aidesDetail' | 'zoneApl' | 'aidesRaison'> {
+  if (!p.aides) return { aides: 0 };
+  if (salaires == null || loyer == null) return { aides: null };
+  const raison = raisonSansAides(lieu.dep, p.enfants);
+  if (raison) return { aides: null, aidesRaison: raison };
+  const m = { couple: p.menage === 'couple', enfants: p.enfants, salaires, loyer, dom: lieu.dep.startsWith('97') };
+  if ('zone' in lieu) {
+    if (lieu.zone == null) return { aides: null, zoneApl: null, aidesRaison: 'zone des aides au logement inconnue' };
+    const a = aidesLogement({ ...m, zone: lieu.zone });
+    return { aides: a.montant, aidesDetail: a, zoneApl: lieu.zone };
+  }
+  // Département : moyenne des aides de chaque zone, pondérée par la population qui y vit.
+  const parts = Object.entries(lieu.parts ?? {}) as [string, number][];
+  if (!parts.length) return { aides: null, aidesRaison: 'zone des aides au logement inconnue' };
+  const tot = parts.reduce((t, [, w]) => t + w, 0);
+  return { aides: parts.reduce((t, [z, w]) => t + (w / tot) * aidesLogement({ ...m, zone: Number(z) as ZoneApl }).montant, 0) };
+}
+
+function finish(p: Params, sal: { v: number | null; src: Detail['salaireSource'] }, loyerM2: number | null, indicateur: Detail['indicateur'], carb: Departement['carburant'], coef: number | null, lieu: LieuAides, trajet?: Trajet | null): Detail {
   const manque: string[] = [];
   // Trajets domicile-travail : aller et retour, chaque jour de trajet du mois.
   const kmTrajets = trajet ? 2 * trajet.km * p.jours : 0;
@@ -99,6 +129,8 @@ function finish(p: Params, sal: { v: number | null; src: Detail['salaireSource']
   const impot = salaires == null ? null : p.impot ? impotMensuelFoyer(salaires, { couple: p.menage === 'couple', enfants: p.enfants }) : 0;
   const loyer = loyerM2 != null ? loyerM2 * p.surface : null;
   if (loyer == null) manque.push('loyer');
+  const aides = aidesDuLieu(p, salaires, loyer, lieu);
+  if (aides.aides == null && salaires != null && loyer != null) manque.push('aides');
 
   let carbuPrix: number | null = null;
   let carbuLibelle = p.carburant === 'gazole' ? 'gazole' : 'SP95-E10';
@@ -117,8 +149,8 @@ function finish(p: Params, sal: { v: number | null; src: Detail['salaireSource']
   const uc = unitesConsommation(p);
   const panier = coef != null ? p.panierBase * coef * uc : null;
   if (panier == null) manque.push('panier');
-  const rav = manque.length ? null : total! - impot! - loyer! - carbu! - panier!;
-  return { salaire: total, salaires, uc, salaireSource: sal.v == null ? null : sal.src, impot, loyerM2, loyer, indicateur, carbuPrix, carbuLibelle, kmMois, trajet, kmTrajets, carbu, panierCoef: coef, panier, rav, manque };
+  const rav = manque.length ? null : total! - impot! - loyer! + aides.aides! - carbu! - panier!;
+  return { salaire: total, salaires, uc, salaireSource: sal.v == null ? null : sal.src, impot, loyerM2, loyer, ...aides, indicateur, carbuPrix, carbuLibelle, kmMois, trajet, kmTrajets, carbu, panierCoef: coef, panier, rav, manque };
 }
 
 const indicateurOf = (p: Params): Detail['indicateur'] =>
@@ -133,7 +165,9 @@ export function calcCommune(i: number, c: Communes, dep: Departement | undefined
     : c.sal[i] != null ? { v: c.sal[i], src: 'commune' as const }
     : c.salx[i] != null ? { v: c.salx[i], src: 'epci' as const }
     : { v: dep?.salaire ?? null, src: 'departement' as const };
-  return finish(p, sal, loyerM2, ind, dep?.carburant ?? null, zone ? 1 + zone.ecart_pct / 100 : null, trajet);
+  // Zone des aides au logement : colonne absente des données publiées avant leur prise en compte.
+  const za = c.za ? (c.za[i] as ZoneApl | null) : null;
+  return finish(p, sal, loyerM2, ind, dep?.carburant ?? null, zone ? 1 + zone.ecart_pct / 100 : null, { dep: c.dep[i], zone: za }, trajet);
 }
 
 export function calcDepartement(d: Departement, meta: Meta, p: Params): Detail {
@@ -143,7 +177,7 @@ export function calcDepartement(d: Departement, meta: Meta, p: Params): Detail {
   const parts = Object.entries(d.zones);
   const coef = parts.length ? parts.reduce((s, [z, w]) => s + w * (1 + meta.panier.zones[z].ecart_pct / 100), 0) : null;
   const sal = p.salaireMode === 'perso' ? { v: p.salaire, src: 'perso' as const } : { v: d.salaire ?? null, src: 'departement' as const };
-  return finish(p, sal, loyerM2, ind, d.carburant, coef);
+  return finish(p, sal, loyerM2, ind, d.carburant, coef, { dep: d.code, parts: d.zonesApl ?? null });
 }
 
 /** Bits de fragilité ANIL pour l'indicateur de loyer utilisé. */

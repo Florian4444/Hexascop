@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { calcCommune, calcDepartement, capaciteAchat, SEUIL_T12_M2, unitesConsommation, type Params } from '../src/calc';
 import { impotMensuel, impotMensuelFoyer } from '../src/impot';
+import { aidesLogement } from '../src/aides-logement';
 import type { Communes, Departement, Meta } from '../src/data';
 
 // Jeu d'essai synthétique (valeurs arbitraires, pas des données réelles).
@@ -10,10 +11,10 @@ const dep = {
   carburant: { gazole: 1.7, e10: null, sp95: 1.9 }, zones: { province: 0.5, paris: 0.5 },
 } as unknown as Departement;
 const communes = {
-  zones: ['province', 'paris'], code: ['99001', '99002'], dep: ['99', '99'], z: [0, 1],
+  zones: ['province', 'paris'], code: ['99001', '99002'], dep: ['99', '99'], z: [0, 1], za: [3, 1],
   la12: [15, null], la3: [12, 13], lm: [10, 11], sal: [2400, null], salx: [null, 2200],
 } as unknown as Communes;
-const P: Params = { menage: 'seul', enfants: 0, salaire: 2500, salaire2: 2000, salaireMode: 'perso', logement: 'app', surface: 40, km: 0, jours: 18, carburant: 'gazole', conso: 6.5, panierBase: 1000, impot: true, apport: 0, duree: 25 };
+const P: Params = { menage: 'seul', enfants: 0, salaire: 2500, salaire2: 2000, salaireMode: 'perso', logement: 'app', surface: 40, km: 0, jours: 18, carburant: 'gazole', conso: 6.5, panierBase: 1000, impot: true, aides: false, apport: 0, duree: 25 };
 
 describe('reste à vivre d’une commune', () => {
   it('retranche impôt, loyer, carburant et dépenses courantes', () => {
@@ -113,5 +114,40 @@ describe('capacité d’achat (HCSF)', () => {
   it('est indisponible sans taux ou sans revenus', () => {
     expect(capaciteAchat(3000, { apport: 0, duree: 25 }, undefined)).toBeNull();
     expect(capaciteAchat(null, { apport: 0, duree: 25 }, credit)).toBeNull();
+  });
+});
+
+describe('aides au logement dans le reste à vivre', () => {
+  const A: Params = { ...P, aides: true, salaire: 1000 };
+  it('ajoute l’aide estimée selon la zone de la commune', () => {
+    const d = calcCommune(0, communes, dep, meta, A);
+    const attendu = aidesLogement({ couple: false, enfants: 0, salaires: [1000], loyer: 600, zone: 3, dom: false }).montant;
+    expect(attendu).toBeGreaterThan(0);
+    expect(d.aides).toBe(attendu);
+    expect(d.zoneApl).toBe(3);
+    expect(d.rav).toBeCloseTo(1000 - d.impot! - 600 + attendu - 1000, 9);
+  });
+  it('vaut 0 et ne change rien quand le réglage est désactivé', () => {
+    const d = calcCommune(0, communes, dep, meta, { ...A, aides: false });
+    expect(d.aides).toBe(0);
+    expect(d.rav).toBeCloseTo(1000 - d.impot! - 600 - 1000, 9);
+  });
+  it('rend le reste à vivre indisponible sans zone connue, sans l’estimer', () => {
+    const sans = { ...communes, za: [null, null] } as unknown as Communes;
+    const d = calcCommune(0, sans, dep, meta, A);
+    expect(d.rav).toBeNull();
+    expect(d.manque).toEqual(['aides']);
+    expect(d.aidesRaison).toMatch(/zone/);
+  });
+  it('n’estime pas l’aide à Mayotte', () => {
+    const may = { ...communes, dep: ['976', '976'] } as unknown as Communes;
+    const d = calcCommune(0, may, { ...dep, code: '976' } as Departement, meta, A);
+    expect(d.aides).toBeNull();
+    expect(d.rav).toBeNull();
+  });
+  it('pondère les zones d’un département par leur population', () => {
+    const d = calcDepartement({ ...dep, zonesApl: { 1: 0.25, 3: 0.75 } } as Departement, meta, A);
+    const m = { couple: false, enfants: 0, salaires: [1000], loyer: 12 * 40, dom: false };
+    expect(d.aides).toBeCloseTo(0.25 * aidesLogement({ ...m, zone: 1 }).montant + 0.75 * aidesLogement({ ...m, zone: 3 }).montant, 9);
   });
 });

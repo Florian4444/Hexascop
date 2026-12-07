@@ -18,6 +18,7 @@ export const optionsClassement = { indicateur: 'rav' as IndicateurId, ordre: 'ha
 
 const LIB_ORDRE: Record<IndicateurId, [string, string]> = {
   rav: ['Où il reste le plus', 'Où il reste le moins'],
+  aideslog: ['Aides les plus élevées', 'Aides les plus faibles'],
   loyer: ['Loyers les plus chers', 'Loyers les moins chers'],
   achat: ['Prix les plus élevés', 'Prix les plus bas'],
   revenu: ['Niveau de vie le plus élevé', 'Niveau de vie le plus bas'],

@@ -19,7 +19,7 @@ describe('cadre de vie dans la fiche', () => {
   const dep = { code: '99', nom: 'Essai', salaire: 2100, carburant: { gazole: 1.7, e10: 1.8, sp95: null } } as unknown as Departement;
   const un = <T,>(v: T) => [v];
   const c = {
-    zones: ['province'], z: [0], code: un('99001'), nom: un('Essai-sur-Test'), dep: un('99'), pop: un(2000), x: un(2), y: un(46),
+    zones: ['province'], z: [0], za: un(2), code: un('99001'), nom: un('Essai-sur-Test'), dep: un('99'), pop: un(2000), x: un(2), y: un(46),
     la: un(12), la12: un(14), la3: un(11), lm: un(10), fa: un(0), fa12: un(0), fa3: un(0), fm: un(0),
     pa: un(null), pm: un(2100), pva: un(null), pvm: un(180000), rev: un(23000), sal: un(null), salx: un(2000),
     apl: un(3), fib: un(80), cat: un(2), rad: un(1), tc: un(5),

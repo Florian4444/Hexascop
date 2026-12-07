@@ -43,7 +43,9 @@ export function construireReglages() {
     <div id="bloc-km">${champCurseur('km', 'Kilomètres en voiture par mois', 0, 4000, 50, (v) => (v ? `${entier(v)} km` : 'aucun'))}</div>
     <details class="avance"><summary>Hypothèses de calcul</summary><div>
       ${bascule('impot', 'Impôt sur le revenu', [['true', 'Déduit'], ['false', 'Non déduit']])}
-      <p class="aide">Estimé pour des salariés du privé, imposés ensemble s’ils sont en couple (mariés ou pacsés) : barème 2026 (revenus 2025), quotient familial et son plafonnement, déduction forfaitaire de 10 %, décote. Les prestations sociales (allocations familiales, aides au logement, prime d’activité) ne sont pas comptées.</p>
+      <p class="aide">Estimé pour des salariés du privé, imposés ensemble s’ils sont en couple (mariés ou pacsés) : barème 2026 (revenus 2025), quotient familial et son plafonnement, déduction forfaitaire de 10 %, décote.</p>
+      ${bascule('aides', 'Aides au logement', [['true', 'Ajoutées'], ['false', 'Non comptées']])}
+      <p class="aide">Allocation de logement estimée pour un locataire du parc privé, selon vos salaires, votre ménage, le loyer et la zone de la commune (barème national en vigueur). Les autres prestations (allocations familiales, prime d’activité) ne sont pas comptées.</p>
       ${bascule('carburant', 'Carburant', [['gazole', 'Gazole'], ['e10', 'SP95-E10']])}
       ${champNombre('conso', 'Consommation', 'L / 100 km', 2, 20, 0.1)}
       ${champNombre('panierBase', 'Dépenses courantes (hors logement et carburant)', '€ / mois', 0, 10000, 10,

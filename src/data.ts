@@ -74,6 +74,8 @@ export interface Departement {
   salaire: number | null;
   carburant: { gazole: number | null; e10: number | null; sp95: number | null; gazole_n?: number; e10_n?: number; sp95_n?: number } | null;
   zones: Record<string, number>;
+  /** Parts de la population par zone des aides au logement ; absentes des données antérieures. */
+  zonesApl?: Partial<Record<1 | 2 | 3, number>> | null;
   tfpb: number | null;
   recensement?: Recensement | null;
   /** Moyennes des communes pondérées par la population : APL, fibre (%), arrêtés CatNat, jours très chauds 2050, distance à une gare (km). */
@@ -98,6 +100,8 @@ export interface Communes {
   x: (number | null)[];
   y: (number | null)[];
   z: number[];
+  /** Zone des aides au logement (1, 2 ou 3) ; absente des données antérieures. */
+  za?: (number | null)[];
   la: (number | null)[];
   la12: (number | null)[];
   la3: (number | null)[];

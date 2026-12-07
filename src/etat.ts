@@ -6,7 +6,7 @@ import type { ContexteFiche } from './fiche';
 
 export { DEFAUTS, HORS_DVF, raisonHorsDvf, esc } from './commun';
 
-export type IndicateurId = 'rav' | 'loyer' | 'achat' | 'bien' | 'votrebien' | 'surfaceachat' | 'annees' | 'evolution' | 'ventes' | 'revenu' | 'salaire'
+export type IndicateurId = 'rav' | 'aideslog' | 'loyer' | 'achat' | 'bien' | 'votrebien' | 'surfaceachat' | 'annees' | 'evolution' | 'ventes' | 'revenu' | 'salaire'
   | 'chomage' | 'emplois' | 'evolemploi' | 'evolpop' | 'proprietaires' | 'sociaux' | 'residsec' | 'vacants'
   | 'medecins' | 'fibre' | 'catnat' | 'chaleur' | 'gare' | 'transports'
   | 'ilogement' | 'iservices' | 'idynamisme' | 'iattractivite' | 'iclimat' | 'famille' | 'trajet'

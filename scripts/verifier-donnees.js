@@ -16,7 +16,7 @@ const MENTION_ANIL = 'Estimations ANIL, à partir des données du Groupe SeLoger
 const meta = lire('meta.json');
 if (meta.sources?.loyers?.mention !== MENTION_ANIL) err(`meta.json : mention ANIL absente ou modifiée (« ${meta.sources?.loyers?.mention} »)`);
 if (Number.isNaN(Date.parse(meta.genere_le))) err('meta.json : date de génération illisible');
-for (const s of ['loyers', 'achat', 'revenu', 'salaires', 'carburants', 'taxe_fonciere', 'population', 'contours', 'zonage_abc', 'zones_tendues', 'encadrement', 'credit', 'hcsf', 'recensement', 'apl', 'bpe', 'fibre', 'catnat', 'radon', 'chaleur', 'gares', 'air', 'temperature', 'gel', 'eau', 'delinquance', 'dpe', 'construction', 'creations', 'irve']) {
+for (const s of ['loyers', 'achat', 'revenu', 'salaires', 'carburants', 'taxe_fonciere', 'population', 'contours', 'zonage_abc', 'zones_tendues', 'zonage_apl', 'encadrement', 'credit', 'hcsf', 'recensement', 'apl', 'bpe', 'fibre', 'catnat', 'radon', 'chaleur', 'gares', 'air', 'temperature', 'gel', 'eau', 'delinquance', 'dpe', 'construction', 'creations', 'irve']) {
   if (!meta.sources?.[s]?.page) err(`meta.json : source « ${s} » sans page de référence`);
 }
 const dansPlage = (v, min, max) => v == null || (Number.isFinite(v) && v >= min && v <= max);
@@ -89,7 +89,7 @@ const COLONNES = { nom: null, dep: null, pop: [0, 3_000_000], x: null, y: null, 
   la: [2, 60], la12: [2, 60], la3: [2, 60], lm: [2, 60], fa: [0, 7], fa12: [0, 7], fa3: [0, 7], fm: [0, 7],
   pa: [meta.sources.achat.bornes.prix_m2_min, meta.sources.achat.bornes.prix_m2_max], pm: [meta.sources.achat.bornes.prix_m2_min, meta.sources.achat.bornes.prix_m2_max],
   pva: [5_000, 20_000_000], pvm: [5_000, 20_000_000], eva: [-90, 1000], evm: [-90, 1000], rs: [0, 100], vac: [0, 100], prop: [0, 100], hlm: [0, 100], cho: [0, 100], ice: [0, 100_000], eve: [-100, 10_000], evp: [-30, 50], nva: [1, 200_000], nvm: [1, 200_000], rev: [5_000, 100_000], sal: [800, 20_000], salx: [800, 20_000],
-  zabc: [0, 4], zt: [0, 1], enc: [0, 2],
+  zabc: [0, 4], zt: [0, 1], enc: [0, 2], za: [1, 3],
   apl: [0, 30], fib: [0, 100], cat: [0, 500], jtc: [0, 366], rad: [1, 3], gar: [0, 150], tc: [0, 100],
   pf: [0, 40], no2: [0, 80], tmo: [-5, 30], gel: [0, 366], eau: [0, 100], pxe: [0.1, 20], cam: [0, 300], vio: [0, 300], dpe: [0, 100], con: [0, 1000], cre: [0, 10_000], irv: [0, 100] };
 for (const [k, plage] of Object.entries(COLONNES)) {
@@ -113,7 +113,7 @@ if (nZt < 1000 || nZt > 2000) err(`communes : ${nZt} communes en zone tendue, en
 if (nEnc < 60 || nEnc > 150) err(`communes : ${nEnc} communes avec encadrement des loyers, entre 60 et 150 attendues`);
 // Couverture minimale : une chute brutale signale un fichier source modifié ou mal lu.
 const couverture = (k) => c[k].filter((v) => v != null).length / n;
-for (const [k, min] of [['la12', 0.98], ['la3', 0.98], ['lm', 0.98], ['pop', 0.98], ['rev', 0.8], ['pm', 0.35], ['zabc', 0.99], ['apl', 0.97], ['fib', 0.97], ['cat', 0.97], ['jtc', 0.97], ['rad', 0.97], ['gar', 0.85], ['tc', 0.97],
+for (const [k, min] of [['la12', 0.98], ['la3', 0.98], ['lm', 0.98], ['pop', 0.98], ['rev', 0.8], ['pm', 0.35], ['zabc', 0.99], ['za', 0.99], ['apl', 0.97], ['fib', 0.97], ['cat', 0.97], ['jtc', 0.97], ['rad', 0.97], ['gar', 0.85], ['tc', 0.97],
   ['pf', 0.95], ['tmo', 0.95], ['eau', 0.85], ['pxe', meta.sources?.prix_eau ? 0.8 : 0], ['cam', 0.2], ['dpe', 0.5], ['con', 0.7], ['cre', 0.7], ['irv', 0.97]]) {
   if (couverture(k) < min) err(`communes : couverture de ${k} à ${(couverture(k) * 100).toFixed(1)} %, minimum ${min * 100} %`);
 }

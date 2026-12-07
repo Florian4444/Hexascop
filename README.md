@@ -10,7 +10,7 @@ par exemple [Bordeaux](https://florian4444.github.io/Hexascop/commune/bordeaux-3
 
 ![Carte de l'Île-de-France, fiche de Bussy-Saint-Georges ouverte](captures/carte-2d.png)
 
-**reste à vivre = salaires nets du ménage − impôt sur le revenu − loyer − carburant − dépenses courantes ajustées par zone et par taille de ménage**
+**reste à vivre = salaires nets du ménage − impôt sur le revenu − loyer + aides au logement estimées − carburant − dépenses courantes ajustées par zone et par taille de ménage**
 
 Le ménage est une personne seule ou un couple, avec ou sans enfants. Les salaires sont les vôtres, ou le salaire net moyen du lieu
 (Insee, Base Tous salariés). La carte donne aussi la capacité d'achat immobilier (règle du HCSF, taux moyen de la Banque de France). La page « Méthode et sources »
@@ -30,6 +30,8 @@ Uniquement des données ouvertes. Une donnée manquante s'affiche « donnée ind
 - **Revenus** : Insee, Filosofi 2023. **Écarts de prix par zone** : Insee, écarts de prix 2022. **Unités urbaines** : Insee.
 - **Carburants** : prix-carburants.gouv.fr.
 - **Taxe foncière** : REI (DGFiP).
+- **Aides au logement** : zones 1, 2 et 3 des communes (DILA, données du simulateur de Service-Public.fr) ; barème national en
+  vigueur (arrêté du 27 septembre 2019 modifié), calcul repris d'OpenFisca-France pour un locataire du parc privé.
 - **Logement, emploi, population** : Insee, recensement de la population (dossier complet) : statut d'occupation, résidences
   secondaires, logements vacants, chômage, emplois, évolution de la population, modes de transport domicile-travail.
 - **Services** : accessibilité potentielle localisée aux médecins généralistes (DREES) ; Base permanente des équipements 2025

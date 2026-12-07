@@ -18,7 +18,8 @@ const CHAMPS = `<label>Ménage<select name="menage"><option value="seul">Seul</o
 <label>Carburant<select name="carburant"><option value="gazole">Gazole</option><option value="e10">SP95-E10</option></select></label>
 <label>Apport pour acheter (€)<input name="apport" type="number" inputmode="numeric" min="0" max="5000000" step="1000"></label>
 <label>Durée du crédit (ans)<input name="duree" type="number" inputmode="numeric" min="5" max="25" step="1"></label>
-<label class="case"><input name="impot" type="checkbox"> Déduire l’impôt sur le revenu</label>`;
+<label class="case"><input name="impot" type="checkbox"> Déduire l’impôt sur le revenu</label>
+<label class="case"><input name="aides" type="checkbox"> Ajouter les aides au logement</label>`;
 
 const CLE = 'ccvi-params';
 const brut = document.getElementById('donnees-commune')?.textContent;
@@ -75,6 +76,7 @@ function demarrer(d: DonneesIle, meta: Meta, form: HTMLFormElement) {
     champ<HTMLInputElement>('km').value = String(params.km);
     champ<HTMLSelectElement>('carburant').value = params.carburant;
     champ<HTMLInputElement>('impot').checked = params.impot;
+    champ<HTMLInputElement>('aides').checked = params.aides;
     majVisibles();
   };
   const lire = (): Params => ({
@@ -91,6 +93,7 @@ function demarrer(d: DonneesIle, meta: Meta, form: HTMLFormElement) {
     km: nombre('km', 0, 4000, params.km),
     carburant: champ<HTMLSelectElement>('carburant').value === 'e10' ? 'e10' : 'gazole',
     impot: champ<HTMLInputElement>('impot').checked,
+    aides: champ<HTMLInputElement>('aides').checked,
   });
   const parDefaut = (p: Params) => (Object.keys(defauts) as (keyof Params)[]).every((k) => p[k] === defauts[k]);
   // Détail de la commune (loyers, recensement, équipements…) : la page l'affiche déjà avec les réglages par défaut ;

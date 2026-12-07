@@ -36,7 +36,7 @@ export function texteReglages(p: Params): string {
   const sal = p.salaireMode === 'local'
     ? 'salaire net moyen des emplois de chaque commune'
     : `${p.salaire + (couple ? p.salaire2 : 0)} € net par mois`;
-  return `Réglages : ${sal} ; ménage ${libelleMenage(p)} ; ${p.logement === 'app' ? 'appartement' : 'maison'} de ${p.surface} m² ; ${p.km} km par mois ; impôt sur le revenu ${p.impot ? 'déduit' : 'non déduit'}.`;
+  return `Réglages : ${sal} ; ménage ${libelleMenage(p)} ; ${p.logement === 'app' ? 'appartement' : 'maison'} de ${p.surface} m² ; ${p.km} km par mois ; impôt sur le revenu ${p.impot ? 'déduit' : 'non déduit'} ; aides au logement ${p.aides ? 'ajoutées' : 'non comptées'}.`;
 }
 
 export const NOTES_SOURCES = [

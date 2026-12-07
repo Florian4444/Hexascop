@@ -56,6 +56,7 @@ const CHAMPS: { [K in keyof Params]: Champ } = {
   apport: { cle: 'apport', lire: nombre(0, 5_000_000), ecrire: String },
   duree: { cle: 'duree', lire: (v) => { const n = nombre(5, 25)(v) as number | undefined; return n == null ? undefined : Math.round(n); }, ecrire: String },
   impot: { cle: 'impot', ...choix({ true: 'oui', false: 'non' }), lire: (v) => (v === 'non' ? false : v === 'oui' ? true : undefined) },
+  aides: { cle: 'aides-logement', ...choix({ true: 'oui', false: 'non' }), lire: (v) => (v === 'non' ? false : v === 'oui' ? true : undefined) },
 };
 const CLES_VUE = ['commune', 'comparer', 'classements', 'tableau', 'trouver', 'filtre', 'niveau', 'carte', 'annee', 'croiser', 'poids', 'travail'];
 const NIVEAUX = ['region', 'departement', 'epci', 'hexagone'] as const;

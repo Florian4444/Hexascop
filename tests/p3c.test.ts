@@ -7,7 +7,7 @@ import type { Communes, Departement, Meta } from '../src/data';
 // Jeu d'essai synthétique (valeurs arbitraires, pas des données réelles).
 const meta = { panier: { zones: { province: { ecart_pct: 0 } } } } as unknown as Meta;
 const dep = { code: '99', salaire: 2100, carburant: { gazole: 1.8, e10: 1.9, sp95: 2 }, zones: { province: 1 } } as unknown as Departement;
-const communes = { zones: ['province'], code: ['99001'], dep: ['99'], z: [0], la12: [15], la3: [12], lm: [10], sal: [2400], salx: [null] } as unknown as Communes;
+const communes = { zones: ['province'], code: ['99001'], dep: ['99'], z: [0], za: [2], la12: [15], la3: [12], lm: [10], sal: [2400], salx: [null] } as unknown as Communes;
 const P: Params = { menage: 'seul', enfants: 0, salaire: 2500, salaire2: 0, salaireMode: 'perso', logement: 'app', surface: 40, km: 100, jours: 18, carburant: 'gazole', conso: 6, panierBase: 1000, impot: true, apport: 0, duree: 25 };
 
 describe('trajets domicile-travail dans le budget', () => {

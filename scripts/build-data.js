@@ -10,7 +10,7 @@ import { typologie } from './lib/typologie.js';
 import {
   loadContours, loadPopulation, loadUnitesUrbaines, loadCogMouvements, makeCodeMapper, plmParent, PLM,
 } from './steps/referentiel.js';
-import { loadZonageAbc, loadZonesTendues, loadEncadrement } from './steps/zonages.js';
+import { loadZonageAbc, loadZonesTendues, loadEncadrement, loadZonageApl } from './steps/zonages.js';
 import { loadLoyers, FRAGILITE } from './steps/loyers.js';
 import { loadDvf } from './steps/dvf.js';
 import { loadCredit } from './steps/credit.js';
@@ -90,6 +90,7 @@ async function main() {
   const NOMS_PLM = { '75056': 'Paris', '69123': 'Lyon', '13055': 'Marseille' };
   const zabc = await loadZonageAbc(sources.zonage_abc);
   const zt = await loadZonesTendues(sources.zones_tendues, makeCodeMapper(events, new Set([...validCodes, ...Object.keys(PLM)]), '2025-01-01'));
+  const zal = await loadZonageApl(sources.zonage_apl, normaliser);
   const enc = loadEncadrement(new Map([...units.map((u) => [u.code, u.nom]), ...Object.entries(NOMS_PLM)]));
 
   // Filosofi est en géographie 2026 : rattachement des codes 2025 qui auraient changé.
@@ -143,6 +144,8 @@ async function main() {
       tfpb: tf ? { ...tf, niveau: parent && !rei.communes.has(code) ? 'commune PLM' : 'commune' } : null,
       zonage: zabc.zones.get(code) ?? (parent ? zabc.zones.get(parent) : null) ?? null,
       tendue: zt.codes.has(code) || (parent != null && zt.codes.has(parent)),
+      // Zone des aides au logement : Paris, Lyon et Marseille sont listées entières, leurs arrondissements en relèvent.
+      zoneApl: zal.zones.get(code) ?? (parent ? zal.zones.get(parent) : null) ?? null,
       encadrement: enc.portee.get(code) ?? (parent ? enc.portee.get(parent) : null) ?? null,
       recensement, recensementNote: rpCode && rpCode !== code ? `valeurs de la commune ${rpCode} (géographie 2026)` : null,
       apl: chercher(apl.communes), fibre: chercher(fibre.communes),
@@ -228,7 +231,7 @@ async function main() {
       ep: 'intercommunalité : indice dans meta.epcis',
       sva: 'prix médian au m² des appartements par année (meta.sources.achat.toutes), nul sous le seuil de ventes', svm: 'idem, maisons',
       cho: 'taux de chômage au sens du recensement (%)', ice: 'emplois pour 100 actifs occupés résidents', eve: 'évolution du nombre d’emplois (%)', evp: 'évolution annuelle moyenne de la population (%)',
-      zabc: `zonage A/B/C : indice dans ${JSON.stringify(sources.zonage_abc.zones)}`, zt: 'zone tendue (1) ou non (0)', enc: 'encadrement des loyers : 0 non, 1 toute la commune, 2 une partie',
+      zabc: `zonage A/B/C : indice dans ${JSON.stringify(sources.zonage_abc.zones)}`, zt: 'zone tendue (1) ou non (0)', za: 'zone des aides au logement (1, 2 ou 3 ; 1 bis comptée en 1)', enc: 'encadrement des loyers : 0 non, 1 toute la commune, 2 une partie',
       cs: 'code Insee = dep + suffixe sur 5 − longueur(dep) chiffres ; suffixe en écart avec la commune précédente du même département (sinon valeur absolue)',
       x: 'longitude × 1000, écart avec la précédente valeur non nulle', y: 'latitude × 1000, idem',
       pf: 'particules fines PM2,5, moyenne annuelle de fond (µg/m³)', no2: 'dioxyde d’azote, moyenne annuelle de fond (µg/m³)',
@@ -246,6 +249,7 @@ async function main() {
     x: deltas(col((c) => c.centre?.[0] ?? null), 1000),
     y: deltas(col((c) => c.centre?.[1] ?? null), 1000),
     z: col((c) => zoneKeys.indexOf(c.zone)),
+    za: col((c) => c.zoneApl),
     la: col((c) => round(c.loyers.app?.pred, 1)),
     la12: col((c) => round(c.loyers.app12?.pred, 1)),
     la3: col((c) => round(c.loyers.app3?.pred, 1)),
@@ -356,7 +360,12 @@ async function main() {
     };
     const coefs = Object.fromEntries(zoneKeys.map((z) => [z, 0]));
     let popTot = 0;
-    for (const c of list) { popTot += c.pop ?? 0; coefs[c.zone] += c.pop ?? 0; }
+    const zonesApl = { 1: 0, 2: 0, 3: 0 };
+    let popApl = 0;
+    for (const c of list) {
+      popTot += c.pop ?? 0; coefs[c.zone] += c.pop ?? 0;
+      if (c.zoneApl != null && c.pop) { zonesApl[c.zoneApl] += c.pop; popApl += c.pop; }
+    }
     const dv = dvf.departements.get(dep);
     const cb = carb.departements.get(dep);
     deps.push({
@@ -371,6 +380,8 @@ async function main() {
       salaire: sal.departements.get(dep) ?? null,
       carburant: cb ? { gazole: cb.gazole, gazole_n: cb.gazole_n, e10: cb.e10, e10_n: cb.e10_n, sp95: cb.sp95, sp95_n: cb.sp95_n } : null,
       zones: Object.fromEntries(Object.entries(coefs).filter(([, v]) => v > 0).map(([z, v]) => [z, round(v / popTot, 4)])),
+      // Parts de la population par zone des aides au logement (communes dont la zone est connue).
+      zonesApl: popApl ? Object.fromEntries(Object.entries(zonesApl).filter(([, v]) => v > 0).map(([z, v]) => [z, round(v / popApl, 4)])) : null,
       tfpb: wmean((c) => c.tfpb?.commune),
       recensement: indRp(rp.departements.get(dep)),
       cadre: { apl: wmean((c) => c.apl), fib: wmean((c) => c.fibre), cat: wmean((c) => (c.catnat ? c.catnat[0] + c.catnat[1] + c.catnat[2] + c.catnat[3] : null)), jtc: wmean((c) => c.chaleur?.[2]), gar: wmean((c) => c.gare?.km) },
@@ -407,6 +418,7 @@ async function main() {
       unites_urbaines: pick(sources.unites_urbaines, ['titre', 'producteur', 'page']),
       contours: pick(sources.contours, ['titre', 'producteur', 'page']),
       zonage_abc: { ...pick(sources.zonage_abc, ['titre', 'producteur', 'page', 'definition', 'zones']), vigueur: zabc.vigueur },
+      zonage_apl: { ...pick(sources.zonage_apl, ['titre', 'producteur', 'page', 'definition']), communes: communes.filter((c) => c.zoneApl != null).length, mixtes: zal.mixtes },
       zones_tendues: { ...pick(sources.zones_tendues, ['titre', 'producteur', 'page', 'definition', 'simulateur']), rattaches: zt.rattaches },
       encadrement: enc.meta,
       credit: pick(sources.credit_habitat, ['titre', 'producteur', 'page', 'serie']),
@@ -536,6 +548,7 @@ function buildReport({ communes, dvf, carb, rei, filosofi }) {
     ['Borne de recharge dans la commune', (c) => c.pdc > 0],
     ['Borne de recharge à moins de 100 km', (c) => c.borneKm != null],
     ['Zonage A/B/C', (c) => c.zonage != null],
+    ['Zone des aides au logement', (c) => c.zoneApl != null],
     ['  dont zone tendue', (c) => c.tendue],
     ['  dont encadrement des loyers (tout ou partie)', (c) => c.encadrement != null],
   ];

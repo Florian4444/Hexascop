@@ -121,7 +121,7 @@ export function afficherInfobulle(f: F | null, x: number, y: number, niveau: Niv
     : en2d
     ? `<div class="grand${ind.categoriel ? ' texte' : ''}">${esc(ind.fmt(val2d))}</div><div class="ecart"><span class="pastille" style="background:${toHex(u.rgb)}"></span>${esc(court(ind))}${etat.indicateur === 'salaire' && niveau === 'commune' && etat.communes && etat.communes.sal[etat.idx.get(u.code)!] == null && val2d != null ? ' (moyenne de l’intercommunalité)' : ''}</div>`
     : `<div class="grand">${d.rav == null ? 'Donnée indisponible' : euros(d.rav)}</div>
-       <div class="ecart"><span class="pastille" style="background:${toHex(couleurEcart(u.ecart))}"></span>${u.ecart == null ? (d.trajet === null && etat.travail ? `À plus de ${etat.trajets?.limite ?? 60} min de ${esc(etat.travail.nom)} (lieu de travail) : trajet non calculé` : 'Écart non calculable') : `${eurosSigne(u.ecart)} par mois par rapport à ${etat.chezMoi ? 'chez moi' : 'la référence'}`}</div>`;
+       <div class="ecart"><span class="pastille" style="background:${toHex(couleurEcart(u.ecart))}"></span>${u.ecart == null ? (d.trajet === null && etat.travail ? `À plus de ${etat.trajets?.limite ?? 60} min de ${esc(etat.travail.nom)} (lieu de travail) : trajet non calculé` : d.manque.includes('aides') ? `Aides au logement non estimées : ${esc(d.aidesRaison ?? 'donnée indisponible')}` : 'Écart non calculable') : `${eurosSigne(u.ecart)} par mois par rapport à ${etat.chezMoi ? 'chez moi' : 'la référence'}`}</div>`;
   el.innerHTML = `<h3>${esc(u.nom)}</h3><p class="sous">${sous}</p>
     ${tete}
     ${position}
@@ -130,6 +130,7 @@ export function afficherInfobulle(f: F | null, x: number, y: number, niveau: Niv
       ${en2d && ind2?.id !== 'rav' ? `<dt>Reste à vivre</dt><dd>${euros(d.rav)}</dd>` : ''}
       ${etat.params.salaireMode === 'local' ? `<dt>Salaire moyen${d.salaireSource === 'departement' ? ' (département)' : d.salaireSource === 'epci' ? ' (intercommunalité)' : ''}</dt><dd>${euros(d.salaire)}</dd>` : ''}
       ${etat.params.impot ? `<dt>Impôt sur le revenu</dt><dd>${euros(d.impot)}</dd>` : ''}
+      ${etat.params.aides && d.aides !== 0 ? `<dt>Aides au logement</dt><dd>${d.aides == null ? 'non estimées' : eurosSigne(d.aides)}</dd>` : ''}
       <dt>Loyer ${d.indicateur === 'mai' ? 'maison' : d.indicateur === 'app12' ? 'T1-T2' : 'T3 et +'}</dt><dd>${d.loyer == null ? 'donnée indisponible' : `${euros(d.loyer)} <span style="color:var(--encre-3)">(${eurM2(d.loyerM2)})</span>`}</dd>
       <dt>Carburant${d.kmMois ? ` (${d.carbuLibelle})` : ''}</dt><dd>${d.trajet === null ? `trajet de plus de ${etat.trajets?.limite ?? 60} min` : euros(d.carbu)}</dd>
       <dt>Dépenses courantes</dt><dd>${euros(d.panier)}</dd>

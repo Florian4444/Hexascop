@@ -60,3 +60,36 @@ export function loadEncadrement(nomsParCode) {
   log(`Encadrement des loyers : ${portee.size} communes (dont ${[...portee.values()].filter((p) => p === 'partielle').length} en partie)`);
   return { portee, meta: { titre: cfg.titre, producteur: cfg.producteur, page: cfg.page, verifie_le: cfg.verifie_le, page_verifiee_le: cfg.page_verifiee_le, notes: cfg.notes } };
 }
+
+/**
+ * Zonage des aides personnelles au logement (zones 1, 1 bis, 2, 3 de l'arrêté du 17 mars 1978 modifié), liste du simulateur
+ * de Service-Public.fr. La zone 1 bis ne compte que pour d'autres dispositifs : elle vaut la zone 1 pour les aides au logement.
+ * Codes rattachés à la géographie 2025 ; une commune nouvelle dont les communes d'origine relèvent de zones différentes reste
+ * sans zone (aucune n'est choisie à sa place).
+ */
+export async function loadZonageApl(src, mapCode) {
+  const f = await download(src.url, 'zonages/zone123.json', { force: true });
+  const liste = JSON.parse(fs.readFileSync(f, 'utf8'))[src.liste];
+  if (!Array.isArray(liste) || liste.length < 30000) throw new Error(`Zonage des aides au logement : liste « ${src.liste} » absente ou incomplète`);
+  const vues = new Map();
+  const perdus = [];
+  for (const x of liste) {
+    const z = { '1': 1, '1 bis': 1, '2': 2, '3': 3 }[String(x.zone).trim()];
+    if (!z) throw new Error(`Zonage des aides au logement : zone inconnue « ${x.zone} » pour ${x.codeInsee}`);
+    const brut = String(x.codeInsee).trim().padStart(5, '0');
+    const code = mapCode(brut);
+    if (!code) { perdus.push(brut); continue; }
+    if (!vues.has(code)) vues.set(code, new Set());
+    vues.get(code).add(z);
+  }
+  const zones = new Map();
+  const mixtes = [];
+  for (const [code, s] of vues) {
+    if (s.size === 1) zones.set(code, [...s][0]);
+    else mixtes.push(code);
+  }
+  if (perdus.length) warn(`Zonage des aides au logement : ${perdus.length} codes sans correspondance en 2025 (${perdus.slice(0, 10).join(', ')}…)`);
+  if (mixtes.length) warn(`Zonage des aides au logement : ${mixtes.length} communes nouvelles à cheval sur deux zones, laissées sans zone (${mixtes.join(', ')})`);
+  log(`Zonage des aides au logement : ${zones.size} communes (2025), dont zone 1 : ${[...zones.values()].filter((z) => z === 1).length}`);
+  return { zones, mixtes };
+}

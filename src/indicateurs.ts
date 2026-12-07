@@ -1,7 +1,7 @@
 // Indicateurs affichés sur la carte (et dans les classements).
 import type { IndicateurId } from './etat';
 import { etat, detailCommune, detailDepartement, trajetCommune } from './etat';
-import { SEUIL_T12_M2, capaciteAchat } from './calc';
+import { SEUIL_T12_M2, calcCommune, calcDepartement, capaciteAchat } from './calc';
 import { euros, eurM2, entier, INDISPO } from './format';
 import { bornesQuantiles } from './scale';
 import type { Recensement, Departement, ColonneVie } from './data';
@@ -61,6 +61,14 @@ export const INDICATEURS = {
     fmt: euros,
     commune: (i) => detailCommune(i).rav,
     departement: (c) => detailDepartement(c)?.rav ?? null,
+  },
+  aideslog: {
+    id: 'aideslog', groupe: 'Budget', court: 'Aides au logement', unite: '€/mois', pas: 10,
+    libelle: () => `Aides au logement estimées pour votre ménage, locataire du parc privé (€/mois)`,
+    fmt: euros,
+    // Montant estimé même si le réglage « Aides au logement » ne les compte pas dans le reste à vivre.
+    commune: (i) => { const c = etat.communes!; return calcCommune(i, c, etat.depByCode.get(c.dep[i]), etat.meta, { ...etat.params, aides: true }).aides; },
+    departement: (code) => { const d = etat.depByCode.get(code); return d ? calcDepartement(d, etat.meta, { ...etat.params, aides: true }).aides : null; },
   },
   loyer: {
     id: 'loyer', groupe: 'Immobilier', court: 'Loyer au m²', unite: '€/m²', pas: 0.5,

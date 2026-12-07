@@ -7,6 +7,7 @@ import { euros, eurosSigne, eurM2, eurL, entier, pct, INDISPO } from './format';
 import { couleurEcart } from './scale';
 import { toHex } from './oklch';
 import { centile, type ColonneRang } from './rangs';
+import { BAREME_DEPUIS } from './aides-logement';
 
 const nf1 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 const nf2 = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -96,6 +97,21 @@ export function domaineCascade(d: Detail, ref: number | null): [number, number] 
   return [Math.min(0, d.rav ?? 0, ref ?? 0), Math.max(d.salaire ?? 0, ref ?? 0, 1)];
 }
 
+/** Sous-titre de la ligne « Aides au logement » de la cascade. */
+export function sousAides(d: Detail): string {
+  if (d.aides == null) return d.aidesRaison ?? 'non estimées';
+  const a = d.aidesDetail;
+  if (!a) return 'moyenne des zones du département';
+  if (d.aides === 0) return a.degressivite === 0 ? 'loyer trop élevé : aucune aide' : 'ressources trop élevées';
+  return `zone ${d.zoneApl}${a.degressivite < 1 ? ', réduites (loyer élevé)' : ''}`;
+}
+
+/** Ce qui manque au reste à vivre, en clair. */
+export function libelleManque(d: Detail): string {
+  return d.manque.map((m) => (m === 'loyer' ? 'estimation de loyer' : m === 'carburant' ? 'prix du carburant' : m === 'trajet' ? 'temps de trajet (lieu de travail trop loin)'
+    : m === 'salaire' ? 'salaire' : m === 'aides' ? `aides au logement (${d.aidesRaison ?? 'non estimées'})` : 'niveau de prix')).join(', ');
+}
+
 /**
  * Cascade horizontale : salaire, puis chaque dépense retranchée, puis le reste à vivre.
  * Barres fines arrondies, liaisons pointillées, valeurs en encre de texte.
@@ -108,7 +124,7 @@ export function cascade(d: Detail, p: Params, o: OptionsCascade): string {
   const plotW = W - gauche - droite - 8;
   // Coordonnées arrondies au dixième : le SVG est répété dans 35 000 pages statiques.
   const x = (v: number) => Math.round((gauche + ((v - min) / (max - min || 1)) * plotW) * 10) / 10;
-  const etapes: { lib: string; sous?: string; de: number | null; a: number | null; val: number | null; type: 'base' | 'dep' | 'rav' }[] = [];
+  const etapes: { lib: string; sous?: string; de: number | null; a: number | null; val: number | null; type: 'base' | 'dep' | 'aide' | 'rav' }[] = [];
   let cumul: number | null = salaire;
   const deux = (d.salaires?.length ?? 0) > 1;
   etapes.push({
@@ -123,6 +139,14 @@ export function cascade(d: Detail, p: Params, o: OptionsCascade): string {
   };
   if (p.impot) retire('Impôt sur le revenu', `estimé, ${libelleMenage(p)}`, d.impot);
   retire('Loyer', d.loyerM2 != null ? `${p.surface} m² × ${nf1.format(d.loyerM2)} €` : 'estimation absente', d.loyer);
+  // Aides au logement : ligne omise quand elles sont nulles (détail dans l'onglet Budget).
+  if (p.aides && d.aides !== 0) {
+    const v = d.aides;
+    const de = cumul;
+    const a = cumul != null && v != null ? cumul + v : null;
+    etapes.push({ lib: 'Aides au logement', sous: sousAides(d), de, a, val: v, type: 'aide' });
+    cumul = a;
+  }
   retire('Carburant', d.trajet === null ? 'trajet trop long, non calculé' : d.kmMois ? `${entier(d.kmMois)} km${d.kmTrajets ? ` dont ${entier(d.kmTrajets)} de trajets` : ''}, ${d.carbuLibelle}` : 'pas de voiture', d.carbu);
   retire('Dépenses courantes', d.panierCoef != null ? `zone ${d.panierCoef >= 1 ? '+' : ''}${nf1.format((d.panierCoef - 1) * 100)} %${d.uc !== 1 ? `, × ${nf1.format(d.uc)} UC` : ''}` : '', d.panier);
   etapes.push({ lib: 'Reste à vivre', de: 0, a: d.rav, val: d.rav, type: 'rav' });
@@ -142,13 +166,13 @@ export function cascade(d: Detail, p: Params, o: OptionsCascade): string {
       const x0 = x(Math.min(e.de, e.a)), x1 = x(Math.max(e.de, e.a));
       const w = Math.round(Math.max(x1 - x0, 1.5) * 10) / 10;
       svg += e.type === 'rav' ? `<rect x="${x0}" y="${yb - 7}" width="${w}" height="14" rx="3" fill="${o.couleurRav}"/>`
-        : `<rect class="${e.type === 'base' ? 'b' : 'd'}" x="${x0}" y="${yb - 7}" width="${w}" height="14" rx="3"/>`;
+        : `<rect class="${e.type === 'dep' ? 'd' : 'b'}" x="${x0}" y="${yb - 7}" width="${w}" height="14" rx="3"/>`;
       if (k < etapes.length - 1 && e.a != null) liaisons += `M${x(e.a)} ${yb + 7}v${ligne - 14}`;
     } else if (e.val == null) {
       // Montant inconnu ; un montant connu mais placé après une étape inconnue n'a simplement pas de barre.
       svg += `<text x="${gauche + 2}" y="${yb + 4}" class="indispo">${INDISPO}</text>`;
     }
-    svg += `<text x="${W}" y="${yb + 4}" class="${e.type === 'rav' ? 'val fort' : 'val'}">${e.val == null ? '—' : e.type === 'dep' ? eurosSigne(e.val) : euros(e.val)}</text>`;
+    svg += `<text x="${W}" y="${yb + 4}" class="${e.type === 'rav' ? 'val fort' : 'val'}">${e.val == null ? '—' : e.type === 'dep' || e.type === 'aide' ? eurosSigne(e.val) : euros(e.val)}</text>`;
   });
   if (liaisons) svg += `<path class="liaison" d="${liaisons}"/>`;
   const ref = o.ref;
@@ -199,7 +223,7 @@ export function syntheseFiche(i: number, det: DetailCommune | null, ctx: Context
        <p>Loyer ${LIB_LOYER[d.indicateur].toLowerCase()} : ${raisons.join(' ; ')}.</p></div>` : '';
 
   const phrase = d.rav == null
-    ? `<p class="phrase">Reste à vivre non calculable : ${d.manque.map((m) => (m === 'loyer' ? 'estimation de loyer' : m === 'carburant' ? 'prix du carburant' : m === 'trajet' ? 'temps de trajet (lieu de travail trop loin)' : m === 'salaire' ? 'salaire' : 'niveau de prix')).join(', ')} indisponible.</p>`
+    ? `<p class="phrase">Reste à vivre non calculable : ${libelleManque(d)} indisponible${d.manque.length > 1 ? 's' : ''}.</p>`
     : `<p class="phrase">Il vous resterait <strong>${euros(d.rav)}</strong> par mois.</p>
        ${!avecEcart ? '' : `<p class="ecart"><span class="pastille" style="background:${couleur}"></span>${estChezMoi ? 'C’est votre « chez moi » : la référence de la carte.' : ecart == null ? 'Écart non calculable' : `${eurosSigne(ecart)} par mois par rapport à ${refLib === 'chez moi' ? `chez moi (${esc(ctx.chezMoi!.nom)})` : 'la commune du Français médian'}`}</p>`}`;
 
@@ -349,6 +373,24 @@ export function sectionsFiche(i: number, det: DetailCommune | null, ctx: Context
     </tbody></table>
   </section>`;
 
+  // Aides au logement : détail du calcul, même quand elles ne sont pas comptées dans le reste à vivre.
+  const da = p.aides ? d : calcCommune(i, c, dep, meta, { ...p, aides: true }, ctx.trajet?.(i));
+  const al = da.aidesDetail;
+  const sAides = `<section class="bloc">
+    <${h}>Aides au logement <span class="discret">estimation, barème du ${dateCourte(BAREME_DEPUIS)}</span></${h}>
+    ${al && da.aides === 0 ? `<p>Aucune aide estimée pour ce ménage : ${sousAides(da)} <span class="discret">(${euros(al.ressources)} de ressources annuelles retenues, zone ${da.zoneApl})</span>.</p>`
+    : al ? `<table class="valeurs"><tbody>
+      <tr><th>Aide mensuelle estimée <span class="sous-val">${esc(libelleMenage(p))}, locataire du parc privé</span></th><td><strong>${euros(da.aides)}</strong>${p.aides ? '' : ' <span class="discret">(non comptée : réglage désactivé)</span>'}</td></tr>
+      <tr><th>Zone des aides au logement</th><td>zone ${da.zoneApl}</td></tr>
+      <tr><th>Ressources annuelles retenues <span class="sous-val">salaires imposables moins 10 %, centaine supérieure</span></th><td>${euros(al.ressources)}</td></tr>
+      <tr><th>Loyer pris en compte <span class="sous-val">plafonné à ${euros(al.plafond)} dans cette zone</span></th><td>${euros(al.loyerRetenu)}</td></tr>
+      <tr><th>Forfait de charges</th><td>${euros(al.charges)}</td></tr>
+      <tr><th>Participation personnelle <span class="sous-val">part minimale et part liée aux ressources</span></th><td>${euros(al.participation)}</td></tr>
+      ${al.degressivite < 1 ? `<tr><th>Réduction pour loyer élevé</th><td>${al.degressivite === 0 ? 'aide supprimée' : `aide × ${nf2.format(al.degressivite)}`}</td></tr>` : ''}
+    </tbody></table>` : `<p>${INDISPO} : ${esc(da.aidesRaison ?? (da.loyer == null ? 'estimation de loyer absente' : 'salaire inconnu'))}.</p>`}
+    ${fixe(ctx, `<p class="note">Allocation de logement estimée selon le barème national (loyer plafonné selon la zone, forfait de charges, participation selon les ressources, réduction au-delà d’un loyer élevé, 5 € de minoration et CRDS), pour un logement non meublé, des salaires perçus depuis au moins un an et sans autre revenu. Le loyer estimé comprend les charges : il est retenu tel quel pour la réduction liée au loyer, ce qui peut minorer un peu l’aide. Montant exact : <a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F12006" rel="noopener">simulateur officiel</a>.</p>`)}
+  </section>`;
+
   const sTaxe = `<section class="bloc">
     <${h}>Taxe foncière <span class="discret">indicatif, ${meta.sources.taxe_fonciere.annee}</span></${h}>
     <table class="valeurs"><tbody>
@@ -357,7 +399,7 @@ export function sectionsFiche(i: number, det: DetailCommune | null, ctx: Context
     </tbody></table>
     ${fixe(ctx, `<p class="note">Non comptée dans le reste à vivre : son montant dépend de la valeur locative cadastrale du logement, inconnue ici. Elle concerne les propriétaires.</p>`)}
   </section>`;
-  return grouperThemes({ logement: [sLoyer, sMarche, sAchat, sLogements, vie.logement], budget: [sRevenus, sDepenses, sCarburant, sTaxe], emploi: [sEmploi, vie.emploi], services: [sServices], cadre: vie.cadre, risques: [sRisques], mobilite: [sMobilite] });
+  return grouperThemes({ logement: [sLoyer, sMarche, sAchat, sLogements, vie.logement], budget: [sRevenus, sAides, sDepenses, sCarburant, sTaxe], emploi: [sEmploi, vie.emploi], services: [sServices], cadre: vie.cadre, risques: [sRisques], mobilite: [sMobilite] });
 }
 
 const SECTEURS = ['Agriculture', 'Industrie', 'Construction', 'Commerce, transports et services', 'Administration, enseignement, santé, action sociale'];
