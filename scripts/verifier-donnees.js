@@ -114,7 +114,10 @@ else {
   if (fichiers.length < 0.95 * n) err(`trajets : ${fichiers.length} lieux de travail pour ${n} communes`);
   if (!(tr.limite >= 30 && tr.limite <= 120)) err(`trajets : durée maximale invalide (${tr.limite})`);
   const zlib = await import('node:zlib');
-  const idx = new Map(c.code.map((x, i) => [x, i]));
+  // Codes Insee : département + suffixe en écart avec la commune précédente du même département (voir src/data.ts).
+  const codes = [];
+  for (let i = 0, prev = '', suf = 0; i < n; i++) { suf = c.dep[i] === prev ? suf + c.cs[i] : c.cs[i]; prev = c.dep[i]; codes.push(c.dep[i] + String(suf).padStart(5 - c.dep[i].length, '0')); }
+  const idx = new Map(codes.map((x, i) => [x, i]));
   for (const code of ['75056', '75101', '35238', '69123', '13201', '31555'].filter((x) => idx.has(x) && fichiers.includes(`${x}.bin`)).slice(0, 3)) {
     const b = zlib.gunzipSync(fs.readFileSync(path.join(dossier, `${code}.bin`)));
     let o = 2, i = -1, soi = null, nb = 0;

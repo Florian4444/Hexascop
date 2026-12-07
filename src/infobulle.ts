@@ -82,7 +82,8 @@ export function afficherInfobulle(f: F | null, x: number, y: number, niveau: Niv
     sous = `${esc(nomDep(c.dep[i]))} · ${c.pop[i] != null ? `${entier(c.pop[i])} hab.` : 'population indisponible'}`;
     classe = classes[i] ?? -1;
     // Position nationale de la commune pour l'indicateur affiché, et valeur de son département.
-    const p = !ind.categoriel && i < valeurs.length && !Number.isNaN(valeurs[i]) ? centileCourant(valeurs[i]) : null;
+    // (Temps de trajet : pas de position nationale, la valeur ne concerne que le voisinage du lieu de travail.)
+    const p = !ind.categoriel && etat.indicateur !== 'trajet' && i < valeurs.length && !Number.isNaN(valeurs[i]) ? centileCourant(valeurs[i]) : null;
     const vDep = ind.departement(c.dep[i]);
     position = `${p != null ? `<p class="position"><span class="pos" style="--p:${Math.round(p)}%">${esc(court(ind))} : au-dessus de ${Math.round(p)} % des communes</span></p>` : ''}
       ${vDep != null ? `<p class="sous">${ind.categoriel ? 'Famille la plus répandue du département' : 'Moyenne du département'} : ${etat.indicateur === 'rav' ? euros(vDep) : esc(ind.fmt(vDep))}</p>` : ''}

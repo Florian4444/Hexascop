@@ -110,8 +110,9 @@ function finish(p: Params, sal: { v: number | null; src: Detail['salaireSource']
       if (carbuPrix == null && carb?.sp95 != null) { carbuPrix = carb.sp95; carbuLibelle = 'SP95 (E10 indisponible)'; }
     }
   }
-  const carbu = kmMois > 0 ? (carbuPrix != null ? (kmMois * p.conso * carbuPrix) / 100 : null) : 0;
-  if (carbu == null) manque.push('carburant');
+  // Lieu de travail trop loin : le carburant n'est pas calculé (jamais réduit aux seuls autres kilomètres).
+  const carbu = trajet === null ? null : kmMois > 0 ? (carbuPrix != null ? (kmMois * p.conso * carbuPrix) / 100 : null) : 0;
+  if (carbu == null && trajet !== null) manque.push('carburant');
 
   const uc = unitesConsommation(p);
   const panier = coef != null ? p.panierBase * coef * uc : null;

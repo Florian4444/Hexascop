@@ -115,7 +115,7 @@ export function cascade(d: Detail, p: Params, o: OptionsCascade): string {
   };
   if (p.impot) retire('Impôt sur le revenu', `estimé, ${libelleMenage(p)}`, d.impot);
   retire('Loyer', d.loyerM2 != null ? `${p.surface} m² × ${nf1.format(d.loyerM2)} €` : 'estimation absente', d.loyer);
-  retire('Carburant', d.kmMois ? `${entier(d.kmMois)} km${d.kmTrajets ? ` dont ${entier(d.kmTrajets)} de trajets` : ''}, ${d.carbuLibelle}` : 'pas de voiture', d.carbu);
+  retire('Carburant', d.trajet === null ? `trajet non calculé (lieu de travail trop loin)` : d.kmMois ? `${entier(d.kmMois)} km${d.kmTrajets ? ` dont ${entier(d.kmTrajets)} de trajets` : ''}, ${d.carbuLibelle}` : 'pas de voiture', d.carbu);
   retire('Dépenses courantes', d.panierCoef != null ? `zone ${d.panierCoef >= 1 ? '+' : ''}${nf1.format((d.panierCoef - 1) * 100)} %${d.uc !== 1 ? `, × ${nf1.format(d.uc)} UC` : ''}` : '', d.panier);
   etapes.push({ lib: 'Reste à vivre', de: 0, a: d.rav, val: d.rav, type: 'rav' });
 

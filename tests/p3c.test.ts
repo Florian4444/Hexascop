@@ -27,6 +27,7 @@ describe('trajets domicile-travail dans le budget', () => {
     const d = calcCommune(0, communes, dep, meta, P, null);
     expect(d.rav).toBeNull();
     expect(d.manque).toContain('trajet');
+    expect(d.carbu).toBeNull();
   });
 });
 
