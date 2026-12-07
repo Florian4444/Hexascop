@@ -91,3 +91,35 @@ export function bornesQuantiles(valeurs: number[], pas: number): number[] {
   if (!out.length) out.push(Math.round(v[0] / pas) * pas);
   return out;
 }
+
+// Carte bivariée : palette 3 × 3 construite en OKLab. Ligne = tercile de l'indicateur principal (bas → haut, vers le vert),
+// colonne = tercile de l'indicateur croisé (bas → haut, vers le violet) ; indice = 3 × ligne + colonne. Luminosité
+// décroissante avec chaque indicateur (L 0,95 → 0,51). Sur les 36 paires de cases : ΔE OKLab ≥ 10,5 en protanopie et
+// deutéranopie (la palette de Stevens tombe à 2,2 entre « rose » et « bleu »), ≥ 13,1 en vision normale ; case la plus
+// foncée à 3,2:1 sur #0d1830. Chaque case porte en plus son effectif et l'info-bulle nomme les deux terciles.
+export const BIV = ['#eeeeee', '#c9c3f9', '#a795ff', '#b1d7a9', '#8daeb7', '#6c85bf', '#71be60', '#4a9877', '#237182'];
+const BIV_RGB: RGB[] = BIV.map((h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)) as RGB);
+export const couleurBiv = (k: number): RGB => (k < 0 ? INDISPO_RGB : BIV_RGB[k]);
+
+/** Terciles (deux seuils) des valeurs finies, arrondis au pas si l'arrondi ne les confond pas. */
+export function terciles(valeurs: ArrayLike<number>, pas: number): [number, number] | null {
+  const v = Float64Array.from(valeurs).filter((x) => Number.isFinite(x)).sort();
+  if (v.length < 3) return null;
+  const q = (t: number) => v[Math.floor(t * (v.length - 1))];
+  const b1 = q(1 / 3), b2 = q(2 / 3);
+  const r1 = Math.round(b1 / pas) * pas, r2 = Math.round(b2 / pas) * pas;
+  return r1 > v[0] && r2 > r1 ? [r1, r2] : [b1, b2];
+}
+
+/** Tercile (0, 1, 2) d'une valeur, -1 si indisponible. */
+export const classeTercile = (v: number | null, b: [number, number]) => (v == null || Number.isNaN(v) ? -1 : v < b[0] ? 0 : v < b[1] ? 1 : 2);
+
+// Familles de communes : palette catégorielle de référence (8 teintes, version fond sombre), dans l'ordre validé.
+// Sur une carte, toutes les paires comptent et huit teintes ne peuvent pas toutes se distinguer pour une vision
+// des couleurs atypique : la légende nomme chaque famille, permet de n'en montrer qu'une, et l'info-bulle la nomme.
+// Ordre des teintes pour les familles (triées des plus peuplées aux plus petites communes) : les paires les
+// plus proches (rose / rouge, jaune / orange) vont à des familles de tailles éloignées ; les familles sont
+// recalculées à chaque mise à jour des données, la légende et l'info-bulle portent toujours leur nom.
+export const CAT = ['#e24d8b', '#9887ef', '#00a888', '#d28e05', '#338ced', '#0aac23', '#e76624', '#eb6263'];
+const CAT_RGB: RGB[] = CAT.map((h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)) as RGB);
+export const couleurCat = (k: number | null): RGB => (k == null || k < 0 || Number.isNaN(k) ? INDISPO_RGB : CAT_RGB[k % CAT_RGB.length]);

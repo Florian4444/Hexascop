@@ -1,0 +1,106 @@
+# Temps de trajet en voiture entre communes : graphe routier OpenStreetMap (extrait Geofabrik) préparé avec OSRM,
+# puis interrogé par scripts/trajets.js. Calcul lourd, lancé à la demande (onglet Actions), une fois par an environ.
+name: Trajets
+
+on:
+  workflow_dispatch:
+    inputs:
+      zone:
+        description: 'Extrait Geofabrik (ex. europe/france, europe/france/bretagne pour un essai)'
+        default: 'europe/france'
+      deps:
+        description: 'Départements d’origine, séparés par des virgules (vide : tous)'
+        default: ''
+      limite:
+        description: 'Durée maximale retenue (minutes)'
+        default: '60'
+      publier:
+        description: 'Publier la matrice dans la release « trajets » (puis relancer « Données »)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: trajets
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/project-osrm/osrm-backend:v5.27.1
+
+jobs:
+  trajets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Mémoire d'appoint
+        run: |
+          sudo fallocate -l 20G /mnt/swap2 && sudo chmod 600 /mnt/swap2 && sudo mkswap /mnt/swap2 && sudo swapon /mnt/swap2
+          df -h / /mnt; free -g; nproc
+      - name: Communes (release « donnees »)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download donnees -p donnees.tar.gz -O "$RUNNER_TEMP/donnees.tar.gz"
+          tar -xzf "$RUNNER_TEMP/donnees.tar.gz" -C public data/communes.json
+      - name: Outils
+        run: |
+          sudo apt-get install -y -qq osmium-tool time >/dev/null
+          docker pull -q "$IMAGE"
+      - name: Extrait OpenStreetMap
+        run: |
+          sudo mkdir -p /mnt/osm && sudo chown "$USER" /mnt/osm && cd /mnt/osm
+          # Geofabrik, sinon le miroir d'OpenStreetMap France (mêmes extraits).
+          curl -sSfL --retry 4 --retry-connrefused -o zone.osm.pbf "https://download.geofabrik.de/${{ inputs.zone }}-latest.osm.pbf" \
+            || curl -sSfL --retry 4 --retry-connrefused -o zone.osm.pbf "https://download.openstreetmap.fr/extracts/${{ inputs.zone }}-latest.osm.pbf"
+          ls -lh zone.osm.pbf
+          osmium fileinfo -g header.option.osmosis_replication_timestamp zone.osm.pbf > date.txt || true
+          echo "Date de l'extrait : $(cat date.txt)"
+          # Routes ouvertes aux voitures entre les communes (et les bacs), sans les rues résidentielles : le graphe de la France
+          # tient en mémoire ; les mairies s'accrochent à la route la plus proche, à quelques centaines de mètres au plus.
+          /usr/bin/time -f 'osmium : %e s, %M Ko max' osmium tags-filter zone.osm.pbf \
+            w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified \
+            w/route=ferry r/type=restriction -o reseau.osm.pbf --overwrite
+          rm zone.osm.pbf; ls -lh reseau.osm.pbf
+      - name: Graphe OSRM
+        run: |
+          cd /mnt/osm
+          /usr/bin/time -f 'extract : %e s, %M Ko max' docker run --rm -v /mnt/osm:/data "$IMAGE" osrm-extract -p /opt/car.lua /data/reseau.osm.pbf 2>&1 | grep -E "\[error\]|\[warn\]|RAM|took|extract :" | tail -20
+          /usr/bin/time -f 'contract : %e s, %M Ko max' docker run --rm -v /mnt/osm:/data "$IMAGE" osrm-contract /data/reseau.osrm 2>&1 | grep -E "\[error\]|RAM|took|contract :" | tail -20
+          du -sh /mnt/osm; free -g
+      - name: Calcul des trajets
+        run: |
+          docker run -d --name osrm -p 5000:5000 -v /mnt/osm:/data "$IMAGE" osrm-routed --algorithm ch --max-table-size 20000 /data/reseau.osrm
+          for i in $(seq 1 60); do curl -sf "http://127.0.0.1:5000/route/v1/driving/-1.68,48.11;-1.67,48.12" >/dev/null && break; sleep 5; done
+          export OSM_DATE="$(cat /mnt/osm/date.txt 2>/dev/null)"
+          /usr/bin/time -f 'trajets : %e s, %M Ko max' node scripts/trajets.js
+          docker stats --no-stream osrm
+        env:
+          LIMITE_MIN: ${{ inputs.limite }}
+          DEPS: ${{ inputs.deps }}
+          ZONES: ${{ inputs.zone }}
+          SORTIE: trajets
+      - name: Publication dans la release « trajets »
+        if: ${{ inputs.publier && inputs.deps == '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view trajets >/dev/null 2>&1; then
+            gh release create trajets --title "Temps de trajet Hexascop" --notes "Matrice des temps de trajet en voiture entre communes." --latest=false
+          fi
+          gh release upload trajets trajets/trajets-brut.bin.gz trajets/trajets-info.json trajets/trajets-stats.json --clobber
+          gh release edit trajets --notes "Temps de trajet en voiture entre communes (moins de ${{ inputs.limite }} min), calculés le $(date -u '+%d/%m/%Y') avec OSRM sur l'extrait OpenStreetMap ${{ inputs.zone }} du $(cat /mnt/osm/date.txt) (© contributeurs OpenStreetMap, ODbL). Exécution ${{ github.run_id }}."
+          gh workflow run donnees.yml --ref main
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trajets
+          path: trajets
+          retention-days: 30

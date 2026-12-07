@@ -9,12 +9,14 @@ import { lireUrl } from './url';
 import { $ } from './dom';
 import { carte, depFeatures, depBbox, bbox, chargerCommunesVisibles, margesCarte, choisirNiveau } from './vue-carte';
 import { majValeurs, majFiltres } from './maj';
-import { construireReglages, majHautOutils } from './reglages';
+import { construireReglages, majHautOutils, majChampTravail } from './reglages';
+import { choisirTravail } from './travail';
 import { construireOutils, construireOutremer } from './outils';
 import { brancherLegende, majLegende } from './legende';
 import { brancherTiroir, ouvrirFiche, ouvrirTiroir, rafraichirTiroir, tiroir } from './tiroir';
 import { appliquerIndicateur, appliquerVue, synchroniserUrl } from './adresse';
 import { lireFiltre, filtreEnTexte } from './filtres';
+import { lirePoids, poidsEnTexte } from './indices';
 
 // ——— Démarrage ———
 async function demarrer() {
@@ -22,7 +24,10 @@ async function demarrer() {
   const depuisUrl = lireUrl();
   Object.assign(etat.params, depuisUrl.params);
   if (depuisUrl.indicateur) etat.indicateur = depuisUrl.indicateur;
+  etat.annee = depuisUrl.annee;
+  etat.croiser = depuisUrl.croiser;
   lireFiltre(depuisUrl.filtre);
+  lirePoids(depuisUrl.poids);
   etat.niveau = depuisUrl.niveau;
   construireReglages();
   construireOutremer();
@@ -60,6 +65,10 @@ async function demarrer() {
   await chargerGroupes(c, groupesRequis(etat.indicateur, etat.params.salaireMode));
   etat.communes = c;
   etat.idx = new Map(c.code.map((x, i) => [x, i]));
+  // Lieu de travail venu de l'adresse (prime sur celui enregistré), ou retiré s'il n'existe plus.
+  if (depuisUrl.travail && etat.idx.has(depuisUrl.travail)) etat.travail = { code: depuisUrl.travail, nom: c.nom[etat.idx.get(depuisUrl.travail)!] };
+  else if (etat.travail && !etat.idx.has(etat.travail.code)) etat.travail = null;
+  majChampTravail();
   if (etat.niveau === 'epci') await choisirNiveau('epci', () => undefined).catch((e) => { console.error(e); etat.niveau = 'auto'; carte.setMode('auto'); });
   else if (etat.niveau === 'departement') carte.setMode('departement');
   majValeurs();
@@ -70,10 +79,15 @@ async function demarrer() {
   (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200)))(() => construireIndex());
   if (carte.zoom >= SEUIL_ZOOM_COMMUNES - 0.4) chargerCommunesVisibles(carte.zoneUtile());
   appliquerVue(depuisUrl.vue, true);
+  // Lien vers la carte des trajets : la carte s'ouvre autour du lieu de travail (sauf fiche ouverte, qui centre déjà).
+  const it = etat.travail ? etat.idx.get(etat.travail.code) : undefined;
+  if (etat.indicateur === 'trajet' && it != null && depuisUrl.vue.type !== 'fiche' && c.x[it] != null && c.y[it] != null) carte.flyTo([c.x[it]!, c.y[it]!], 8.4);
   synchroniserUrl();
   window.addEventListener('popstate', () => {
     const u = lireUrl();
     if (u.filtre !== (filtreEnTexte() || null)) { lireFiltre(u.filtre); majFiltres(); }
+    if ((u.poids ?? '') !== poidsEnTexte()) { lirePoids(u.poids); majValeurs(); }
+    if (u.travail !== (etat.travail?.code ?? null)) choisirTravail(u.travail == null ? null : etat.idx.get(u.travail) ?? null, false);
     if (u.niveau !== etat.niveau) choisirNiveau(u.niveau, majValeurs).catch((e) => console.error(e));
     appliquerIndicateur(u);
     appliquerVue(u.vue, true);

@@ -5,6 +5,8 @@ import { etat, esc, DEFAUTS } from './etat';
 import { $ } from './dom';
 import { majValeurs } from './maj';
 import { synchroniserUrl } from './adresse';
+import { brancherRecherche } from './recherche';
+import { choisirTravail } from './travail';
 
 // ——— Réglages ———
 export function champNombre(id: keyof Params, label: string, unite: string, min: number, max: number, pas: number, aide?: string) {
@@ -34,7 +36,11 @@ export function construireReglages() {
     <p class="aide" id="aide-salaire"></p>
     ${bascule('logement', 'Vous cherchez', [['app', 'Un appartement'], ['mai', 'Une maison']])}
     ${champCurseur('surface', 'Surface', 9, 250, 1, m2)}
-    ${champCurseur('km', 'Kilomètres en voiture par mois', 0, 4000, 50, (v) => (v ? `${entier(v)} km` : 'aucun'))}
+    <div class="champ travail"><label for="travail">Lieu de travail</label>
+      <div class="recherche-travail"><input id="travail" type="search" placeholder="Commune ou adresse de travail" autocomplete="off" spellcheck="false" value="${esc(etat.travail?.nom ?? '')}" aria-describedby="aide-travail"><ul id="travail-liste" class="suggestions" hidden></ul></div>
+      <p class="aide" id="aide-travail"></p></div>
+    <div id="bloc-jours">${champCurseur('jours', 'Jours de trajet par mois', 0, 23, 1, (v) => `${v} jour${v > 1 ? 's' : ''}`)}</div>
+    <div id="bloc-km">${champCurseur('km', 'Kilomètres en voiture par mois', 0, 4000, 50, (v) => (v ? `${entier(v)} km` : 'aucun'))}</div>
     <details class="avance"><summary>Hypothèses de calcul</summary><div>
       ${bascule('impot', 'Impôt sur le revenu', [['true', 'Déduit'], ['false', 'Non déduit']])}
       <p class="aide">Estimé pour des salariés du privé, imposés ensemble s’ils sont en couple (mariés ou pacsés) : barème 2026 (revenus 2025), quotient familial et son plafonnement, déduction forfaitaire de 10 %, décote. Les prestations sociales (allocations familiales, aides au logement, prime d’activité) ne sont pas comptées.</p>
@@ -59,7 +65,7 @@ export function construireReglages() {
     if (k === 'duree') v = Math.min(25, Math.max(5, Math.round(v)));
     (etat.params as any)[k] = v;
     const out = document.getElementById(`${k}-out`);
-    if (out) out.textContent = k === 'surface' ? `${v} m²` : v ? `${entier(v)} km` : 'aucun';
+    if (out) out.textContent = k === 'surface' ? `${v} m²` : k === 'jours' ? `${v} jour${v > 1 ? 's' : ''}` : v ? `${entier(v)} km` : 'aucun';
     planifierMaj();
   });
   form.addEventListener('click', (ev) => {
@@ -86,10 +92,40 @@ export function construireReglages() {
   });
   form.addEventListener('submit', (e) => e.preventDefault());
   majChampSalaire();
+  brancherTravail();
   const poignee = $<HTMLButtonElement>('poignee');
   poignee.addEventListener('click', () => poignee.setAttribute('aria-expanded', String(poignee.getAttribute('aria-expanded') !== 'true')));
   // Mobile et tablette : réglages repliés au départ, la carte d'abord (le résumé reste visible).
   if (window.innerWidth < 1100) poignee.setAttribute('aria-expanded', 'false');
+}
+
+/** Champ « Lieu de travail » : recherche de commune (nom, code postal ou adresse), effacement par le bouton du champ. */
+function brancherTravail() {
+  const input = $<HTMLInputElement>('travail');
+  brancherRecherche(input, $('travail-liste'), (i) => choisirTravail(i));
+  // Champ vidé (croix du champ de recherche ou effacement) : plus de lieu de travail.
+  input.addEventListener('search', () => { if (!input.value.trim() && etat.travail) choisirTravail(null); });
+  input.addEventListener('change', () => { if (!input.value.trim() && etat.travail) choisirTravail(null); });
+  majChampTravail();
+}
+
+/** Aide du lieu de travail et champs qui en dépendent (jours de trajet, autres kilomètres). */
+export function majChampTravail() {
+  // Données sans temps de trajet : le champ n'est pas proposé.
+  const dispo = !etat.meta || !!etat.meta.sources.trajets;
+  (document.querySelector('.champ.travail') as HTMLElement).hidden = !dispo;
+  const t = dispo ? etat.travail : null;
+  $('bloc-jours').hidden = !t;
+  const lab = document.querySelector('label[for="km"]');
+  if (lab?.firstChild) lab.firstChild.textContent = t ? 'Autres kilomètres en voiture par mois ' : 'Kilomètres en voiture par mois ';
+  const tr = etat.trajets;
+  $('aide-travail').textContent = !t
+    ? 'Facultatif : le carburant compte alors l’aller-retour en voiture depuis chaque commune.'
+    : tr?.code !== t.code ? 'Chargement des temps de trajet…'
+    : tr.erreur ? `Temps de trajet indisponibles vers ${t.nom} : le carburant ne compte que les autres kilomètres.`
+    : `Aller-retour en voiture compté chaque jour de trajet (temps sans embouteillages, au-delà de ${tr.limite} minutes : non calculé).`;
+  const input = $<HTMLInputElement>('travail');
+  if (document.activeElement !== input) input.value = t?.nom ?? '';
 }
 
 /** Hauteur occupée par l'en-tête et la barre d'outils : le panneau de réglages s'arrête en dessous. */
@@ -128,7 +164,8 @@ export function majResume() {
   const deux = couple && p.salaire2 > 0;
   const sal = p.salaireMode === 'local' ? `<b>salaire${deux ? 's' : ''} moyen${deux ? 's' : ''} local${deux ? 'aux' : ''}</b>` : `<b>${euros(p.salaire + (couple ? p.salaire2 : 0))}</b> net`;
   const menage = couple || p.enfants ? ` · ${libelleMenage(p)}` : '';
-  $('resume').innerHTML = `${sal}${menage} · ${type} ${p.surface} m²${p.km ? ` · ${entier(p.km)} km` : ''}`;
+  const travail = etat.travail && etat.meta?.sources.trajets ? ` · travail à ${esc(etat.travail.nom)}` : '';
+  $('resume').innerHTML = `${sal}${menage} · ${type} ${p.surface} m²${travail}${p.km ? ` · ${entier(p.km)} km` : ''}`;
   const avec = p.salaireMode === 'local'
     ? `Avec <strong>${deux ? 'deux salaires moyens' : 'le salaire moyen'} de chaque commune</strong>`
     : `Avec <strong>${euros(p.salaire + (couple ? p.salaire2 : 0))} net par mois</strong>`;

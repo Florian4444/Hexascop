@@ -3,7 +3,7 @@
 import type { Params } from './calc';
 
 export const DEFAUTS: Params = {
-  menage: 'seul', enfants: 0, salaire: 2500, salaire2: 2500, salaireMode: 'perso', logement: 'app', surface: 45, km: 0,
+  menage: 'seul', enfants: 0, salaire: 2500, salaire2: 2500, salaireMode: 'perso', logement: 'app', surface: 45, km: 0, jours: 18,
   carburant: 'gazole', conso: 6.5, panierBase: 1367, impot: true, apport: 0, duree: 25,
 };
 

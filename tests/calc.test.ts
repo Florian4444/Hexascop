@@ -13,7 +13,7 @@ const communes = {
   zones: ['province', 'paris'], code: ['99001', '99002'], dep: ['99', '99'], z: [0, 1],
   la12: [15, null], la3: [12, 13], lm: [10, 11], sal: [2400, null], salx: [null, 2200],
 } as unknown as Communes;
-const P: Params = { menage: 'seul', enfants: 0, salaire: 2500, salaire2: 2000, salaireMode: 'perso', logement: 'app', surface: 40, km: 0, carburant: 'gazole', conso: 6.5, panierBase: 1000, impot: true, apport: 0, duree: 25 };
+const P: Params = { menage: 'seul', enfants: 0, salaire: 2500, salaire2: 2000, salaireMode: 'perso', logement: 'app', surface: 40, km: 0, jours: 18, carburant: 'gazole', conso: 6.5, panierBase: 1000, impot: true, apport: 0, duree: 25 };
 
 describe('reste à vivre d’une commune', () => {
   it('retranche impôt, loyer, carburant et dépenses courantes', () => {

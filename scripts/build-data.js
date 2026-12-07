@@ -6,6 +6,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { ROOT, OUT, log, round, writeJSON, humanSize } from './lib/util.js';
 import { decouper } from './lib/groupes-communes.js';
+import { typologie } from './lib/typologie.js';
 import {
   loadContours, loadPopulation, loadUnitesUrbaines, loadCogMouvements, makeCodeMapper, plmParent, PLM,
 } from './steps/referentiel.js';
@@ -19,6 +20,7 @@ import { buildGeo } from './steps/geo.js';
 import { loadApl, loadBpe, loadFibre, EQUIPEMENTS } from './steps/services.js';
 import { loadCatnat, loadRadon, loadChaleur } from './steps/risques.js';
 import { loadGares, loadGaresIdf, fusionnerGares } from './steps/mobilite.js';
+import { ecrireTrajets } from './steps/trajets.js';
 import { indexPoints } from './lib/proximite.js';
 
 const sources = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/sources.json'), 'utf8'));
@@ -174,6 +176,13 @@ async function main() {
   // Intercommunalités : liste [code, nom] (meta.epcis) et indice par commune.
   const epcis = [...new Map(communes.filter((c) => c.epci).map((c) => [c.epci, c.epciNom ?? c.epci]))].sort((a, b) => a[0].localeCompare(b[0]));
   const idxEpci = new Map(epcis.map(([k], i) => [k, i]));
+  // Séries DVF : une valeur par année de dvf.toutes (null sous le seuil de ventes) ; null si aucune année n'est publiée.
+  const serieAnnuelle = (s) => {
+    if (!s) return null;
+    const parAn = new Map(s.map(([a, med]) => [a, med]));
+    const v = dvf.toutes.map((a) => parAn.get(a) ?? null);
+    return v.some((x) => x != null) ? v : null;
+  };
   const core = {
     v: 2,
     champs: {
@@ -186,6 +195,7 @@ async function main() {
       cat: 'arrêtés de catastrophe naturelle depuis 1982', jtc: 'jours très chauds par an à l’horizon 2050 (médiane)', rad: 'potentiel radon (catégorie 1 à 3)',
       gar: 'distance à la gare desservie la plus proche (km)', tc: 'part des actifs allant travailler en transports en commun (%)',
       ep: 'intercommunalité : indice dans meta.epcis',
+      sva: 'prix médian au m² des appartements par année (meta.sources.achat.toutes), nul sous le seuil de ventes', svm: 'idem, maisons',
       cho: 'taux de chômage au sens du recensement (%)', ice: 'emplois pour 100 actifs occupés résidents', eve: 'évolution du nombre d’emplois (%)', evp: 'évolution annuelle moyenne de la population (%)',
       zabc: `zonage A/B/C : indice dans ${JSON.stringify(sources.zonage_abc.zones)}`, zt: 'zone tendue (1) ou non (0)', enc: 'encadrement des loyers : 0 non, 1 toute la commune, 2 une partie',
       cs: 'code Insee = dep + suffixe sur 5 − longueur(dep) chiffres ; suffixe en écart avec la commune précédente du même département (sinon valeur absolue)',
@@ -234,6 +244,8 @@ async function main() {
     gar: col((c) => c.gare?.km ?? null),
     tc: col((c) => c.recensement?.transports?.[5] ?? null),
     ep: col((c) => (c.epci ? idxEpci.get(c.epci) : null)),
+    sva: col((c) => serieAnnuelle(c.achat.app.serie)),
+    svm: col((c) => serieAnnuelle(c.achat.mai.serie)),
     zabc: col((c) => (c.zonage == null ? null : sources.zonage_abc.zones.indexOf(c.zonage))),
     zt: col((c) => (c.tendue ? 1 : 0)),
     enc: col((c) => (c.encadrement === 'entiere' ? 1 : c.encadrement === 'partielle' ? 2 : 0)),
@@ -241,9 +253,17 @@ async function main() {
   // Taux de taxe foncière : dans les fichiers de détail ; ici, seulement la couverture (page Méthode).
   const couvertureTfpb = communes.filter((c) => c.tfpb?.total != null).length;
   // Fichier principal (carte du reste à vivre) et colonnes chargées à la demande par le site.
+  // Typologie des territoires : familles de communes (k-moyennes sur les colonnes publiées).
+  const typo = typologie(core);
+  core.typ = typo.typ;
+  core.champs.typ = 'famille de communes : indice dans meta.typologie.familles (null : trop de données manquantes)';
+  const { typ: _typ, ...typoMeta } = typo;
+  log(`typologie : ${typo.familles.length} familles, ${typo.typ.filter((x) => x == null).length} communes sans famille`);
   const { base, fichiers } = decouper(core);
   await writeJSON('communes.json', base);
   for (const [f, g] of Object.entries(fichiers)) await writeJSON(f, g);
+  // Temps de trajet en voiture vers chaque lieu de travail (matrice OSRM calculée à part, release « trajets »).
+  const trajets = await ecrireTrajets(communes.map((c) => c.code), { limite: 60 });
 
   // Détail par département (chargé à l'ouverture d'une fiche commune)
   const byDep = new Map();
@@ -333,6 +353,10 @@ async function main() {
         ...pick(sources.gares, ['titre', 'producteur', 'page', 'definition']), jour: gares.jour, debut: gares.debut, fin: gares.fin,
         idf: { ...pick(sources.gares_idf, ['titre', 'producteur', 'page', 'lignes']), jour: garesIdf.jour, debut: garesIdf.debut, fin: garesIdf.fin, gares: garesIdf.gares.length, doublons: gares.fusions.length },
       },
+      ...(trajets ? { trajets: {
+        titre: 'Temps de trajet en voiture entre communes', producteur: 'Calcul Hexascop avec OSRM (Open Source Routing Machine) sur le réseau routier OpenStreetMap',
+        page: 'https://www.openstreetmap.org/copyright', licence: '© les contributeurs d’OpenStreetMap, licence ODbL', ...trajets,
+      } } : {}),
     },
     credit: { taux: credit.dernier.taux, mois: credit.dernier.mois, serie: credit.serie.map((o) => [o.mois, o.taux]), taux_effort_max: sources.hcsf.taux_effort_max, duree_max_ans: sources.hcsf.duree_max_ans },
     panier,
@@ -342,6 +366,7 @@ async function main() {
     recensement_france: indRp(rp.france),
     services_france: { apl: apl.france, fibre: fibre.france },
     epcis,
+    typologie: typoMeta,
   };
   await writeJSON('meta.json', meta);
 

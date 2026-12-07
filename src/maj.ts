@@ -1,8 +1,9 @@
 // Mise à jour d'ensemble après un changement de réglage, d'indicateur ou de référence.
-import { assurerColonnes, colonnesPretes, detailDepartement, ecartRef, nomDep, etat } from './etat';
+import { assurerColonnes, colonnesPretes, detailDepartement, ecartRef, nomDep, etat, trajetsPrets } from './etat';
+import { chargerTrajets } from './travail';
 import { carte, depFeatures, communeFeatures, calculerRavs, calculerReference, encodage, majUnites, ravs, majAgregats } from './vue-carte';
 import { majLegende } from './legende';
-import { majResume } from './reglages';
+import { majResume, majChampTravail } from './reglages';
 import { rafraichirTiroir } from './tiroir';
 import { calculerFiltres, colonnesFiltres, uniteEstompee, estompee, filtreActif, selectionActive } from './filtres';
 import { chargerGroupes, TOUS_GROUPES } from './data';
@@ -16,18 +17,24 @@ export function majValeurs() {
     assurerColonnes().then(majValeurs, (e) => console.error(e));
     return;
   }
+  // Lieu de travail choisi : ses temps de trajet d'abord.
+  if (etat.communes && !trajetsPrets()) {
+    chargerTrajets(etat.travail!.code).then(() => { majChampTravail(); majValeurs(); });
+    return;
+  }
   // Critères de recherche venus de l'adresse : leurs colonnes sont chargées d'abord.
   if (filtreActif() && etat.communes && !colonnesFiltres()) chargerGroupes(etat.communes, TOUS_GROUPES).then(majValeurs, (e) => console.error(e));
   const t0 = performance.now();
   calculerRavs();
   calculerReference();
   calculerFiltres(ravs);
-  const { ind, couleur } = encodage();
+  const { ind, ind2, couleur } = encodage();
   for (const f of depFeatures) {
     const code = f.properties.code;
     const r = detailDepartement(code)?.rav ?? null;
     const v = ind.departement(code);
-    f.properties.u = { code, nom: nomDep(code), rav: r, ecart: ecartRef(r), fragile: null, rgb: couleur(r, v), estompe: uniteEstompee('departement', code, r, v) };
+    const v2 = ind2?.departement(code) ?? null;
+    f.properties.u = { code, nom: nomDep(code), rav: r, ecart: ecartRef(r), fragile: null, rgb: couleur(r, v, v2), estompe: uniteEstompee('departement', code, r, v, v2) };
   }
   majUnites(communeFeatures);
   majAgregats();
@@ -49,10 +56,10 @@ export function majFiltres() {
 /** Classe choisie dans la légende (ou critères) modifiée : seules les communes estompées changent. */
 export function majEstompe() {
   const actif = selectionActive();
-  const ind = encodage().ind;
+  const { ind, ind2 } = encodage();
   for (const f of depFeatures) {
     const u = f.properties.u;
-    if (u) u.estompe = uniteEstompee('departement', u.code, u.rav, ind.departement(u.code));
+    if (u) u.estompe = uniteEstompee('departement', u.code, u.rav, ind.departement(u.code), ind2?.departement(u.code) ?? null);
   }
   for (const f of communeFeatures) {
     const u = f.properties.u;

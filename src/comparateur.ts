@@ -28,6 +28,8 @@ function lignesComparees(liste: number[], det: (DetailCommune | null)[]): Ligne[
     ...(p.impot ? [L('Impôt sur le revenu estimé', '€/mois', ds.map((d) => d.impot), euros, 'cout')] : []),
     L('Loyer estimé', '€/mois', ds.map((d) => d.loyer), euros, 'cout'),
     L('Loyer au m²', '€/m²', ds.map((d) => d.loyerM2), (v) => eurM2(v), 'cout'),
+    ...(etat.travail ? [L(`Trajet vers ${etat.travail.nom} (voiture)`, 'min', ds.map((d) => d.trajet?.min ?? null),
+      (v) => (v == null ? `plus de ${etat.trajets?.limite ?? 60} min` : `${entier(v)} min`), 'cout')] : []),
     L('Carburant', '€/mois', ds.map((d) => d.carbu), euros, 'cout'),
     L('Dépenses courantes', '€/mois', ds.map((d) => d.panier), euros, 'cout'),
     L('Reste à vivre', '€/mois', ds.map((d) => d.rav), euros, 'gain', true),

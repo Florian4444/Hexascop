@@ -27,6 +27,8 @@ export interface Meta {
   services_france?: { apl: number | null; fibre: number | null };
   /** Intercommunalités : [code SIREN, nom], dans l'ordre des indices de la colonne communale `ep`. */
   epcis?: [string, string][];
+  /** Familles de communes ; absent des données antérieures. */
+  typologie?: Typologie;
   credit?: { taux: number; mois: string; serie: [string, number][]; taux_effort_max: number; duree_max_ans: number };
   panier: {
     zones: Record<string, Zone>;
@@ -121,6 +123,29 @@ export interface Communes {
   gar: (number | null)[]; tc: (number | null)[];
   /** Intercommunalité de rattachement : indice dans meta.epcis. */
   ep: (number | null)[];
+  /** Prix médian au m² par année (années de meta.sources.achat.toutes ; null sous le seuil de ventes), appartements et maisons. */
+  sva: ((number | null)[] | null)[]; svm: ((number | null)[] | null)[];
+  /** Famille de communes : indice dans meta.typologie.familles (null : trop de données manquantes). */
+  typ: (number | null)[];
+}
+
+/** Typologie des territoires (scripts/lib/typologie.js). */
+export interface Famille {
+  nom: string;
+  taille: string;
+  /** Traits distinctifs : variable, sens par rapport à la moyenne, mot, écart en écarts-types. */
+  traits: { id: string; sens: 1 | -1; mot: string; z: number }[];
+  /** Médianes des communes de la famille, par variable. */
+  medianes: Record<string, number | null>;
+  effectif: number;
+  habitants: number;
+}
+export interface Typologie {
+  familles: Famille[];
+  medianes_france: Record<string, number | null>;
+  variables: { id: string; lib: string }[];
+  min_connues: number;
+  k: number;
 }
 
 /** Format publié : codes Insee et centroïdes encodés en écarts successifs (voir scripts/build-data.js). */
@@ -139,9 +164,12 @@ export const GROUPES = {
   territoire: ['rs', 'vac', 'prop', 'hlm', 'cho', 'ice', 'eve', 'evp'],
   cadre: ['apl', 'fib', 'cat', 'jtc', 'rad', 'gar', 'tc'],
   epci: ['ep'],
+  series: ['sva', 'svm'],
+  typologie: ['typ'],
 } as const satisfies Record<string, readonly (keyof Communes)[]>;
 export type Groupe = keyof typeof GROUPES;
-export const TOUS_GROUPES = Object.keys(GROUPES) as Groupe[];
+/** Groupes lus par la fiche, le comparateur, les classements et la recherche (les séries annuelles, réservées au curseur temporel, à part). */
+export const TOUS_GROUPES = (Object.keys(GROUPES) as Groupe[]).filter((g) => g !== 'series');
 
 export function decoderCommunes(b: CommunesBrutes): Communes {
   const n = b.cs.length;

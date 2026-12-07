@@ -19,7 +19,10 @@ export interface Params {
   salaireMode: 'perso' | 'local';
   logement: Logement;
   surface: number;
+  /** Kilomètres en voiture par mois, hors trajets domicile-travail quand un lieu de travail est choisi. */
   km: number;
+  /** Jours de trajet domicile-travail par mois (aller et retour), quand un lieu de travail est choisi. */
+  jours: number;
   carburant: Carburant;
   conso: number; // L/100 km
   panierBase: number; // €/mois au niveau de prix de référence
@@ -45,6 +48,9 @@ export function libelleMenage(p: Pick<Params, 'menage' | 'enfants'>): string {
 /** Seuil retenu pour choisir l'indicateur ANIL T1-T2 ou T3 et plus. */
 export const SEUIL_T12_M2 = 55;
 
+/** Trajet en voiture vers le lieu de travail (OSRM, sans embouteillages) ; null : au-delà de la durée calculée. */
+export interface Trajet { min: number; km: number }
+
 export interface Detail {
   /** Revenus d'activité nets du ménage (somme des salaires). */
   salaire: number | null;
@@ -60,6 +66,12 @@ export interface Detail {
   indicateur: 'app12' | 'app3' | 'mai';
   carbuPrix: number | null;
   carbuLibelle: string;
+  /** Kilomètres en voiture par mois retenus pour le carburant (trajets domicile-travail compris). */
+  kmMois: number;
+  /** Trajet vers le lieu de travail : undefined sans lieu de travail, null s'il est trop loin. */
+  trajet?: Trajet | null;
+  /** Part des kilomètres du mois due aux trajets domicile-travail. */
+  kmTrajets: number;
   carbu: number | null;
   panierCoef: number | null;
   panier: number | null;
@@ -75,8 +87,12 @@ function salairesMenage(p: Params, s1: number | null): number[] | null {
   return s2 > 0 ? [s1, s2] : [s1];
 }
 
-function finish(p: Params, sal: { v: number | null; src: Detail['salaireSource'] }, loyerM2: number | null, indicateur: Detail['indicateur'], carb: Departement['carburant'], coef: number | null): Detail {
+function finish(p: Params, sal: { v: number | null; src: Detail['salaireSource'] }, loyerM2: number | null, indicateur: Detail['indicateur'], carb: Departement['carburant'], coef: number | null, trajet?: Trajet | null): Detail {
   const manque: string[] = [];
+  // Trajets domicile-travail : aller et retour, chaque jour de trajet du mois.
+  const kmTrajets = trajet ? 2 * trajet.km * p.jours : 0;
+  if (trajet === null) manque.push('trajet');
+  const kmMois = p.km + kmTrajets;
   if (sal.v == null) manque.push('salaire');
   const salaires = salairesMenage(p, sal.v);
   const total = salaires ? salaires.reduce((a, b) => a + b, 0) : null;
@@ -86,7 +102,7 @@ function finish(p: Params, sal: { v: number | null; src: Detail['salaireSource']
 
   let carbuPrix: number | null = null;
   let carbuLibelle = p.carburant === 'gazole' ? 'gazole' : 'SP95-E10';
-  if (p.km > 0) {
+  if (kmMois > 0) {
     if (p.carburant === 'gazole') carbuPrix = carb?.gazole ?? null;
     else {
       carbuPrix = carb?.e10 ?? null;
@@ -94,20 +110,21 @@ function finish(p: Params, sal: { v: number | null; src: Detail['salaireSource']
       if (carbuPrix == null && carb?.sp95 != null) { carbuPrix = carb.sp95; carbuLibelle = 'SP95 (E10 indisponible)'; }
     }
   }
-  const carbu = p.km > 0 ? (carbuPrix != null ? (p.km * p.conso * carbuPrix) / 100 : null) : 0;
-  if (carbu == null) manque.push('carburant');
+  // Lieu de travail trop loin : le carburant n'est pas calculé (jamais réduit aux seuls autres kilomètres).
+  const carbu = trajet === null ? null : kmMois > 0 ? (carbuPrix != null ? (kmMois * p.conso * carbuPrix) / 100 : null) : 0;
+  if (carbu == null && trajet !== null) manque.push('carburant');
 
   const uc = unitesConsommation(p);
   const panier = coef != null ? p.panierBase * coef * uc : null;
   if (panier == null) manque.push('panier');
   const rav = manque.length ? null : total! - impot! - loyer! - carbu! - panier!;
-  return { salaire: total, salaires, uc, salaireSource: sal.v == null ? null : sal.src, impot, loyerM2, loyer, indicateur, carbuPrix, carbuLibelle, carbu, panierCoef: coef, panier, rav, manque };
+  return { salaire: total, salaires, uc, salaireSource: sal.v == null ? null : sal.src, impot, loyerM2, loyer, indicateur, carbuPrix, carbuLibelle, kmMois, trajet, kmTrajets, carbu, panierCoef: coef, panier, rav, manque };
 }
 
 const indicateurOf = (p: Params): Detail['indicateur'] =>
   p.logement === 'mai' ? 'mai' : p.surface < SEUIL_T12_M2 ? 'app12' : 'app3';
 
-export function calcCommune(i: number, c: Communes, dep: Departement | undefined, meta: Meta, p: Params): Detail {
+export function calcCommune(i: number, c: Communes, dep: Departement | undefined, meta: Meta, p: Params, trajet?: Trajet | null): Detail {
   const ind = indicateurOf(p);
   const loyerM2 = ind === 'mai' ? c.lm[i] : ind === 'app12' ? c.la12[i] : c.la3[i];
   const zone = meta.panier.zones[c.zones[c.z[i]]];
@@ -116,7 +133,7 @@ export function calcCommune(i: number, c: Communes, dep: Departement | undefined
     : c.sal[i] != null ? { v: c.sal[i], src: 'commune' as const }
     : c.salx[i] != null ? { v: c.salx[i], src: 'epci' as const }
     : { v: dep?.salaire ?? null, src: 'departement' as const };
-  return finish(p, sal, loyerM2, ind, dep?.carburant ?? null, zone ? 1 + zone.ecart_pct / 100 : null);
+  return finish(p, sal, loyerM2, ind, dep?.carburant ?? null, zone ? 1 + zone.ecart_pct / 100 : null, trajet);
 }
 
 export function calcDepartement(d: Departement, meta: Meta, p: Params): Detail {

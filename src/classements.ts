@@ -42,6 +42,13 @@ const LIB_ORDRE: Record<IndicateurId, [string, string]> = {
   chaleur: ['Le plus de jours très chauds en 2050', 'Le moins de jours très chauds en 2050'],
   gare: ['Les plus éloignées d’une gare', 'Les plus proches d’une gare'],
   transports: ['Le plus d’actifs en transports en commun', 'Le moins d’actifs en transports en commun'],
+  ilogement: ['Logement le plus abordable', 'Logement le moins abordable'],
+  iservices: ['Meilleur accès aux services', 'Accès aux services le plus faible'],
+  idynamisme: ['Les plus dynamiques', 'Les moins dynamiques'],
+  iattractivite: ['Les plus attractives', 'Les moins attractives'],
+  iclimat: ['Les plus exposées', 'Les moins exposées'],
+  famille: ['', ''],
+  trajet: ['Trajets les plus longs', 'Trajets les plus courts'],
 };
 
 interface LigneClassement { i: number; v: number; f: number }
@@ -93,7 +100,7 @@ export function renduClassements(): string {
   return `<header class="fiche-tete"><p class="surtitre">Classements · ${esc(zone())}</p><h2 id="tiroir-titre" tabindex="-1">${LIB_ORDRE[o.indicateur][o.ordre === 'haut' ? 0 : 1]}</h2></header>
   <div class="cls-options">
     <label class="champ"><span class="etiquette">Indicateur</span>
-      <select data-opt="indicateur">${optionsIndicateurs(o.indicateur)}</select></label>
+      <select data-opt="indicateur">${optionsIndicateurs(o.indicateur, ['famille'])}</select></label>
     <div class="bascule" role="group" aria-label="Ordre" data-opt="ordre">
       <button type="button" data-valeur="haut" aria-pressed="${o.ordre === 'haut'}">${LIB_ORDRE[o.indicateur][0]}</button>
       <button type="button" data-valeur="bas" aria-pressed="${o.ordre === 'bas'}">${LIB_ORDRE[o.indicateur][1]}</button>
@@ -109,7 +116,7 @@ export function renduClassements(): string {
     </div>
     ${peutFragile ? `<label class="case"><input type="checkbox" data-opt="sansFragiles" ${o.sansFragiles ? 'checked' : ''}> Exclure les estimations de loyer fragiles</label>` : ''}
   </div>
-  <p class="note">${ind.libelle()}.</p>
+  <p class="note">${ind.libelle()}.${o.indicateur.startsWith('i') && !o.taille ? ' Les très petites communes ont des valeurs instables (quelques emplois ou habitants suffisent à les déplacer) : choisissez une taille de commune pour comparer des communes comparables.' : ''}</p>
   ${top.length ? '' : '<p class="note">Aucune commune ne correspond à ces critères.</p>'}
   <ol class="classement">
     ${top.map((l, k) => `<li><button type="button" data-i="${l.i}">

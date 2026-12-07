@@ -1,6 +1,6 @@
 // Fiche commune : toutes les valeurs, la cascade du budget et le badge de fragilité.
 // Sans état global : la même fonction sert au tiroir de la carte et aux pages communes statiques.
-import { calcCommune, capaciteAchat, libelleMenage, type Detail, type Params } from './calc';
+import { calcCommune, capaciteAchat, libelleMenage, type Detail, type Params, type Trajet } from './calc';
 import type { Communes, Departement, DetailCommune, LoyerDetail, Meta, SerieDvf } from './data';
 import { esc, HORS_DVF, raisonHorsDvf, cheminCommune, racine } from './commun';
 import { euros, eurosSigne, eurM2, eurL, entier, pct, INDISPO } from './format';
@@ -21,6 +21,11 @@ export interface ContexteFiche {
   chezMoi: { code: string; nom: string } | null;
   /** Centiles précalculés (île des pages communes, où une seule commune est chargée) ; sinon calculés sur les colonnes. */
   centiles?: Partial<Record<ColonneRang, number>>;
+  /** Lieu de travail et trajet en voiture de chaque commune vers lui (carte seulement). */
+  travail?: { code: string; nom: string } | null;
+  trajet?: (i: number) => Trajet | null | undefined;
+  /** Durée maximale des trajets calculés (minutes). */
+  limiteTrajet?: number;
 }
 
 const SENS_RANG: Partial<Record<ColonneRang, [string, string]>> = {
@@ -110,7 +115,7 @@ export function cascade(d: Detail, p: Params, o: OptionsCascade): string {
   };
   if (p.impot) retire('Impôt sur le revenu', `estimé, ${libelleMenage(p)}`, d.impot);
   retire('Loyer', d.loyerM2 != null ? `${p.surface} m² × ${nf1.format(d.loyerM2)} €` : 'estimation absente', d.loyer);
-  retire('Carburant', p.km ? `${entier(p.km)} km, ${d.carbuLibelle}` : 'pas de voiture', d.carbu);
+  retire('Carburant', d.trajet === null ? `trajet non calculé (lieu de travail trop loin)` : d.kmMois ? `${entier(d.kmMois)} km${d.kmTrajets ? ` dont ${entier(d.kmTrajets)} de trajets` : ''}, ${d.carbuLibelle}` : 'pas de voiture', d.carbu);
   retire('Dépenses courantes', d.panierCoef != null ? `zone ${d.panierCoef >= 1 ? '+' : ''}${nf1.format((d.panierCoef - 1) * 100)} %${d.uc !== 1 ? `, × ${nf1.format(d.uc)} UC` : ''}` : '', d.panier);
   etapes.push({ lib: 'Reste à vivre', de: 0, a: d.rav, val: d.rav, type: 'rav' });
 
@@ -163,7 +168,7 @@ function fragiliteTexte(meta: Meta, l: LoyerDetail | null | undefined, bits: num
 function preparer(i: number, det: DetailCommune | null, ctx: ContexteFiche) {
   const { c, meta, params: p } = ctx;
   const dep = ctx.dep(c.dep[i]);
-  const d = calcCommune(i, c, dep, meta, p);
+  const d = calcCommune(i, c, dep, meta, p, ctx.trajet?.(i));
   const ecart = d.rav == null || ctx.reference.rav == null ? null : d.rav - ctx.reference.rav;
   const couleur = toHex(couleurEcart(ecart));
   const estChezMoi = ctx.chezMoi?.code === c.code[i];
@@ -173,7 +178,7 @@ function preparer(i: number, det: DetailCommune | null, ctx: ContexteFiche) {
 
 /** Phrase de synthèse, alerte de fragilité et cascade du budget. */
 export function syntheseFiche(i: number, det: DetailCommune | null, ctx: ContexteFiche, { largeur = 340, ecart: avecEcart = true }: { largeur?: number; ecart?: boolean } = {}): string {
-  const { c, meta, d, ecart, couleur, estChezMoi, refLib } = preparer(i, det, ctx);
+  const { c, meta, p, d, ecart, couleur, estChezMoi, refLib } = preparer(i, det, ctx);
   const fa = d.indicateur === 'mai' ? c.fm[i] : d.indicateur === 'app12' ? c.fa12[i] : c.fa3[i];
   const lUse = det?.l?.[d.indicateur];
   const raisons = fragiliteTexte(meta, lUse, fa);
@@ -184,14 +189,20 @@ export function syntheseFiche(i: number, det: DetailCommune | null, ctx: Context
        <p>Loyer ${LIB_LOYER[d.indicateur].toLowerCase()} : ${raisons.join(' ; ')}.</p></div>` : '';
 
   const phrase = d.rav == null
-    ? `<p class="phrase">Reste à vivre non calculable : ${d.manque.map((m) => (m === 'loyer' ? 'estimation de loyer' : m === 'carburant' ? 'prix du carburant' : 'niveau de prix')).join(', ')} indisponible.</p>`
+    ? `<p class="phrase">Reste à vivre non calculable : ${d.manque.map((m) => (m === 'loyer' ? 'estimation de loyer' : m === 'carburant' ? 'prix du carburant' : m === 'trajet' ? 'temps de trajet (lieu de travail trop loin)' : m === 'salaire' ? 'salaire' : 'niveau de prix')).join(', ')} indisponible.</p>`
     : `<p class="phrase">Il vous resterait <strong>${euros(d.rav)}</strong> par mois.</p>
        ${!avecEcart ? '' : `<p class="ecart"><span class="pastille" style="background:${couleur}"></span>${estChezMoi ? 'C’est votre « chez moi » : la référence de la carte.' : ecart == null ? 'Écart non calculable' : `${eurosSigne(ecart)} par mois par rapport à ${refLib === 'chez moi' ? `chez moi (${esc(ctx.chezMoi!.nom)})` : 'la commune du Français médian'}`}</p>`}`;
 
+  // Lieu de travail (carte) : trajet en voiture depuis cette commune.
+  const tr = ctx.travail && d.trajet !== undefined
+    ? `<p class="trajet-fiche">${d.trajet === null ? `Lieu de travail (${esc(ctx.travail.nom)}) à plus de ${ctx.limiteTrajet ?? 60} minutes en voiture : trajet non calculé.`
+      : d.trajet.min < 1 && d.trajet.km < 1 ? `Vous travaillez dans la commune (${esc(ctx.travail.nom)}) : pas de trajet compté.`
+      : `Trajet vers ${esc(ctx.travail.nom)} : <strong>${entier(d.trajet.min)} min</strong> en voiture sans embouteillages, ${entier(d.trajet.km)} km. Aller-retour ${entier(p.jours)} jour${p.jours > 1 ? 's' : ''} par mois : ${entier(d.kmTrajets)} km${d.carbuPrix != null ? `, soit ${euros((d.kmTrajets * p.conso * d.carbuPrix) / 100)} de carburant` : ''}.`}</p>` : '';
 
   return `
   ${phrase}
   ${badge}
+  ${tr}
   <figure class="bloc">
     <figcaption>Votre budget mensuel ici</figcaption>
     ${cascade(d, ctx.params, { largeur, couleurRav: couleur, ref: estChezMoi || !avecEcart ? null : { rav: ctx.reference.rav, libelle: refLib === 'chez moi' ? 'chez moi' : 'référence' } })}
@@ -461,7 +472,7 @@ function blocCadre(i: number, det: DetailCommune | null, ctx: ContexteFiche, h: 
 }
 
 /** Contenu HTML de la fiche d'une commune dans le tiroir de la carte. */
-export function renduFiche(i: number, det: DetailCommune | null, ctx: ContexteFiche): string {
+export function renduFiche(i: number, det: DetailCommune | null, ctx: ContexteFiche, extras: [id: string, lib: string, html: string][] = []): string {
   const { c, dep, estChezMoi } = preparer(i, det, ctx);
   return `
   <header class="fiche-tete">
@@ -474,7 +485,7 @@ export function renduFiche(i: number, det: DetailCommune | null, ctx: ContexteFi
     <button type="button" class="bouton" data-action="comparer">Comparer avec…</button>
   </div>
 
-  <div class="onglets" role="tablist" aria-label="Thèmes de la fiche">${THEMES.map(([id, lib]) => `<button type="button" role="tab" id="onglet-${id}" data-theme="${id}" aria-controls="theme-${id}">${lib}</button>`).join('')}</div>
-  ${sectionsFiche(i, det, ctx)}
+  <div class="onglets" role="tablist" aria-label="Thèmes de la fiche">${[...THEMES, ...extras].map(([id, lib]) => `<button type="button" role="tab" id="onglet-${id}" data-theme="${id}" aria-controls="theme-${id}">${lib}</button>`).join('')}</div>
+  ${sectionsFiche(i, det, ctx)}${extras.map(([id, , html]) => `<div class="theme" id="theme-${id}" data-theme="${id}">${html}</div>`).join('')}
   <p class="note code">Code Insee ${c.code[i]} · <a href="${racine()}${cheminCommune(c.nom[i], c.code[i])}">page de la commune</a></p>`;
 }
