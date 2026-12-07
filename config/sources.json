@@ -220,6 +220,14 @@
     "producteur": "SNCF Voyageurs",
     "page": "https://www.data.gouv.fr/datasets/6853c089b3ed5781f6adfdf7/",
     "url": "https://eu.ftp.opendatasoft.com/sncf/plandata/Export_OpenData_SNCF_GTFS_NewTripId.zip",
-    "definition": "Gare française desservie par au moins un train (TER, Intercités, TGV, tram-train) un mardi type ; trains comptés une fois par gare, dans les deux sens. Le RER, le Transilien et les Chemins de fer de la Corse ne figurent pas dans ces horaires."
+    "definition": "Gare desservie par au moins un train (TER, Intercités, TGV, RER, Transilien, tram-train) un mardi type ; trains comptés une fois par gare, dans les deux sens. Le RER, le Transilien et les tram-trains d'Île-de-France viennent des horaires d'Île-de-France Mobilités, les autres trains des horaires SNCF ; une gare présente dans les deux jeux (à moins de 400 m) n'est comptée qu'une fois, avec les trains des deux. Les Chemins de fer de la Corse ne figurent dans aucun de ces horaires."
+  },
+  "gares_idf": {
+    "titre": "Offre horaires des transports en commun d'Île-de-France (GTFS)",
+    "producteur": "Île-de-France Mobilités",
+    "page": "https://data.iledefrance-mobilites.fr/explore/dataset/offre-horaires-tc-gtfs-idfm/",
+    "url": "https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip",
+    "lignes": "RER, Transilien et tram-trains circulant entièrement sur le réseau ferré (T11, T14) ; métro, tramway, bus, TER (déjà dans les horaires SNCF) et tram-trains en partie sur voirie (T4, T12, T13), dont les arrêts urbains ne sont pas des gares, écartés",
+    "tram_trains": ["T11", "T14"]
   }
 }

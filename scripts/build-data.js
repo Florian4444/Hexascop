@@ -19,7 +19,7 @@ import { loadFilosofi, loadCarburants, loadRei, loadSalaires } from './steps/aut
 import { buildGeo } from './steps/geo.js';
 import { loadApl, loadBpe, loadFibre, EQUIPEMENTS } from './steps/services.js';
 import { loadCatnat, loadRadon, loadChaleur } from './steps/risques.js';
-import { loadGares } from './steps/mobilite.js';
+import { loadGares, loadGaresIdf, fusionnerGares } from './steps/mobilite.js';
 import { ecrireTrajets } from './steps/trajets.js';
 import { indexPoints } from './lib/proximite.js';
 
@@ -66,7 +66,11 @@ async function main() {
   const catnat = await loadCatnat(sources.catnat, normaliser);
   const radon = await loadRadon(sources.radon, normaliser);
   const chaleur = await loadChaleur(sources.chaleur, normaliser);
-  const gares = await loadGares(sources.gares);
+  const garesSncf = await loadGares(sources.gares);
+  // RER, Transilien et tram-trains franciliens : absents des horaires SNCF, ajoutés d'après les horaires d'IDFM.
+  const garesIdf = await loadGaresIdf(sources.gares_idf, garesSncf.jour);
+  const gares = { ...garesSncf, ...fusionnerGares(garesSncf.gares, garesIdf.gares) };
+  log(`Gares : ${gares.gares.length} après fusion (${gares.fusions.length} gares à la fois SNCF et IDFM, comptées une fois)`);
   // Zonages du logement : les listes nomment Paris, Lyon et Marseille, appliquées ensuite à leurs arrondissements.
   const NOMS_PLM = { '75056': 'Paris', '69123': 'Lyon', '13055': 'Marseille' };
   const zabc = await loadZonageAbc(sources.zonage_abc);
@@ -143,8 +147,8 @@ async function main() {
   // Distances à vol d'oiseau depuis le point intérieur de la commune : équipement le plus proche, gare desservie.
   const idxEquip = bpe.points.map((pts) => indexPoints(pts, { maxKm: 200 }));
   const idxGares = indexPoints(gares.gares, { maxKm: 150 });
-  // Réseaux absents des horaires SNCF : RER et Transilien (Île-de-France), Chemins de fer de la Corse ; pas de train outre-mer.
-  const horsGtfs = (dep) => ['75', '77', '78', '91', '92', '93', '94', '95', '2A', '2B'].includes(dep) || dep.startsWith('97');
+  // Réseaux absents des horaires publiés : Chemins de fer de la Corse ; pas de train outre-mer.
+  const horsGtfs = (dep) => ['2A', '2B'].includes(dep) || dep.startsWith('97');
   for (const c of communes) {
     const [lon, lat] = c.centre ?? [null, null];
     c.equipDist = c.equip.map((n, k) => {
@@ -153,7 +157,7 @@ async function main() {
       return p ? round(p.km, 1) : null;
     });
     const g = lon == null || horsGtfs(c.dep) ? null : idxGares.plusProche(lon, lat);
-    c.gare = g ? { nom: g.point.nom, km: round(g.km, 1), trains: g.point.trains } : null;
+    c.gare = g ? { nom: g.point.nom, km: round(g.km, 1), trains: g.point.trains, idf: g.point.idf } : null;
   }
 
   // 5. Fichiers de sortie
@@ -282,7 +286,7 @@ async function main() {
       eq: c.equip.flatMap((n, k) => [n, c.equipDist[k]]),
       cn: c.catnat,
       ch: c.chaleur,
-      ga: c.gare ? [c.gare.nom, c.gare.km, c.gare.trains] : null,
+      ga: c.gare ? [c.gare.nom, c.gare.km, c.gare.trains, c.gare.idf ? 1 : 0] : null,
     };
   }
   for (const [dep, d] of byDep) await writeJSON(`detail/${dep}.json`, d);
@@ -345,7 +349,10 @@ async function main() {
       catnat: { ...pick(sources.catnat, ['titre', 'producteur', 'page', 'definition']), premier: catnat.premier, dernier: catnat.dernier },
       radon: pick(sources.radon, ['titre', 'producteur', 'page', 'definition']),
       chaleur: pick(sources.chaleur, ['titre', 'producteur', 'page', 'definition']),
-      gares: { ...pick(sources.gares, ['titre', 'producteur', 'page', 'definition']), jour: gares.jour, debut: gares.debut, fin: gares.fin },
+      gares: {
+        ...pick(sources.gares, ['titre', 'producteur', 'page', 'definition']), jour: gares.jour, debut: gares.debut, fin: gares.fin,
+        idf: { ...pick(sources.gares_idf, ['titre', 'producteur', 'page', 'lignes']), jour: garesIdf.jour, debut: garesIdf.debut, fin: garesIdf.fin, gares: garesIdf.gares.length, doublons: gares.fusions.length },
+      },
       ...(trajets ? { trajets: {
         titre: 'Temps de trajet en voiture entre communes', producteur: 'Calcul Hexascop avec OSRM (Open Source Routing Machine) sur le réseau routier OpenStreetMap',
         page: 'https://www.openstreetmap.org/copyright', licence: '© les contributeurs d’OpenStreetMap, licence ODbL', ...trajets,

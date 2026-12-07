@@ -35,6 +35,8 @@ if (!(meta.sources?.apl?.annee >= 2020)) err('meta.json : millésime de l’APL 
 if (meta.sources?.bpe?.equipements?.length !== 9) err('meta.json : liste des équipements BPE inattendue');
 if (!/^\d{4}-\d{2}-\d{2}$/.test(meta.sources?.gares?.jour ?? '')) err('meta.json : jour de référence des horaires SNCF absent');
 else if (Date.parse(meta.sources.gares.fin) < Date.now()) avertissements.push(`horaires SNCF expirés (${meta.sources.gares.fin})`);
+if (!/^\d{4}-\d{2}-\d{2}$/.test(meta.sources?.gares?.idf?.jour ?? '')) err('meta.json : jour de référence des horaires IDFM (RER, Transilien) absent');
+else if (Date.parse(meta.sources.gares.idf.fin) < Date.now()) avertissements.push(`horaires IDFM expirés (${meta.sources.gares.idf.fin})`);
 // Taux des crédits à l'habitat (Banque de France) et règle du HCSF
 const cr = meta.credit;
 if (!cr || !dansPlage(cr.taux, 0.1, 15) || cr.taux == null) err(`meta.json : taux des crédits à l'habitat invalide (${cr?.taux})`);
@@ -99,9 +101,12 @@ if (nZt < 1000 || nZt > 2000) err(`communes : ${nZt} communes en zone tendue, en
 if (nEnc < 60 || nEnc > 150) err(`communes : ${nEnc} communes avec encadrement des loyers, entre 60 et 150 attendues`);
 // Couverture minimale : une chute brutale signale un fichier source modifié ou mal lu.
 const couverture = (k) => c[k].filter((v) => v != null).length / n;
-for (const [k, min] of [['la12', 0.98], ['la3', 0.98], ['lm', 0.98], ['pop', 0.98], ['rev', 0.8], ['pm', 0.35], ['zabc', 0.99], ['apl', 0.97], ['fib', 0.97], ['cat', 0.97], ['jtc', 0.97], ['rad', 0.97], ['gar', 0.85], ['tc', 0.97]]) {
+for (const [k, min] of [['la12', 0.98], ['la3', 0.98], ['lm', 0.98], ['pop', 0.98], ['rev', 0.8], ['pm', 0.35], ['zabc', 0.99], ['apl', 0.97], ['fib', 0.97], ['cat', 0.97], ['jtc', 0.97], ['rad', 0.97], ['gar', 0.97], ['tc', 0.97]]) {
   if (couverture(k) < min) err(`communes : couverture de ${k} à ${(couverture(k) * 100).toFixed(1)} %, minimum ${min * 100} %`);
 }
+// Île-de-France : gares du RER et du Transilien, d'après les horaires IDFM (toutes les communes en ont une à moins de 150 km).
+const sansGareIdf = c.dep.filter((d, i) => ['75', '77', '78', '91', '92', '93', '94', '95'].includes(d) && c.gar[i] == null).length;
+if (sansGareIdf) err(`communes : ${sansGareIdf} communes d'Île-de-France sans gare (horaires IDFM mal lus ?)`);
 
 // Temps de trajet (facultatifs : sans eux, le lieu de travail n'est pas proposé) : un fichier par lieu de travail,
 // pour presque toutes les communes, et la commune de travail présente dans son propre fichier à 0 minute.

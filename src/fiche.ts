@@ -399,12 +399,20 @@ const EQUIP: Record<string, [string, boolean]> = {
 };
 const RADON = ['', 'faible', 'faible, mais des facteurs géologiques peuvent faciliter sa remontée', 'significatif'];
 const jours = (v: number | null | undefined) => (v == null ? INDISPO : `${entier(v)} jour${v >= 2 ? 's' : ''}`);
-/** Gares hors des horaires SNCF publiés : Île-de-France (RER, Transilien), Corse, outre-mer. */
+/** Gares hors des horaires publiés (SNCF, et Île-de-France Mobilités pour le RER et le Transilien) : Corse, outre-mer. */
 export function raisonSansGare(dep: string): string | null {
   if (dep.startsWith('97')) return 'pas de réseau ferré SNCF outre-mer';
   if (dep === '2A' || dep === '2B') return 'les Chemins de fer de la Corse ne figurent pas dans les horaires SNCF publiés';
-  if (['75', '77', '78', '91', '92', '93', '94', '95'].includes(dep)) return 'le RER et le Transilien ne figurent pas dans les horaires SNCF publiés';
   return null;
+}
+
+const dateLongue = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+/** Sources des horaires citées sous la gare : SNCF, plus IDFM quand le RER, le Transilien ou un tram-train francilien la dessert. */
+function sourceHoraires(s: Record<string, any>, idf: boolean): string {
+  const sncf = `horaires SNCF${s.gares?.jour ? ` du mardi ${dateLongue(s.gares.jour)}` : ''}`;
+  const i = s.gares?.idf;
+  if (!idf || !i) return sncf;
+  return `${sncf} et horaires Île-de-France Mobilités (RER, Transilien, tram-trains)${i.jour ? ` du mardi ${dateLongue(i.jour)}` : ''}`;
 }
 
 /** Services du quotidien, risques et climat, mobilité. */
@@ -459,7 +467,7 @@ function blocCadre(i: number, det: DetailCommune | null, ctx: ContexteFiche, h: 
       ${ligne('Travail en transports en commun', '', `${pc(c.tc[i])}${trF ? ` <span class="sous-val">France : ${pc(trF[5])}</span>` : ''}`)}
       ${ligne('Travail à vélo ou à pied', '', `${tr?.[1] != null && tr?.[2] != null ? pc(tr[1] + tr[2]) : INDISPO}${trF?.[1] != null && trF?.[2] != null ? ` <span class="sous-val">France : ${pc(trF[1] + trF[2])}</span>` : ''}`)}
     </tbody></table>
-    <p class="note">Trains qui s’arrêtent en gare, dans les deux sens, horaires SNCF${s.gares?.jour ? ` du mardi ${new Date(s.gares.jour).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}.</p>
+    <p class="note">Trains qui s’arrêtent en gare, dans les deux sens, ${sourceHoraires(s, ga?.[3] === 1)}.</p>
   </section>`];
 }
 

@@ -254,8 +254,8 @@ export interface DetailCommune {
   cn?: [number, number, number, number, number | null] | null;
   /** Jours très chauds par an : référence 1976-2005, 2030, 2050, 2050 bas, 2050 haut, 2100. */
   ch?: (number | null)[] | null;
-  /** Gare desservie la plus proche : nom, distance (km), trains par jour un mardi type. */
-  ga?: [nom: string, km: number, trains: number] | null;
+  /** Gare desservie la plus proche : nom, distance (km), trains par jour un mardi type, 1 si desservie par le RER, le Transilien ou un tram-train francilien (horaires IDFM). */
+  ga?: [nom: string, km: number, trains: number, idf?: 0 | 1] | null;
 }
 const detailCache = new Map<string, Promise<Record<string, DetailCommune>>>();
 export function loadDetail(dep: string): Promise<Record<string, DetailCommune>> {

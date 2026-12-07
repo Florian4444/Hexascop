@@ -187,7 +187,7 @@ Object.assign(INDICATEURS, {
     'cat', (d) => d.cadre?.cat, 'arrêtés', 1, (v) => `${entier(v)} arrêté${v >= 2 ? 's' : ''}`),
   chaleur: cadre('chaleur', 'Risques et climat', 'Jours très chauds en 2050', () => 'Jours très chauds par an vers 2050 (au moins 35 °C dans l’Hexagone ; médiane des projections Météo-France)',
     'jtc', (d) => d.cadre?.jtc, 'jours', 1, (v) => `${entier(v)} jour${v >= 2 ? 's' : ''} par an`),
-  gare: cadre('gare', 'Mobilité', 'Distance à une gare', () => 'Distance à vol d’oiseau à la gare desservie par des trains SNCF la plus proche (km ; RER, Transilien et Corse non couverts)',
+  gare: cadre('gare', 'Mobilité', 'Distance à une gare', () => 'Distance à vol d’oiseau à la gare desservie la plus proche : trains SNCF, RER, Transilien (km ; Corse non couverte)',
     'gar', (d) => d.cadre?.gar, 'km', 1, (v) => `${nf1.format(v)} km`),
   transports: cadre('transports', 'Mobilité', 'Transports en commun', () => `Part des actifs allant travailler en transports en commun (recensement ${etat.meta?.sources.recensement?.annee ?? ''}, %)`,
     'tc', (d) => d.recensement?.transports?.[5], '%', 1, (v) => `${nf1.format(v)} %`),
