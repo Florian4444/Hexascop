@@ -4,14 +4,14 @@ import { eurosSigne, entier } from './format';
 import { etat, esc, assurerColonnes, type IndicateurId } from './etat';
 import { INDICATEURS, bornesIndicateur, anneesDvf, rangAnnee, optionsIndicateurs, type Indicateur } from './indicateurs';
 import { $ } from './dom';
-import { carte, choisirNiveau } from './vue-carte';
+import { carte, choisirNiveau, irisDisponible } from './vue-carte';
 import { majValeurs } from './maj';
 import { synchroniserUrl } from './adresse';
 
-const NOMS_NIVEAU = { region: 'région', departement: 'département', epci: 'intercommunalité', commune: 'commune' } as const;
+const NOMS_NIVEAU = { region: 'région', departement: 'département', epci: 'intercommunalité', hexagone: 'hexagone', commune: 'commune', iris: 'quartier IRIS' } as const;
 /** Choix du niveau de la carte. */
 const choixNiveau = () => `<label class="niveau-choix">Carte par <select id="niveau">
-  ${([['auto', 'département, puis commune au zoom'], ['region', 'région'], ['departement', 'département'], ['epci', 'intercommunalité']] as const)
+  ${([['auto', 'département, puis commune au zoom'], ['region', 'région'], ['departement', 'département'], ['epci', 'intercommunalité'], ['hexagone', 'hexagones de même surface']] as const)
     .map(([v, l]) => `<option value="${v}" ${etat.niveau === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
 import { effectifs, classeChoisie, choisirClasse, filtreActif, nbRetenues, filtres, bornesBiv, croisement } from './filtres';
 import { majEstompe, majFiltres } from './maj';
@@ -91,6 +91,16 @@ async function choisirAnnee(a: number | null, focus = true) {
   if (focus) document.querySelector<HTMLElement>(`#legende [data-annee="${a ?? ''}"]`)?.focus();
 }
 /** Arrête le défilement des années. */
+/** Précisions de légende des indicateurs du cadre de vie (sans valeur = gris). */
+const NOTES_VIE: Partial<Record<string, string>> = {
+  particules: 'Pollution de fond modélisée, hors abords des grands axes ; Hexagone seulement.',
+  dioxyde: 'Pollution de fond modélisée, hors abords des grands axes ; Hexagone seulement.',
+  temperature: 'Hexagone seulement.', gel: 'Hexagone seulement.',
+  cambriolages: 'Gris : peu de faits enregistrés, non diffusés (secret statistique).',
+  violences: 'Gris : peu de faits enregistrés, non diffusés (secret statistique).',
+  dpe: 'Gris : moins de 30 diagnostics. Seuls les logements diagnostiqués (vente, location) sont comptés.',
+  prixeau: 'Eau potable seule ; l’assainissement figure dans la fiche.',
+};
 export function arreterLecture() {
   if (!lecture) return;
   clearInterval(lecture);
@@ -172,7 +182,7 @@ export function majLegende() {
       <div class="graduations seq">${b.map((v) => `<span>${court(v)}</span>`).join('')}</div>
       <div class="poles"><span>Moins de ${court(b[0])}${ind.unite === '€' ? '€' : ` ${b[0] < 2 && /^[a-zéèû]+s$/.test(ind.unite) ? ind.unite.slice(0, -1) : ind.unite}`}</span><span>${court(b[b.length - 1])}${ind.unite === '€' ? '€' : ''} et plus</span></div>
       <div class="leg-detail">${choixCroiser()}${choixNiveau()}</div>
-      <p class="pied leg-detail"><span class="indispo"></span>${etat.indicateur === 'trajet' ? `${etat.travail ? `À plus de ${etat.trajets?.limite ?? 60} min ou donnée indisponible · seuils fixes : zones de 15, 30 et 45 minutes · temps sans embouteillages` : 'Choisissez votre lieu de travail dans les réglages'}` : `Donnée indisponible · classes par septiles des communes`}${rangAnnee() >= 0 ? `, mêmes seuils pour toutes les années (${anneesDvf()[0]}-${anneesDvf()[anneesDvf().length - 1]}) ; une année comptant moins de ${etat.meta.sources.achat.min_ventes ?? 10} ventes n’a pas de valeur ; prix de chaque année, sans correction de l’inflation` : ''} · vue par ${niveau}${moyenne}${etat.indicateur === 'salaire' ? '<br>Commune non publiée (secret statistique) : moyenne de son intercommunalité.' : ''}${ind.dvf ? '<br>Alsace-Moselle et Mayotte : non couvertes par les ventes DVF.' : ''}</p>
+      <p class="pied leg-detail"><span class="indispo"></span>${etat.indicateur === 'trajet' ? `${etat.travail ? `À plus de ${etat.trajets?.limite ?? 60} min ou donnée indisponible · seuils fixes : zones de 15, 30 et 45 minutes · temps sans embouteillages` : 'Choisissez votre lieu de travail dans les réglages'}` : `Donnée indisponible · classes par septiles des communes`}${rangAnnee() >= 0 ? `, mêmes seuils pour toutes les années (${anneesDvf()[0]}-${anneesDvf()[anneesDvf().length - 1]}) ; une année comptant moins de ${etat.meta.sources.achat.min_ventes ?? 10} ventes n’a pas de valeur ; prix de chaque année, sans correction de l’inflation` : ''} · vue par ${niveau}${moyenne}${etat.indicateur === 'salaire' ? '<br>Commune non publiée (secret statistique) : moyenne de son intercommunalité.' : ''}${ind.dvf ? '<br>Alsace-Moselle et Mayotte : non couvertes par les ventes DVF.' : ''}${NOTES_VIE[etat.indicateur] ? `<br>${NOTES_VIE[etat.indicateur]}` : ''}${irisDisponible() ? `<br>Zoomez sur une ville d’au moins ${entier(etat.meta.sources.iris.seuil)} habitants : valeurs par quartier (IRIS${etat.indicateur === 'revenu' ? `, Filosofi ${etat.meta.sources.iris.filosofi}` : `, recensement ${etat.meta.sources.iris.recensement}`}).` : ''}</p>
       ${selection(libelles)}
       ${boutonLegende()}`;
     return;

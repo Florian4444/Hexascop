@@ -11,6 +11,7 @@ export const GROUPES = {
   epci: ['ep'], // intercommunalité de rattachement : carte par intercommunalité
   series: ['sva', 'svm'], // prix médians DVF par année : curseur temporel
   typologie: ['typ'], // famille de communes : carte, fiche
+  vie: ['pf', 'no2', 'tmo', 'gel', 'eau', 'pxe', 'cam', 'vio', 'dpe', 'con', 'cre', 'irv'], // cadre de vie (3.9) : indicateurs, fiche
 };
 
 /** Sépare l'objet communes complet en fichier principal + un fichier par groupe. */

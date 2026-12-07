@@ -43,6 +43,9 @@ main .ecart { margin: 2px 0 0; color: var(--encre-2); font-size: 14px; }
 .sim-champs label.case { display: flex; align-items: center; gap: 8px; align-self: end; padding-bottom: 8px; }
 .sim-champs label.case input { width: auto; }
 .sim-champs label[hidden] { display: none; }
+/* Place réservée aux champs avant leur création par le script (évite un décalage de la page). */
+.sim-champs[data-attente] { min-height: 196px; }
+@media (max-width: 560px) { .sim-champs[data-attente] { min-height: 372px; } }
 .sim-hypotheses { margin: 10px 0 0; font-size: 13px; color: var(--encre-3); }
 
 /* Tableaux de communes et de départements */

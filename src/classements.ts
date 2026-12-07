@@ -49,6 +49,18 @@ const LIB_ORDRE: Record<IndicateurId, [string, string]> = {
   iclimat: ['Les plus exposées', 'Les moins exposées'],
   famille: ['', ''],
   trajet: ['Trajets les plus longs', 'Trajets les plus courts'],
+  particules: ['Air le plus chargé en particules fines', 'Air le moins chargé en particules fines'],
+  dioxyde: ['Le plus de dioxyde d’azote', 'Le moins de dioxyde d’azote'],
+  eau: ['Eau la plus conforme', 'Eau la moins conforme'],
+  temperature: ['Les plus chaudes', 'Les plus fraîches'],
+  gel: ['Le plus de jours de gel', 'Le moins de jours de gel'],
+  prixeau: ['Eau potable la plus chère', 'Eau potable la moins chère'],
+  cambriolages: ['Le plus de cambriolages', 'Le moins de cambriolages'],
+  violences: ['Le plus de violences physiques', 'Le moins de violences physiques'],
+  dpe: ['Le plus de DPE en F ou G', 'Le moins de DPE en F ou G'],
+  construction: ['Où l’on construit le plus', 'Où l’on construit le moins'],
+  creations: ['Le plus de créations d’entreprises', 'Le moins de créations d’entreprises'],
+  bornes: ['Les plus éloignées d’une borne', 'Les plus proches d’une borne'],
 };
 
 interface LigneClassement { i: number; v: number; f: number }

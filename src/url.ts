@@ -19,7 +19,7 @@ export interface EtatUrl {
   /** Critères de « Trouver ma commune » (texte compact, lu par filtres.ts). */
   filtre: string | null;
   /** Niveau imposé de la carte. */
-  niveau: 'auto' | 'region' | 'departement' | 'epci';
+  niveau: 'auto' | 'region' | 'departement' | 'epci' | 'hexagone';
   /** Année du curseur temporel (prix d'achat au m²). */
   annee: number | null;
   /** Indicateur croisé (carte bivariée). */
@@ -58,7 +58,7 @@ const CHAMPS: { [K in keyof Params]: Champ } = {
   impot: { cle: 'impot', ...choix({ true: 'oui', false: 'non' }), lire: (v) => (v === 'non' ? false : v === 'oui' ? true : undefined) },
 };
 const CLES_VUE = ['commune', 'comparer', 'classements', 'tableau', 'trouver', 'filtre', 'niveau', 'carte', 'annee', 'croiser', 'poids', 'travail'];
-const NIVEAUX = ['region', 'departement', 'epci'] as const;
+const NIVEAUX = ['region', 'departement', 'epci', 'hexagone'] as const;
 const CODE = /^[0-9AB]{5}$/;
 
 export function lireUrl(): EtatUrl {

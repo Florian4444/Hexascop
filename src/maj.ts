@@ -1,7 +1,7 @@
 // Mise à jour d'ensemble après un changement de réglage, d'indicateur ou de référence.
 import { assurerColonnes, colonnesPretes, detailDepartement, ecartRef, nomDep, etat, trajetsPrets } from './etat';
 import { chargerTrajets } from './travail';
-import { carte, depFeatures, communeFeatures, calculerRavs, calculerReference, encodage, majUnites, ravs, majAgregats } from './vue-carte';
+import { carte, depFeatures, communeFeatures, calculerRavs, calculerReference, encodage, majUnites, ravs, majAgregats, majIris } from './vue-carte';
 import { majLegende } from './legende';
 import { majResume, majChampTravail } from './reglages';
 import { rafraichirTiroir } from './tiroir';
@@ -38,6 +38,7 @@ export function majValeurs() {
   }
   majUnites(communeFeatures);
   majAgregats();
+  majIris();
   carte.refresh();
   majLegende();
   majResume();
@@ -67,6 +68,7 @@ export function majEstompe() {
     if (u && i != null) u.estompe = actif && estompee(i);
   }
   majAgregats();
+  majIris();
   carte.refresh();
   majLegende();
 }

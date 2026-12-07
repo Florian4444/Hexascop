@@ -221,5 +221,110 @@
     "page": "https://www.data.gouv.fr/datasets/6853c089b3ed5781f6adfdf7/",
     "url": "https://eu.ftp.opendatasoft.com/sncf/plandata/Export_OpenData_SNCF_GTFS_NewTripId.zip",
     "definition": "Gare française desservie par au moins un train (TER, Intercités, TGV, tram-train) un mardi type ; trains comptés une fois par gare, dans les deux sens. Le RER, le Transilien et les Chemins de fer de la Corse ne figurent pas dans ces horaires."
+  },
+  "air": {
+    "titre": "Concentration de polluants dans l'air (moyennes annuelles par commune)",
+    "producteur": "Ineris (mesures des stations et modèle CHIMERE), indicateurs territoriaux Ecolab",
+    "dataset_id": "6af2797dd30fe9ddb6cbd68c",
+    "page": "https://www.data.gouv.fr/datasets/6af2797dd30fe9ddb6cbd68c/",
+    "definition": "Concentration moyenne annuelle de fond, en µg/m³, dans l'Hexagone. Pollution de fond : ne décrit pas les pics près des grands axes routiers ou des sites industriels. Valeurs guides de l'OMS (2021) : 5 µg/m³ pour les particules fines PM2,5, 10 µg/m³ pour le dioxyde d'azote ; valeurs limites européennes pour 2030 : 10 et 20 µg/m³."
+  },
+  "temperature": {
+    "titre": "Température moyenne (projections climatiques)",
+    "producteur": "Météo-France, Climadiag Commune (indicateurs territoriaux Ecolab)",
+    "dataset_id": "6afcb1da4685974d3ec75ebf",
+    "page": "https://www.data.gouv.fr/datasets/6afcb1da4685974d3ec75ebf/",
+    "definition": "Moyenne des températures moyennes des quatre saisons. Référence : climat 1976-2005 ; horizon 2050 de la trajectoire de réchauffement de référence pour l'adaptation (TRACC), médiane des projections."
+  },
+  "gel": {
+    "titre": "Nombre annuel de jours de gel (projections climatiques)",
+    "producteur": "Météo-France, Climadiag Commune (indicateurs territoriaux Ecolab)",
+    "dataset_id": "6afcb1df7caa33541016d2c6",
+    "page": "https://www.data.gouv.fr/datasets/6afcb1df7caa33541016d2c6/",
+    "definition": "Jours où la température minimale est négative. Référence 1976-2005 et horizon 2050 (TRACC), médiane des projections."
+  },
+  "eau_micro": {
+    "titre": "Taux de conformité de l'eau distribuée : microbiologie",
+    "producteur": "Contrôle sanitaire des agences régionales de santé, SISPEA (indicateurs territoriaux Ecolab)",
+    "dataset_id": "6adf5d8e23b1fd3bbb224498",
+    "page": "https://www.data.gouv.fr/datasets/6adf5d8e23b1fd3bbb224498/",
+    "definition": "Part des prélèvements du contrôle sanitaire conformes aux limites de qualité microbiologiques (bactéries)."
+  },
+  "eau_pc": {
+    "titre": "Taux de conformité de l'eau distribuée : paramètres physico-chimiques",
+    "producteur": "Contrôle sanitaire des agences régionales de santé, SISPEA (indicateurs territoriaux Ecolab)",
+    "dataset_id": "6adf5d92ee657e6ae6141adb",
+    "page": "https://www.data.gouv.fr/datasets/6adf5d92ee657e6ae6141adb/",
+    "definition": "Part des prélèvements du contrôle sanitaire conformes aux limites de qualité physico-chimiques (nitrates, pesticides et leurs métabolites, métaux…)."
+  },
+  "prix_eau": {
+    "titre": "Prix des services d'eau potable et d'assainissement collectif (SISPEA)",
+    "producteur": "Observatoire des services publics d'eau et d'assainissement, Office français de la biodiversité",
+    "base": "https://www.services.eaufrance.fr",
+    "page": "https://www.services.eaufrance.fr/pro/telechargement",
+    "definition": "Prix TTC au m³ pour une consommation annuelle de référence de 120 m³, abonnement compris, au 1er janvier de l'année suivant l'exercice : eau potable (indicateur D102.0) et assainissement collectif (D204.0). Données déclarées par les services ; toutes les communes ne sont pas couvertes."
+  },
+  "delinquance": {
+    "titre": "Base statistique communale de la délinquance enregistrée par la police et la gendarmerie nationales",
+    "producteur": "Service statistique ministériel de la sécurité intérieure (SSMSI)",
+    "dataset_id": "621df2954fa5a3b5a023e23c",
+    "page": "https://www.data.gouv.fr/datasets/621df2954fa5a3b5a023e23c/",
+    "definition": "Crimes et délits enregistrés par la police et la gendarmerie selon le lieu de commission, pour 1 000 habitants (pour 1 000 logements pour les cambriolages). Ne compte que les faits portés à la connaissance des forces de sécurité. Les communes où moins de 5 faits ont été enregistrés au cours d'une des trois dernières années ne sont pas diffusées (secret statistique)."
+  },
+  "dpe": {
+    "titre": "DPE des logements existants (depuis juillet 2021)",
+    "producteur": "ADEME, observatoire des diagnostics de performance énergétique",
+    "api": "https://data.ademe.fr/data-fair/api/v1/datasets/dpe03existant",
+    "page": "https://data.ademe.fr/datasets/dpe03existant",
+    "definition": "Diagnostics de performance énergétique réalisés depuis juillet 2021 (vente, location, rénovation). Ils ne portent que sur les logements diagnostiqués, pas sur tout le parc. Classes F et G : logements dits « passoires thermiques »."
+  },
+  "construction": {
+    "titre": "Nombre de nouveaux logements créés (logements commencés)",
+    "producteur": "SDES, base Sitadel (indicateurs territoriaux Ecolab)",
+    "dataset_id": "6866974ef2e4728055099083",
+    "page": "https://www.data.gouv.fr/datasets/6866974ef2e4728055099083/",
+    "definition": "Logements dont le chantier a commencé (déclaration d'ouverture de chantier reçue), individuels, collectifs et en résidence."
+  },
+  "creations": {
+    "titre": "Créations d'entreprises par commune (SIDE)",
+    "producteur": "Insee, système d'information sur la démographie des entreprises",
+    "url": "https://www.insee.fr/fr/statistiques/fichier/8557644/DS_SIDE_CREA_ENT_COM_2024_CSV_FR.zip",
+    "page": "https://www.insee.fr/fr/statistiques/8557644",
+    "definition": "Unités légales créées dans l'année (sociétés et entrepreneurs individuels, dont micro-entrepreneurs), activités marchandes non agricoles, selon la commune du siège."
+  },
+  "irve": {
+    "titre": "Base nationale consolidée des points de recharge pour véhicules électriques (IRVE)",
+    "producteur": "Point d'accès national transport.data.gouv.fr, d'après les aménageurs",
+    "dataset_id": "685965d0ab901919e14a4a1b",
+    "motif": "^Base nationale consolidée IRVE - données statiques$",
+    "page": "https://www.data.gouv.fr/datasets/685965d0ab901919e14a4a1b/",
+    "definition": "Points de charge ouverts au public déclarés par les aménageurs (doublons retirés). Distance à vol d'oiseau depuis le point intérieur de la commune jusqu'à la station la plus proche."
+  },
+  "iris_contours": {
+    "titre": "Contours… IRIS®",
+    "producteur": "IGN et Insee",
+    "page": "https://www.data.gouv.fr/datasets/55424b64c751df766fa7b26f",
+    "wfs": "https://data.geopf.fr/wfs/ows",
+    "couche": "STATISTICALUNITS.IRIS:contours_iris",
+    "definition": "Les IRIS (îlots regroupés pour l'information statistique) découpent les communes d'au moins 5 000 habitants en quartiers d'environ 2 000 habitants."
+  },
+  "iris_revenus": {
+    "titre": "Revenus, pauvreté et niveau de vie en 2021 (Iris)",
+    "producteur": "Insee, Filosofi",
+    "page": "https://www.insee.fr/fr/statistiques/8229323",
+    "url": "https://www.insee.fr/fr/statistiques/fichier/8229323/BASE_TD_FILO_IRIS_2021_DISP_CSV.zip",
+    "definition": "Niveau de vie médian : revenu disponible par unité de consommation, la moitié des habitants de l'IRIS vivant au-dessus, l'autre en dessous. Non diffusé pour les IRIS trop peu peuplés."
+  },
+  "iris_logement": {
+    "titre": "Logement en 2022 (bases infracommunales, IRIS)",
+    "producteur": "Insee, recensement de la population",
+    "page": "https://www.insee.fr/fr/statistiques/8647012",
+    "url": "https://www.insee.fr/fr/statistiques/fichier/8647012/base-ic-logement-2022_csv.zip"
+  },
+  "iris_activite": {
+    "titre": "Activité des résidents en 2022 (bases infracommunales, IRIS)",
+    "producteur": "Insee, recensement de la population",
+    "page": "https://www.insee.fr/fr/statistiques/8647006",
+    "url": "https://www.insee.fr/fr/statistiques/fichier/8647006/base-ic-activite-residents-2022_csv.zip"
   }
 }

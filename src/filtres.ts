@@ -40,6 +40,12 @@ export const CRITERES: Critere[] = [
     options: [2, 5, 10, 20].map((v) => [v, `au plus ${v} par an`]) },
   { id: 'catnat', lib: 'Arrêtés de catastrophe naturelle', sens: 'max', valeur: col('cat'),
     options: [2, 5, 10].map((v) => [v, `au plus ${v}`]) },
+  { id: 'particules', lib: 'Particules fines PM2,5', sens: 'max', valeur: col('pf'),
+    options: [5, 7, 10].map((v) => [v, `au plus ${v} µg/m³`]) },
+  { id: 'eau', lib: 'Eau du robinet conforme (physico-chimie)', sens: 'min', valeur: col('eau'),
+    options: [95, 99, 100].map((v) => [v, `au moins ${v} % des prélèvements`]) },
+  { id: 'bornes', lib: 'Borne de recharge à moins de', sens: 'max', valeur: col('irv'),
+    options: [0, 2, 5, 10].map((v) => [v, v === 0 ? 'dans la commune' : `${v} km`]) },
 ];
 
 /** Critères choisis (seuil par critère), taille de commune, région et département. */
@@ -149,9 +155,10 @@ export const estompee = (i: number) => !retenues[i] || (classeChoisie != null &&
 
 /** Unité estompée (département, région, intercommunalité) : aucune commune retenue,
  *  ou classe de sa propre valeur différente de la classe choisie. */
-export function uniteEstompee(niveau: 'departement' | 'region' | 'epci', code: string, rav: number | null, v: number | null, v2: number | null = null): boolean {
-  const retenues = niveau === 'region' ? regionsRetenues : niveau === 'epci' ? epcisRetenus : depsRetenus;
-  if (filtreActif() && !retenues.has(code)) return true;
+export function uniteEstompee(niveau: 'departement' | 'region' | 'epci' | 'hexagone', code: string, rav: number | null, v: number | null, v2: number | null = null,
+  retenuesHex?: Set<string>): boolean {
+  const retenues = niveau === 'region' ? regionsRetenues : niveau === 'epci' ? epcisRetenus : niveau === 'hexagone' ? retenuesHex : depsRetenus;
+  if (filtreActif() && retenues && !retenues.has(code)) return true;
   if (classeChoisie == null) return false;
   return classeUnite(rav, v, v2) !== classeChoisie;
 }

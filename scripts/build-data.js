@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { ROOT, OUT, log, round, writeJSON, humanSize } from './lib/util.js';
+import { ROOT, OUT, log, warn, round, writeJSON, humanSize } from './lib/util.js';
 import { decouper } from './lib/groupes-communes.js';
 import { typologie } from './lib/typologie.js';
 import {
@@ -20,6 +20,8 @@ import { buildGeo } from './steps/geo.js';
 import { loadApl, loadBpe, loadFibre, EQUIPEMENTS } from './steps/services.js';
 import { loadCatnat, loadRadon, loadChaleur } from './steps/risques.js';
 import { loadGares } from './steps/mobilite.js';
+import { loadAir, loadClimat, loadEau, loadPrixEau, loadDelinquance, loadDpe, loadConstruction, loadCreations, loadIrve, DELITS } from './steps/cadre.js';
+import { buildIris } from './steps/iris.js';
 import { ecrireTrajets } from './steps/trajets.js';
 import { indexPoints } from './lib/proximite.js';
 
@@ -67,6 +69,17 @@ async function main() {
   const radon = await loadRadon(sources.radon, normaliser);
   const chaleur = await loadChaleur(sources.chaleur, normaliser);
   const gares = await loadGares(sources.gares);
+  // Cadre de vie (3.9). Le prix de l'eau passe par Python (fichiers .xls) : s'il échoue, la donnée reste indisponible.
+  const air = await loadAir(sources.air, normaliser);
+  const climat = await loadClimat(sources.temperature, sources.gel, normaliser);
+  const eau = await loadEau(sources.eau_micro, sources.eau_pc, normaliser);
+  let prixEau = null;
+  try { prixEau = await loadPrixEau(sources.prix_eau, normaliser); } catch (e) { warn(`prix de l'eau indisponible : ${e.message}`); }
+  const delits = await loadDelinquance(sources.delinquance, normaliser);
+  const dpe = await loadDpe(sources.dpe, [...new Set(units.map((u) => u.dep))].sort(), normaliser);
+  const construction = await loadConstruction(sources.construction, normaliser);
+  const creations = await loadCreations(sources.creations, normaliser);
+  const irve = await loadIrve(sources.irve, normaliser);
   // Zonages du logement : les listes nomment Paris, Lyon et Marseille, appliquées ensuite à leurs arrondissements.
   const NOMS_PLM = { '75056': 'Paris', '69123': 'Lyon', '13055': 'Marseille' };
   const zabc = await loadZonageAbc(sources.zonage_abc);
@@ -131,6 +144,16 @@ async function main() {
       equip: bpe.nombres.map((m) => m.get(code) ?? 0),
       catnat: chercher(catnat.communes) ?? (catnat.communes.size ? [0, 0, 0, 0, null] : null),
       radon: chercher(radon.communes), chaleur: chercher(chaleur.communes),
+      // Cadre de vie : valeurs de la commune, sinon de la commune nouvelle, sinon de la commune PLM entière (air, climat, eau…).
+      // Délinquance, créations, construction, DPE : les arrondissements de Paris, Lyon et Marseille ont leurs propres valeurs.
+      air: chercher(air.communes), temperature: chercher(climat.temperature), gel: chercher(climat.gel),
+      eau: chercher(eau.communes), prixEau: prixEau ? chercher(prixEau.communes) : null,
+      delits: delits.communes.get(code) ?? delits.communes.get(code26) ?? null,
+      dpe: dpe.communes.get(code) ?? dpe.communes.get(code26) ?? null,
+      logementsAn: construction.communes.get(code) ?? construction.communes.get(code26) ?? null,
+      creations: creations.communes.get(code) ?? creations.communes.get(code26) ?? null,
+      // Points de charge déclarés dans la commune (le code commune des arrondissements est souvent celui de la ville : non compté).
+      pdc: parent ? null : irve.communes.get(code) ?? irve.communes.get(code26) ?? 0,
     });
   }
 
@@ -143,6 +166,7 @@ async function main() {
   // Distances à vol d'oiseau depuis le point intérieur de la commune : équipement le plus proche, gare desservie.
   const idxEquip = bpe.points.map((pts) => indexPoints(pts, { maxKm: 200 }));
   const idxGares = indexPoints(gares.gares, { maxKm: 150 });
+  const idxBornes = indexPoints(irve.stations, { maxKm: 100 });
   // Réseaux absents des horaires SNCF : RER et Transilien (Île-de-France), Chemins de fer de la Corse ; pas de train outre-mer.
   const horsGtfs = (dep) => ['75', '77', '78', '91', '92', '93', '94', '95', '2A', '2B'].includes(dep) || dep.startsWith('97');
   for (const c of communes) {
@@ -154,6 +178,9 @@ async function main() {
     });
     const g = lon == null || horsGtfs(c.dep) ? null : idxGares.plusProche(lon, lat);
     c.gare = g ? { nom: g.point.nom, km: round(g.km, 1), trains: g.point.trains } : null;
+    // Borne de recharge : 0 si la commune déclare des points de charge, sinon station la plus proche.
+    const b = c.pdc > 0 || lon == null ? null : idxBornes.plusProche(lon, lat);
+    c.borneKm = c.pdc > 0 ? 0 : b ? round(b.km, 1) : null;
   }
 
   // 5. Fichiers de sortie
@@ -196,6 +223,12 @@ async function main() {
       zabc: `zonage A/B/C : indice dans ${JSON.stringify(sources.zonage_abc.zones)}`, zt: 'zone tendue (1) ou non (0)', enc: 'encadrement des loyers : 0 non, 1 toute la commune, 2 une partie',
       cs: 'code Insee = dep + suffixe sur 5 − longueur(dep) chiffres ; suffixe en écart avec la commune précédente du même département (sinon valeur absolue)',
       x: 'longitude × 1000, écart avec la précédente valeur non nulle', y: 'latitude × 1000, idem',
+      pf: 'particules fines PM2,5, moyenne annuelle de fond (µg/m³)', no2: 'dioxyde d’azote, moyenne annuelle de fond (µg/m³)',
+      tmo: 'température moyenne annuelle, climat de référence 1976-2005 (°C)', gel: 'jours de gel par an, climat de référence 1976-2005',
+      eau: 'conformité physico-chimique de l’eau distribuée (% des prélèvements)', pxe: 'prix TTC de l’eau potable pour 120 m³ (€/m³)',
+      cam: 'cambriolages de logement pour 1 000 logements (nul si non diffusé)', vio: 'violences physiques hors cadre familial pour 1 000 habitants (nul si non diffusé)',
+      dpe: 'part des DPE classés F ou G (%, au moins 30 diagnostics)', con: 'logements commencés par an pour 1 000 habitants (moyenne sur 5 ans)',
+      cre: 'créations d’entreprises dans l’année pour 1 000 habitants', irv: 'distance à la borne de recharge publique la plus proche (km ; 0 dans la commune)',
     },
     zones: zoneKeys,
     cs: codeSuffixes,
@@ -245,6 +278,18 @@ async function main() {
     zabc: col((c) => (c.zonage == null ? null : sources.zonage_abc.zones.indexOf(c.zonage))),
     zt: col((c) => (c.tendue ? 1 : 0)),
     enc: col((c) => (c.encadrement === 'entiere' ? 1 : c.encadrement === 'partielle' ? 2 : 0)),
+    pf: col((c) => c.air?.[0] ?? null),
+    no2: col((c) => c.air?.[1] ?? null),
+    tmo: col((c) => c.temperature?.[0] ?? null),
+    gel: col((c) => c.gel?.[0] ?? null),
+    eau: col((c) => c.eau?.[1] ?? null),
+    pxe: col((c) => c.prixEau?.[0] ?? null),
+    cam: col((c) => taux(c.delits?.[0])),
+    vio: col((c) => taux(c.delits?.[1])),
+    dpe: col((c) => (c.dpe && c.dpe[0] >= MIN_DPE ? c.dpe[1] : null)),
+    con: col((c) => parMille(c.logementsAn, c.pop)),
+    cre: col((c) => parMille(c.creations, c.pop)),
+    irv: col((c) => c.borneKm),
   };
   // Taux de taxe foncière : dans les fichiers de détail ; ici, seulement la couverture (page Méthode).
   const couvertureTfpb = communes.filter((c) => c.tfpb?.total != null).length;
@@ -283,6 +328,10 @@ async function main() {
       cn: c.catnat,
       ch: c.chaleur,
       ga: c.gare ? [c.gare.nom, c.gare.km, c.gare.trains] : null,
+      // Cadre de vie : air [PM2,5, NO2], température et gel [référence, 2050], eau [microbiologie, physico-chimie],
+      // prix de l'eau [eau potable, assainissement], délits (taux ou « nd »), DPE [nombre, part F-G], logements commencés par an,
+      // créations d'entreprises, bornes [points de charge dans la commune, distance à la plus proche].
+      cv: { air: c.air, tm: c.temperature, gel: c.gel, eau: c.eau, px: c.prixEau, de: c.delits, dpe: c.dpe, lo: c.logementsAn, cr: c.creations, bo: [c.pdc, c.borneKm] },
     };
   }
   for (const [dep, d] of byDep) await writeJSON(`detail/${dep}.json`, d);
@@ -317,10 +366,26 @@ async function main() {
       tfpb: wmean((c) => c.tfpb?.commune),
       recensement: indRp(rp.departements.get(dep)),
       cadre: { apl: wmean((c) => c.apl), fib: wmean((c) => c.fibre), cat: wmean((c) => (c.catnat ? c.catnat[0] + c.catnat[1] + c.catnat[2] + c.catnat[3] : null)), jtc: wmean((c) => c.chaleur?.[2]), gar: wmean((c) => c.gare?.km) },
+      // Cadre de vie : moyennes pondérées par la population ; taux (délits, construction, créations) recalculés sur les totaux.
+      vie: {
+        pf: wmean((c) => c.air?.[0]), no2: wmean((c) => c.air?.[1]), tmo: wmean((c) => c.temperature?.[0]), gel: wmean((c) => c.gel?.[0]),
+        eau: wmean((c) => c.eau?.[1]), pxe: wmean((c) => c.prixEau?.[0]),
+        cam: wmean((c) => taux(c.delits?.[0])), vio: wmean((c) => taux(c.delits?.[1])),
+        dpe: ratio(list, (c) => (c.dpe ? (c.dpe[0] * c.dpe[1]) / 100 : null), (c) => (c.dpe ? c.dpe[0] : null), 100),
+        con: ratio(list, (c) => c.logementsAn, (c) => (c.logementsAn != null ? c.pop : null), 1000),
+        cre: ratio(list, (c) => c.creations, (c) => (c.creations != null ? c.pop : null), 1000),
+        irv: wmean((c) => c.borneKm),
+      },
     });
   }
   await writeJSON('departements.json', deps);
 
+  /** Moyenne nationale pondérée par la population. */
+  const wmeanFr = (fn) => {
+    let a = 0, w = 0;
+    for (const c of communes) { const v = fn(c); if (v != null && c.pop) { a += v * c.pop; w += c.pop; } }
+    return w ? round(a / w, 2) : null;
+  };
   const meta = {
     genere_le: new Date().toISOString(),
     sources: {
@@ -346,6 +411,16 @@ async function main() {
       radon: pick(sources.radon, ['titre', 'producteur', 'page', 'definition']),
       chaleur: pick(sources.chaleur, ['titre', 'producteur', 'page', 'definition']),
       gares: { ...pick(sources.gares, ['titre', 'producteur', 'page', 'definition']), jour: gares.jour, debut: gares.debut, fin: gares.fin },
+      air: { ...pick(sources.air, ['titre', 'producteur', 'page', 'definition']), annee: air.annee },
+      temperature: pick(sources.temperature, ['titre', 'producteur', 'page', 'definition']),
+      gel: pick(sources.gel, ['titre', 'producteur', 'page', 'definition']),
+      eau: { titre: 'Conformité de l’eau distribuée (contrôle sanitaire)', ...pick(sources.eau_pc, ['producteur', 'page']), definition: `${sources.eau_micro.definition} ${sources.eau_pc.definition}`, page_micro: sources.eau_micro.page, annee: eau.annee },
+      ...(prixEau ? { prix_eau: { ...pick(sources.prix_eau, ['titre', 'producteur', 'page', 'definition']), annee: prixEau.annee } } : {}),
+      delinquance: { ...pick(sources.delinquance, ['titre', 'producteur', 'page', 'definition']), annee: delits.annee, indicateurs: DELITS.map(([k, lib]) => [k, lib]), france: delits.france },
+      dpe: { ...pick(sources.dpe, ['titre', 'producteur', 'page', 'definition']), min: MIN_DPE, france: dpe.france, total: dpe.total, extrait: new Date().toISOString().slice(0, 10) },
+      construction: { ...pick(sources.construction, ['titre', 'producteur', 'page', 'definition']), debut: construction.debut, fin: construction.fin },
+      creations: { ...pick(sources.creations, ['titre', 'producteur', 'page', 'definition']), annee: creations.annee },
+      irve: { ...pick(sources.irve, ['titre', 'producteur', 'page', 'definition']), maj: irve.maj, points: irve.points, stations: irve.stations.length },
       ...(trajets ? { trajets: {
         titre: 'Temps de trajet en voiture entre communes', producteur: 'Calcul Hexascop avec OSRM (Open Source Routing Machine) sur le réseau routier OpenStreetMap',
         page: 'https://www.openstreetmap.org/copyright', licence: '© les contributeurs d’OpenStreetMap, licence ODbL', ...trajets,
@@ -358,9 +433,26 @@ async function main() {
     couverture: { tfpb: couvertureTfpb },
     recensement_france: indRp(rp.france),
     services_france: { apl: apl.france, fibre: fibre.france },
+    vie_france: {
+      pf: wmeanFr((c) => c.air?.[0]), no2: wmeanFr((c) => c.air?.[1]), tmo: wmeanFr((c) => c.temperature?.[0]), gel: wmeanFr((c) => c.gel?.[0]),
+      eau: wmeanFr((c) => c.eau?.[1]), eaub: wmeanFr((c) => c.eau?.[0]), pxe: wmeanFr((c) => c.prixEau?.[0]), pxa: wmeanFr((c) => c.prixEau?.[1]),
+      delits: delits.france, dpe: dpe.france,
+      con: ratio(communes, (c) => c.logementsAn, (c) => (c.logementsAn != null ? c.pop : null), 1000),
+      cre: ratio(communes, (c) => c.creations, (c) => (c.creations != null ? c.pop : null), 1000),
+      irv: wmeanFr((c) => c.borneKm),
+    },
     epcis,
     typologie: typoMeta,
   };
+  // Niveau IRIS des communes d'au moins 10 000 habitants (facultatif : sans lui, la carte reste au niveau communal).
+  try {
+    const iris = await buildIris(sources, communes.map((c) => ({ code: c.code, dep: c.dep, pop: c.pop })), { quantization: GEO_OPTS.quantization });
+    meta.sources.iris = {
+      ...pick(sources.iris_contours, ['titre', 'producteur', 'page', 'definition']), ...iris,
+      revenus: pick(sources.iris_revenus, ['titre', 'producteur', 'page', 'definition']),
+      logement: pick(sources.iris_logement, ['titre', 'producteur', 'page']), activite: pick(sources.iris_activite, ['titre', 'producteur', 'page']),
+    };
+  } catch (e) { warn(`niveau IRIS non produit : ${e.message}`); }
   await writeJSON('meta.json', meta);
 
   // 6. Rapport
@@ -371,6 +463,18 @@ async function main() {
   await fsp.writeFile(path.join(ROOT, 'data-report.md'), md);
   console.log('\n' + md);
   log(`terminé en ${Math.round((Date.now() - t0) / 1000)} s`);
+}
+
+/** Taux de délinquance : nombre, ou null si non diffusé (« nd ») ou absent. */
+const taux = (v) => (typeof v === 'number' ? v : null);
+/** Seuil de diagnostics DPE en dessous duquel la part F-G n'est pas publiée. */
+const MIN_DPE = 30;
+const parMille = (n, pop) => (n == null || !pop ? null : round((n / pop) * 1000, 1));
+/** Rapport de deux sommes (num / den × facteur) sur une liste de communes. */
+function ratio(list, num, den, facteur) {
+  let a = 0, b = 0;
+  for (const c of list) { const x = num(c), y = den(c); if (x != null && y) { a += x; b += y; } }
+  return b ? round((a / b) * facteur, 1) : null;
 }
 
 function pick(o, keys) { return Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]])); }
@@ -411,6 +515,17 @@ function buildReport({ communes, dvf, carb, rei, filosofi }) {
     ['Jours très chauds 2050', (c) => c.chaleur?.[2] != null],
     ['Gare desservie à moins de 150 km', (c) => c.gare != null],
     ['Part des transports en commun (domicile-travail)', (c) => c.recensement?.transports?.[5] != null],
+    ['Qualité de l’air (PM2,5)', (c) => c.air?.[0] != null],
+    ['Température moyenne de référence', (c) => c.temperature?.[0] != null],
+    ['Conformité de l’eau distribuée', (c) => c.eau != null],
+    ['Prix de l’eau potable (SISPEA)', (c) => c.prixEau?.[0] != null],
+    ['Prix de l’assainissement collectif (SISPEA)', (c) => c.prixEau?.[1] != null],
+    ['Délinquance : cambriolages diffusés', (c) => typeof c.delits?.[0] === 'number'],
+    ['DPE : au moins 30 diagnostics', (c) => c.dpe?.[0] >= MIN_DPE],
+    ['Logements commencés (Sitadel)', (c) => c.logementsAn != null],
+    ['Créations d’entreprises', (c) => c.creations != null],
+    ['Borne de recharge dans la commune', (c) => c.pdc > 0],
+    ['Borne de recharge à moins de 100 km', (c) => c.borneKm != null],
     ['Zonage A/B/C', (c) => c.zonage != null],
     ['  dont zone tendue', (c) => c.tendue],
     ['  dont encadrement des loyers (tout ou partie)', (c) => c.encadrement != null],

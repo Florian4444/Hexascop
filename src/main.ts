@@ -69,7 +69,7 @@ async function demarrer() {
   if (depuisUrl.travail && etat.idx.has(depuisUrl.travail)) etat.travail = { code: depuisUrl.travail, nom: c.nom[etat.idx.get(depuisUrl.travail)!] };
   else if (etat.travail && !etat.idx.has(etat.travail.code)) etat.travail = null;
   majChampTravail();
-  if (etat.niveau === 'epci') await choisirNiveau('epci', () => undefined).catch((e) => { console.error(e); etat.niveau = 'auto'; carte.setMode('auto'); });
+  if (etat.niveau === 'epci' || etat.niveau === 'hexagone') await choisirNiveau(etat.niveau, () => undefined).catch((e) => { console.error(e); etat.niveau = 'auto'; carte.setMode('auto'); });
   else if (etat.niveau === 'departement') carte.setMode('departement');
   majValeurs();
   performance.mark('ccvi:communes-pretes');

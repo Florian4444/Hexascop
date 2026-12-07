@@ -1,17 +1,18 @@
 // Carte : instance, couches départements et communes, calcul des valeurs affichées, marges.
 import type { Geometry } from 'geojson';
-import { loadCommuneShapes, loadRegionShapes, loadEpciShapes, chargerGroupes } from './data';
+import { loadCommuneShapes, loadRegionShapes, loadEpciShapes, chargerGroupes, loadIris, type ProprietesIris } from './data';
 import { fragilite } from './calc';
-import { Carte, SEUIL_ZOOM_COMMUNES, type F, type ModeNiveau } from './map';
+import { Carte, SEUIL_ZOOM_COMMUNES, SEUIL_ZOOM_IRIS, type F, type ModeNiveau } from './map';
 import { couleurEcart, couleurSeq, couleurBiv, couleurCat } from './scale';
-import { etat, detailCommune, detailDepartement, ecartRef } from './etat';
+import { etat, detailCommune, detailDepartement, ecartRef, type IndicateurId } from './etat';
 import { INDICATEURS, bornesIndicateur } from './indicateurs';
 import { medianePonderee } from './stats';
 import { $, mobile } from './dom';
 import { afficherInfobulle } from './infobulle';
 import { ouvrirFiche, tiroir } from './tiroir';
-import { estompee, selectionActive, cleEpci, valeurs, valeurs2, uniteEstompee, croisement, bornesBiv, classeUnite } from './filtres';
+import { estompee, selectionActive, cleEpci, valeurs, valeurs2, uniteEstompee, croisement, bornesBiv, classeUnite, retenues, filtreActif } from './filtres';
 import { nomRegion } from './regions';
+import { construireGrille, tailleHex, type Grille } from './hexagones';
 
 export const depFeatures: F[] = [];
 export const communeFeatures: F[] = [];
@@ -28,15 +29,19 @@ export const carte = new Carte($('carte'), {
     if (niveau === 'departement') {
       const b = depBbox.get(f.properties.code);
       if (b) carte.flyTo([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], 8);
-    } else if (niveau === 'region' || niveau === 'epci') {
+    } else if (niveau === 'region' || niveau === 'epci' || niveau === 'hexagone') {
       const b = emprises.get(`${niveau}:${f.properties.code}`);
       if (b) carte.cadrer(b);
     } else {
-      const i = etat.idx.get(f.properties.code);
+      const i = etat.idx.get(niveau === 'iris' ? (f.properties as unknown as ProprietesIris).m : f.properties.code);
       if (i != null) ouvrirFiche(i, false);
     }
   },
-  onView: (zoom, bounds) => { if (zoom >= SEUIL_ZOOM_COMMUNES - 0.4) chargerCommunesVisibles(bounds); },
+  onView: (zoom, bounds) => {
+    if (zoom >= SEUIL_ZOOM_COMMUNES - 0.4) chargerCommunesVisibles(bounds);
+    if (zoom >= SEUIL_ZOOM_IRIS - 0.5 && irisDisponible()) chargerIrisVisibles(bounds);
+    if (etat.niveau === 'hexagone' && grille?.km !== tailleHex(zoom)) { poserGrille(zoom); majAgregats(); carte.refresh(); }
+  },
 });
 
 // ——— Calculs ———
@@ -101,7 +106,26 @@ export function majUnites(features: F[]) {
 // ——— Régions et intercommunalités ———
 export interface Agregat { nom: string; rav: number | null; v: number | null; v2: number | null; pop: number; n: number }
 /** Valeurs des régions et intercommunalités : moyennes des communes (ou des départements) pondérées par la population. */
-export const agregats = { region: new Map<string, Agregat>(), epci: new Map<string, Agregat>() };
+export const agregats = { region: new Map<string, Agregat>(), epci: new Map<string, Agregat>(), hexagone: new Map<string, Agregat>() };
+
+// ——— Hexagones ———
+/** Grilles déjà calculées (une par taille) et grille affichée. */
+const grilles = new Map<number, Grille>();
+export let grille: Grille | null = null;
+/** Calcule (une fois par taille) et affiche la grille adaptée au zoom. */
+function poserGrille(zoom = carte.zoom) {
+  const c = etat.communes;
+  if (!c) return;
+  const km = tailleHex(zoom);
+  let g = grilles.get(km);
+  if (!g) {
+    g = construireGrille(c.x, c.y, c.pop, c.nom, km);
+    for (const [k, b] of g.emprises) emprises.set(`hexagone:${k}`, b);
+    grilles.set(km, g);
+  }
+  grille = g;
+  carte.setHexagones(String(km), g.features as unknown as F[]);
+}
 
 type Entree = [cle: string, nom: string, pop: number, rav: number, v: number, v2: number];
 function moyennes(cles: Iterable<Entree>): Map<string, Agregat> {
@@ -132,35 +156,50 @@ export function majAgregats() {
       }
     })());
   }
+  const g = etat.niveau === 'hexagone' ? grille : null;
+  const retenuesHex = new Set<string>();
+  if (g && c && valeurs.length === c.code.length) {
+    const noms = new Map(g.features.map((f) => [f.properties.code, f.properties.nom]));
+    agregats.hexagone = moyennes((function* () {
+      for (let i = 0; i < c.code.length; i++) {
+        const k = g.cle[i];
+        if (k == null) continue;
+        if (retenues[i]) retenuesHex.add(k);
+        yield [k, noms.get(k) ?? '', c.pop[i] ?? 0, ravs[i], rav ? ravs[i] : valeurs[i], ind2 ? valeurs2[i] : NaN] as Entree;
+      }
+    })());
+  }
   // Familles de communes : la famille la plus répandue (en nombre de communes) de la région ou de l'intercommunalité, pas une moyenne.
   if (ind.categoriel && c?.typ) {
-    const acc = { region: new Map<string, Map<number, number>>(), epci: new Map<string, Map<number, number>>() };
+    const acc = { region: new Map<string, Map<number, number>>(), epci: new Map<string, Map<number, number>>(), hexagone: new Map<string, Map<number, number>>() };
     for (let i = 0; i < c.code.length; i++) {
       const t = c.typ[i];
       if (t == null) continue;
-      const cles = [['region', etat.depByCode.get(c.dep[i])?.reg ?? ''], ...(c.ep ? [['epci', cleEpci(i)]] : [])] as ['region' | 'epci', string][];
+      const cles = [['region', etat.depByCode.get(c.dep[i])?.reg ?? ''], ...(c.ep ? [['epci', cleEpci(i)]] : []), ...(g?.cle[i] ? [['hexagone', g.cle[i]]] : [])] as ['region' | 'epci' | 'hexagone', string][];
       for (const [niv, k] of cles) {
         const m = acc[niv].get(k) ?? new Map<number, number>();
         m.set(t, (m.get(t) ?? 0) + 1);
         acc[niv].set(k, m);
       }
     }
-    for (const niv of ['region', 'epci'] as const) for (const [k, a] of agregats[niv]) {
+    for (const niv of ['region', 'epci', 'hexagone'] as const) for (const [k, a] of agregats[niv]) {
       const m = acc[niv].get(k);
       a.v = m ? [...m].sort((x, y) => y[1] - x[1])[0][0] : null;
     }
   }
-  for (const [niveau, fs] of [['region', regionFeatures], ['epci', epciFeatures]] as const) {
+  const hexFeatures = (g?.features ?? []) as unknown as F[];
+  for (const [niveau, fs] of [['region', regionFeatures], ['epci', epciFeatures], ['hexagone', hexFeatures]] as const) {
     for (const f of fs) {
       const code = f.properties.code;
       const a = agregats[niveau].get(code);
       if (!a) { f.properties.u = undefined; continue; }
-      f.properties.u = { code, nom: a.nom, rav: a.rav, ecart: ecartRef(a.rav), fragile: null, rgb: couleur(a.rav, a.v, a.v2), estompe: uniteEstompee(niveau, code, a.rav, a.v, a.v2) };
+      f.properties.u = { code, nom: a.nom, rav: a.rav, ecart: ecartRef(a.rav), fragile: null, rgb: couleur(a.rav, a.v, a.v2),
+        estompe: uniteEstompee(niveau, code, a.rav, a.v, a.v2, filtreActif() ? retenuesHex : undefined) };
     }
   }
 }
 
-export function cadrerUnite(niveau: 'region' | 'epci', code: string) {
+export function cadrerUnite(niveau: 'region' | 'epci' | 'hexagone', code: string) {
   const b = emprises.get(`${niveau}:${code}`);
   if (b) carte.cadrer(b);
 }
@@ -178,8 +217,47 @@ export async function choisirNiveau(m: ModeNiveau, apres: () => void) {
     carte.setEpcis(epciFeatures);
   }
   etat.niveau = m;
+  if (m === 'hexagone') poserGrille();
   carte.setMode(m);
   apres();
+}
+
+// ——— Quartiers IRIS (communes d'au moins 10 000 habitants) ———
+/** Indicateurs disponibles à l'IRIS : rang de la valeur dans le tableau `v` des propriétés. */
+export const INDICATEURS_IRIS: Partial<Record<IndicateurId, number>> = { revenu: 0, chomage: 1, proprietaires: 2, sociaux: 3, vacants: 4 };
+export const irisFeatures: F[] = [];
+const irisCharges = new Set<string>();
+/** IRIS montrés au zoom : carte automatique, indicateur disponible à ce niveau, sans croisement. */
+export const irisDisponible = () => etat.niveau === 'auto' && INDICATEURS_IRIS[etat.indicateur] != null && !croisement() && !!etat.meta?.sources.iris;
+
+/** Valeurs et couleurs des IRIS chargés (même échelle que les communes). */
+export function majIris(features: F[] = irisFeatures) {
+  const actif = irisDisponible();
+  carte.setIrisActif(actif);
+  if (!actif) return;
+  const k = INDICATEURS_IRIS[etat.indicateur]!;
+  const { couleur } = encodage();
+  const sel = selectionActive();
+  for (const f of features) {
+    const p = f.properties as unknown as ProprietesIris;
+    const v = p.v[k] ?? null;
+    const i = etat.idx.get(p.m);
+    f.properties.u = { code: p.code, nom: p.n, rav: null, ecart: null, fragile: null, rgb: couleur(null, v, null), estompe: sel && (i == null || estompee(i)) };
+  }
+}
+
+async function chargerIrisVisibles([w, s, e, n]: [number, number, number, number]) {
+  const avecIris = new Set<string>(etat.meta.sources.iris?.deps ?? []);
+  const nouveaux = [...depBbox].filter(([c, b]) => avecIris.has(c) && !irisCharges.has(c) && b[0] < e && b[2] > w && b[1] < n && b[3] > s).map(([c]) => c);
+  for (const dep of nouveaux) {
+    irisCharges.add(dep);
+    loadIris(dep).then((fc) => {
+      const f = fc.features as unknown as F[];
+      majIris(f);
+      irisFeatures.push(...f);
+      carte.ajouterIris(dep, f);
+    }, () => irisCharges.delete(dep));
+  }
 }
 
 // ——— Chargement progressif des communes ———

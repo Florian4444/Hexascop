@@ -226,7 +226,7 @@ export function courbe(serie: SerieDvf | null | undefined): string {
 
 /** Thèmes de la fiche, dans l'ordre d'affichage. */
 export const THEMES = [
-  ['logement', 'Logement'], ['budget', 'Budget'], ['emploi', 'Emploi'], ['services', 'Services'], ['risques', 'Risques'], ['mobilite', 'Mobilité'],
+  ['logement', 'Logement'], ['budget', 'Budget'], ['emploi', 'Emploi'], ['services', 'Services'], ['cadre', 'Cadre de vie'], ['risques', 'Risques'], ['mobilite', 'Mobilité'],
 ] as const;
 export type Theme = typeof THEMES[number][0];
 /** Regroupe les sections par thème (un conteneur par thème, sans titre : le sommaire ou les onglets les nomment). */
@@ -318,7 +318,8 @@ export function sectionsFiche(i: number, det: DetailCommune | null, ctx: Context
   </section>`;
 
   const [sLogements, sEmploi] = blocTerritoire(i, det, ctx, h);
-  const [sServices, sRisques, sMobilite] = blocCadre(i, det, ctx, h);
+  const vie = blocVie(i, det, ctx, h);
+  const [sServices, sRisques, sMobilite] = blocCadre(i, det, ctx, h, vie);
 
   const sCarburant = `<section class="bloc">
     <${h}>Carburant <span class="discret">prix médian du département, ${periodeCarburant(meta)}</span></${h}>
@@ -345,7 +346,7 @@ export function sectionsFiche(i: number, det: DetailCommune | null, ctx: Context
     </tbody></table>
     <p class="note">Non comptée dans le reste à vivre : son montant dépend de la valeur locative cadastrale du logement, inconnue ici. Elle concerne les propriétaires.</p>
   </section>`;
-  return grouperThemes({ logement: [sLoyer, sMarche, sAchat, sLogements], budget: [sRevenus, sDepenses, sCarburant, sTaxe], emploi: [sEmploi], services: [sServices], risques: [sRisques], mobilite: [sMobilite] });
+  return grouperThemes({ logement: [sLoyer, sMarche, sAchat, sLogements, vie.logement], budget: [sRevenus, sDepenses, sCarburant, sTaxe], emploi: [sEmploi, vie.emploi], services: [sServices], cadre: vie.cadre, risques: [sRisques], mobilite: [sMobilite] });
 }
 
 const SECTEURS = ['Agriculture', 'Industrie', 'Construction', 'Commerce, transports et services', 'Administration, enseignement, santé, action sociale'];
@@ -408,7 +409,7 @@ export function raisonSansGare(dep: string): string | null {
 }
 
 /** Services du quotidien, risques et climat, mobilité. */
-function blocCadre(i: number, det: DetailCommune | null, ctx: ContexteFiche, h: NiveauTitre): [string, string, string] {
+function blocCadre(i: number, det: DetailCommune | null, ctx: ContexteFiche, h: NiveauTitre, vie: Vie): [string, string, string] {
   const { c, meta } = ctx;
   const s = meta.sources;
   if (!c.apl || !s.bpe) return ['', '', ''];
@@ -447,6 +448,7 @@ function blocCadre(i: number, det: DetailCommune | null, ctx: ContexteFiche, h: 
       ${ligne('Arrêtés de catastrophe naturelle', `depuis ${s.catnat?.premier ?? 1982}${cn?.[4] ? `, dernier en ${cn[4]}` : ''}`, nCat != null ? `${entier(nCat)}${cn && nCat > 0 ? ` <span class="sous-val">${([[cn[0], 'inondation'], [cn[1], 'sécheresse (argiles)'], [cn[2], 'mouvement de terrain'], [cn[3], 'autre']] as [number, string][]).filter(([n]) => n > 0).map(([n, l]) => `${entier(n)} ${n >= 2 && l !== 'sécheresse (argiles)' ? l.replace(/^(\S+)/, '$1s') : l}`).join(', ')}</span>` : ''}${position(ctx, 'cat', i)}` : INDISPO)}
       ${ligne('Potentiel radon', 'gaz radioactif naturel issu du sous-sol', c.rad[i] != null ? `Catégorie ${c.rad[i]} <span class="sous-val">${RADON[c.rad[i]!]}</span>` : INDISPO)}
       ${ligne('Jours très chauds par an', `vers 2050${fourchette ? ` (${fourchette})` : ''}`, ch?.[2] != null ? `${jours(ch[2])} <span class="sous-val">${jours(ch[0])} en 1976-2005, ${jours(ch[5])} vers 2100</span>${position(ctx, 'jtc', i)}` : INDISPO)}
+      ${vie.risques}
     </tbody></table>
     <p class="note">Un arrêté reconnaît un événement indemnisé, pas le risque actuel. Jours très chauds : projections Météo-France, au moins 35 °C dans l’Hexagone.</p>
   </section>`,
@@ -458,9 +460,77 @@ function blocCadre(i: number, det: DetailCommune | null, ctx: ContexteFiche, h: 
       ${ligne('Travail en voiture', `mode principal des actifs, recensement ${s.recensement?.annee ?? ''}`, `${pc(tr?.[4])}${trF ? ` <span class="sous-val">France : ${pc(trF[4])}</span>` : ''}`)}
       ${ligne('Travail en transports en commun', '', `${pc(c.tc[i])}${trF ? ` <span class="sous-val">France : ${pc(trF[5])}</span>` : ''}`)}
       ${ligne('Travail à vélo ou à pied', '', `${tr?.[1] != null && tr?.[2] != null ? pc(tr[1] + tr[2]) : INDISPO}${trF?.[1] != null && trF?.[2] != null ? ` <span class="sous-val">France : ${pc(trF[1] + trF[2])}</span>` : ''}`)}
+      ${vie.mobilite}
     </tbody></table>
     <p class="note">Trains qui s’arrêtent en gare, dans les deux sens, horaires SNCF${s.gares?.jour ? ` du mardi ${new Date(s.gares.jour).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}.</p>
   </section>`];
+}
+
+/** Lignes et sections du cadre de vie (groupe « vie ») : courtes, car répétées dans 35 000 pages. */
+interface Vie { cadre: string[]; risques: string; mobilite: string; logement: string; emploi: string }
+const SOUS = (t: string) => (t ? ` <span class="sous-val">${t}</span>` : '');
+const unite = (v: number | null | undefined, u: string, f = nf1) => (v == null ? INDISPO : `${f.format(v)} ${u}`);
+function blocVie(i: number, det: DetailCommune | null, ctx: ContexteFiche, h: NiveauTitre): Vie {
+  const { c, meta } = ctx;
+  const s = meta.sources, cv = det?.cv, fr = meta.vie_france;
+  const vide: Vie = { cadre: [], risques: '', mobilite: '', logement: '', emploi: '' };
+  if (!cv || !fr || !s.delinquance) return vide;
+  const tr = (lib: string, sous: string, v: string) => `<tr><th>${lib}${SOUS(sous)}</th><td>${v}</td></tr>`;
+  const pop = c.pop[i];
+  const parMille = (n: number | null) => (n != null && pop ? (n / pop) * 1000 : null);
+  const frs = (v: number | null | undefined, u: string) => (v == null ? '' : `France : ${nf1.format(v)} ${u}`);
+  const mille = (v: number | null, f: number | null) => [v != null ? `${nf1.format(v)} pour 1 000 hab.` : '', f != null ? `France : ${nf1.format(f)}` : ''].filter(Boolean).join(' ; ');
+  // Air : pollution de fond, repères de l'OMS.
+  const air = (v: number | null | undefined, k: 'pf' | 'no2', oms: number) =>
+    v == null ? INDISPO : `${nf1.format(v)} µg/m³${SOUS(`${frs(fr[k], 'µg/m³')} ; repère OMS : ${oms}`)}`;
+  const conf = (v: number | null | undefined, f: number | null) => (v == null ? INDISPO : `${nf1.format(v)} %${SOUS(frs(f, '%'))}`);
+  const px = cv.px;
+  const prix = px?.[0] == null ? INDISPO
+    : `${nf2.format(px[0] + (px[1] ?? 0))} €/m³${SOUS(px[1] != null ? `eau potable ${nf2.format(px[0])} + assainissement collectif ${nf2.format(px[1])}` : 'eau potable seule, assainissement collectif indisponible')}`;
+  const sAir = `<section class="bloc">
+    <${h}>Air et eau du robinet</${h}>
+    <table class="valeurs"><tbody>
+      ${tr('Particules fines PM2,5', `moyenne ${s.air?.annee ?? ''}`, air(cv.air?.[0], 'pf', 5))}
+      ${tr('Dioxyde d’azote', `moyenne ${s.air?.annee ?? ''}`, air(cv.air?.[1], 'no2', 10))}
+      ${tr('Eau conforme : bactériologie', `prélèvements ${s.eau?.annee ?? ''}`, conf(cv.eau?.[0], fr.eaub))}
+      ${tr('Eau conforme : physico-chimie', '', conf(cv.eau?.[1], fr.eau))}
+      ${tr('Prix de l’eau', `TTC, base 120 m³ par an${s.prix_eau?.annee ? `, au 1er janvier ${s.prix_eau.annee + 1}` : ''}`, prix)}
+    </tbody></table>
+    <p class="note">Air : pollution de fond modélisée (Hexagone), hors abords des grands axes. Prix : moyenne des services de la commune.</p>
+  </section>`;
+  const ind = s.delinquance.indicateurs as [string, string][];
+  const delits = ind.map(([k, lib], n) => {
+    const v = cv.de?.[n], u = k === 'cam' ? '‰ logements' : '‰ hab.';
+    const val = v === 'nd' ? `non diffusé${SOUS('peu de faits, secret statistique')}` : v == null ? INDISPO : `${nf1.format(v)} ${u}${SOUS(frs(fr.delits[n], '‰'))}`;
+    return tr(lib, '', val);
+  }).join('');
+  const sDelits = `<section class="bloc">
+    <${h}>Délinquance enregistrée <span class="discret">${s.delinquance.annee}, pour 1 000 habitants ou logements</span></${h}>
+    <table class="valeurs"><tbody>${delits}</tbody></table>
+    <p class="note">Faits constatés par la police et la gendarmerie, au lieu de commission : une hausse peut venir de plaintes plus nombreuses.</p>
+  </section>`;
+  const tm = cv.tm, gel = cv.gel;
+  const risques = (tm?.[0] != null ? tr('Température moyenne', 'climat 1976-2005', `${unite(tm[0], '°C')}${SOUS(tm[1] != null ? `${nf1.format(tm[1])} °C vers 2050` : '')}`) : '')
+    + (gel?.[0] != null ? tr('Jours de gel par an', 'climat 1976-2005', `${jours(gel[0])}${SOUS(gel[1] != null ? `${jours(gel[1])} vers 2050` : '')}`) : '');
+  const [pdc, km] = cv.bo;
+  const mobilite = tr('Bornes de recharge', 'points de charge publics', pdc ? entier(pdc) : km == null ? INDISPO : pdc === 0 ? `aucune${SOUS(`la plus proche à ${nf1.format(km)} km`)}` : `la plus proche à ${nf1.format(km)} km`);
+  const dpe = cv.dpe, min = s.dpe?.min ?? 30;
+  const lo = cv.lo, rlo = parMille(lo);
+  const logement = `<section class="bloc">
+    <${h}>Énergie et construction</${h}>
+    <table class="valeurs"><tbody>
+      ${tr('Logements classés F ou G', dpe ? `${entier(dpe[0])} DPE depuis juillet 2021` : 'DPE depuis juillet 2021', dpe && dpe[0] >= min && dpe[1] != null ? `${unite(dpe[1], '%')}${SOUS(frs(fr.dpe, '%'))}` : `${INDISPO}${dpe ? SOUS(`moins de ${min} diagnostics`) : ''}`)}
+      ${tr('Logements commencés par an', s.construction ? `moyenne ${s.construction.debut}-${s.construction.fin}` : '', lo == null ? INDISPO : `${entier(lo)}${SOUS(mille(rlo, fr.con))}`)}
+    </tbody></table>
+  </section>`;
+  const cr = cv.cr, rcr = parMille(cr);
+  const emploi = `<section class="bloc">
+    <${h}>Créations d’entreprises <span class="discret">${s.creations?.annee ?? ''}, micro-entreprises comprises</span></${h}>
+    <table class="valeurs"><tbody>
+      ${tr('Entreprises créées', '', cr == null ? INDISPO : `${entier(cr)}${SOUS(mille(rcr, fr.cre))}`)}
+    </tbody></table>
+  </section>`;
+  return { cadre: [sAir, sDelits], risques, mobilite, logement, emploi };
 }
 
 /** Contenu HTML de la fiche d'une commune dans le tiroir de la carte. */
