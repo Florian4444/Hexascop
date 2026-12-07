@@ -121,7 +121,7 @@ export function afficherInfobulle(f: F | null, x: number, y: number, niveau: Niv
     : en2d
     ? `<div class="grand${ind.categoriel ? ' texte' : ''}">${esc(ind.fmt(val2d))}</div><div class="ecart"><span class="pastille" style="background:${toHex(u.rgb)}"></span>${esc(court(ind))}${etat.indicateur === 'salaire' && niveau === 'commune' && etat.communes && etat.communes.sal[etat.idx.get(u.code)!] == null && val2d != null ? ' (moyenne de l’intercommunalité)' : ''}</div>`
     : `<div class="grand">${d.rav == null ? 'Donnée indisponible' : euros(d.rav)}</div>
-       <div class="ecart"><span class="pastille" style="background:${toHex(couleurEcart(u.ecart))}"></span>${u.ecart == null ? 'Écart non calculable' : `${eurosSigne(u.ecart)} par mois par rapport à ${etat.chezMoi ? 'chez moi' : 'la référence'}`}</div>`;
+       <div class="ecart"><span class="pastille" style="background:${toHex(couleurEcart(u.ecart))}"></span>${u.ecart == null ? (d.trajet === null && etat.travail ? `À plus de ${etat.trajets?.limite ?? 60} min de ${esc(etat.travail.nom)} (lieu de travail) : trajet non calculé` : 'Écart non calculable') : `${eurosSigne(u.ecart)} par mois par rapport à ${etat.chezMoi ? 'chez moi' : 'la référence'}`}</div>`;
   el.innerHTML = `<h3>${esc(u.nom)}</h3><p class="sous">${sous}</p>
     ${tete}
     ${position}

@@ -115,6 +115,9 @@ details.avance > div { display: grid; gap: 14px; margin-top: 12px; }
 .legende .barre span:last-child { border-radius: 0 4px 4px 0; }
 .legende .poles { display: flex; justify-content: space-between; margin-top: 6px; }
 .legende .graduations { display: flex; justify-content: space-between; margin-top: 2px; font-variant-numeric: tabular-nums; color: var(--encre-3); font-size: 10.5px; }
+.leg-travail { margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: rgba(245, 196, 81, 0.08); border-left: 2px solid var(--accent); font-size: 12px; line-height: 1.4; color: var(--encre-2); }
+.leg-travail b { color: var(--encre); }
+.leg-travail .lien { display: inline; margin-left: 2px; }
 .legende .ref { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--trait); }
 .legende .ref b { color: var(--encre); }
 .legende .indispo { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #343c4e; vertical-align: -1px; margin-right: 4px; }

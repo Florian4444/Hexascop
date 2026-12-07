@@ -16,6 +16,7 @@ const choixNiveau = () => `<label class="niveau-choix">Carte par <select id="niv
 import { effectifs, classeChoisie, choisirClasse, filtreActif, nbRetenues, filtres, bornesBiv, croisement } from './filtres';
 import { majEstompe, majFiltres } from './maj';
 import { ouvrirTiroir } from './tiroir';
+import { choisirTravail } from './travail';
 
 /** Histogramme cliquable : une colonne par classe de couleur, hauteur = nombre de communes retenues. */
 function histogramme(couleurs: string[], libelles: string[], seq: boolean): string {
@@ -197,9 +198,23 @@ export function majLegende() {
     ${histogramme(cl.map((c) => c.couleur), libelles, false)}
     <div class="graduations"><span>−${BORNES[4]} €</span><span>−${BORNES[2]}</span><span>±${BORNES[0]}</span><span>+${BORNES[2]}</span><span>+${BORNES[4]} €</span></div>
     <div class="poles"><span>◀ Plus cher${etat.chezMoi ? ' que chez moi' : ''}</span><span>Moins cher ▶</span></div>
+    ${noteTravail()}
     <div class="leg-detail">${pied}${refTxt}</div>
     ${selection(libelles)}
     ${boutonLegende()}`;
+}
+
+/**
+ * Lieu de travail choisi : le reste à vivre n'existe qu'à portée de trajet. Dit dans la légende (repliée comprise),
+ * avec de quoi retirer le lieu de travail, pour qu'une carte presque grise ne passe pas pour une panne.
+ */
+function noteTravail(): string {
+  const t = etat.travail, tr = etat.trajets;
+  if (!t || !etat.meta?.sources.trajets) return '';
+  const portee = tr?.code !== t.code ? `Calcul des trajets depuis ${esc(t.nom)}…`
+    : tr.erreur ? `Temps de trajet indisponibles vers ${esc(t.nom)} : le carburant ne compte que les autres kilomètres.`
+    : `Reste à vivre calculé à moins de ${tr.limite} min en voiture de <b>${esc(t.nom)}</b>, votre lieu de travail ; au-delà, trajet non calculé (gris).`;
+  return `<p class="leg-travail">${portee} <button type="button" class="lien" id="retirer-travail">Retirer le lieu de travail</button></p>`;
 }
 
 // Sur mobile, la légende se replie : titre, barre de couleurs et pôles restent visibles, le détail se déplie.
@@ -228,6 +243,7 @@ export function brancherLegende() {
   });
   $('legende').addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
+    if (t.id === 'retirer-travail') { $('infobulle').hidden = true; choisirTravail(null); return; }
     const cl = t.closest<HTMLElement>('[data-classe]');
     if (cl) {
       const k = Number(cl.dataset.classe);

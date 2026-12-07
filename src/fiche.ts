@@ -123,7 +123,7 @@ export function cascade(d: Detail, p: Params, o: OptionsCascade): string {
   };
   if (p.impot) retire('Impôt sur le revenu', `estimé, ${libelleMenage(p)}`, d.impot);
   retire('Loyer', d.loyerM2 != null ? `${p.surface} m² × ${nf1.format(d.loyerM2)} €` : 'estimation absente', d.loyer);
-  retire('Carburant', d.trajet === null ? `trajet non calculé (lieu de travail trop loin)` : d.kmMois ? `${entier(d.kmMois)} km${d.kmTrajets ? ` dont ${entier(d.kmTrajets)} de trajets` : ''}, ${d.carbuLibelle}` : 'pas de voiture', d.carbu);
+  retire('Carburant', d.trajet === null ? 'trajet trop long, non calculé' : d.kmMois ? `${entier(d.kmMois)} km${d.kmTrajets ? ` dont ${entier(d.kmTrajets)} de trajets` : ''}, ${d.carbuLibelle}` : 'pas de voiture', d.carbu);
   retire('Dépenses courantes', d.panierCoef != null ? `zone ${d.panierCoef >= 1 ? '+' : ''}${nf1.format((d.panierCoef - 1) * 100)} %${d.uc !== 1 ? `, × ${nf1.format(d.uc)} UC` : ''}` : '', d.panier);
   etapes.push({ lib: 'Reste à vivre', de: 0, a: d.rav, val: d.rav, type: 'rav' });
 
@@ -144,7 +144,8 @@ export function cascade(d: Detail, p: Params, o: OptionsCascade): string {
       svg += e.type === 'rav' ? `<rect x="${x0}" y="${yb - 7}" width="${w}" height="14" rx="3" fill="${o.couleurRav}"/>`
         : `<rect class="${e.type === 'base' ? 'b' : 'd'}" x="${x0}" y="${yb - 7}" width="${w}" height="14" rx="3"/>`;
       if (k < etapes.length - 1 && e.a != null) liaisons += `M${x(e.a)} ${yb + 7}v${ligne - 14}`;
-    } else {
+    } else if (e.val == null) {
+      // Montant inconnu ; un montant connu mais placé après une étape inconnue n'a simplement pas de barre.
       svg += `<text x="${gauche + 2}" y="${yb + 4}" class="indispo">${INDISPO}</text>`;
     }
     svg += `<text x="${W}" y="${yb + 4}" class="${e.type === 'rav' ? 'val fort' : 'val'}">${e.val == null ? '—' : e.type === 'dep' ? eurosSigne(e.val) : euros(e.val)}</text>`;
