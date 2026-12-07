@@ -34,9 +34,12 @@ function placer(el: HTMLElement, x: number, y: number) {
   el.style.top = `${Math.min(y, window.innerHeight - h - 30)}px`;
 }
 
+/** Sur grand écran, une fiche commune ouverte à droite suffit : le survol de la carte n'affiche plus d'info-bulle. */
+const ficheOuverte = () => !mobile() && document.body.classList.contains('tiroir-ouvert') && $('tiroir').classList.contains('tiroir-fiche');
+
 export function afficherInfobulle(f: F | null, x: number, y: number, niveau: Niveau) {
   const el = $('infobulle');
-  if (!f || !f.properties.u || !colonnesPretes()) { el.hidden = true; marquerClasse(null); return; }
+  if (!f || !f.properties.u || !colonnesPretes() || ficheOuverte()) { el.hidden = true; marquerClasse(null); return; }
   const u = f.properties.u;
   if (niveau === 'region' || niveau === 'epci' || niveau === 'hexagone') {
     // Région, intercommunalité : moyenne des communes (des départements pour une région) pondérée par la population.
