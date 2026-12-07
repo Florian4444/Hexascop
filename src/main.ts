@@ -14,7 +14,7 @@ import { choisirTravail } from './travail';
 import { construireOutils, construireOutremer } from './outils';
 import { brancherLegende, majLegende } from './legende';
 import { brancherTiroir, ouvrirFiche, ouvrirTiroir, rafraichirTiroir, tiroir } from './tiroir';
-import { appliquerIndicateur, appliquerVue, synchroniserUrl } from './adresse';
+import { appliquerIndicateur, appliquerVue, synchroniserUrl, revenirAuDepart, sansEcrireUrl } from './adresse';
 import { lireFiltre, filtreEnTexte } from './filtres';
 import { lirePoids, poidsEnTexte } from './indices';
 
@@ -85,14 +85,23 @@ async function demarrer() {
   const it = etat.travail ? etat.idx.get(etat.travail.code) : undefined;
   if (etat.indicateur === 'trajet' && it != null && depuisUrl.vue.type !== 'fiche' && c.x[it] != null && c.y[it] != null) carte.flyTo([c.x[it]!, c.y[it]!], 8.4);
   synchroniserUrl();
+  // « Hexascop » : retour à la vue de départ sans recharger la page (clic du milieu ou Ctrl+clic : nouvel onglet).
+  $('accueil').addEventListener('click', (e) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    revenirAuDepart().catch((err) => console.error(err));
+  });
+  // Retour arrière : l'adresse est déjà la bonne, elle n'est pas réécrite pendant qu'on rétablit la vue.
   window.addEventListener('popstate', () => {
     const u = lireUrl();
-    if (u.filtre !== (filtreEnTexte() || null)) { lireFiltre(u.filtre); majFiltres(); }
-    if ((u.poids ?? '') !== poidsEnTexte()) { lirePoids(u.poids); majValeurs(); }
-    if (u.travail !== (etat.travail?.code ?? null)) choisirTravail(u.travail == null ? null : etat.idx.get(u.travail) ?? null, false);
-    if (u.niveau !== etat.niveau) choisirNiveau(u.niveau, majValeurs).catch((e) => console.error(e));
-    appliquerIndicateur(u);
-    appliquerVue(u.vue, true);
+    sansEcrireUrl(async () => {
+      if (u.filtre !== (filtreEnTexte() || null)) { lireFiltre(u.filtre); majFiltres(); }
+      if ((u.poids ?? '') !== poidsEnTexte()) { lirePoids(u.poids); majValeurs(); }
+      if (u.travail !== (etat.travail?.code ?? null)) choisirTravail(u.travail == null ? null : etat.idx.get(u.travail) ?? null, false);
+      if (u.niveau !== etat.niveau) await choisirNiveau(u.niveau, majValeurs);
+      await appliquerIndicateur(u);
+      appliquerVue(u.vue, true);
+    }).catch((e) => console.error(e));
   });
   if (import.meta.env.DEV || location.search.includes('mesure')) (window as any).__app = { etat, ouvrirFiche, ouvrirTiroir };
 }

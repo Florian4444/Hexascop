@@ -20,8 +20,13 @@ html, body { margin: 0; height: 100%; background: var(--nuit); color: var(--encr
   text-shadow: 0 2px 18px rgba(4, 9, 22, 0.9);
 }
 .kicker { margin: 0 0 6px; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
-h1 { margin: 0; font-family: var(--titre); font-weight: 600; font-size: clamp(30px, 3.4vw, 46px); line-height: 1.02; letter-spacing: -0.01em; font-variation-settings: 'opsz' 96, 'SOFT' 30; }
-.dek { margin: 12px 0 0; color: var(--encre-2); font-size: 15px; max-width: 42ch; }
+/* « Hexascop » : retour à la vue de départ. */
+.accueil { pointer-events: auto; color: inherit; text-decoration: none; border-bottom: 1px dotted currentColor; }
+.accueil:hover { border-bottom-style: solid; }
+.accueil:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+h1 { margin: 0; font-family: var(--titre); font-weight: 600; font-size: clamp(26px, 2.1vw, 34px); line-height: 1.05; letter-spacing: -0.01em; font-variation-settings: 'opsz' 96, 'SOFT' 30; }
+@media (min-width: 720px) { .masthead h1 { white-space: nowrap; } }
+.dek { margin: 6px 0 0; color: var(--encre-2); font-size: 14px; line-height: 1.4; max-width: 52ch; }
 .dek strong { color: var(--encre); font-weight: 600; }
 
 /* Barre d'outils : recherche, indicateur, classements, méthode */

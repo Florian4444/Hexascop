@@ -169,7 +169,7 @@ export function majResume() {
   const avec = p.salaireMode === 'local'
     ? `Avec <strong>${deux ? 'deux salaires moyens' : 'le salaire moyen'} de chaque commune</strong>`
     : `Avec <strong>${euros(p.salaire + (couple ? p.salaire2 : 0))} net par mois</strong>`;
-  $('dek').innerHTML = `${avec}${couple || p.enfants ? ` pour un ménage « ${libelleMenage(p)} »` : ''}, on ne vit pas de la même façon partout. La carte montre ce qu’il vous reste chaque mois, une fois payés l’impôt sur le revenu, le loyer, le carburant et les dépenses courantes.`;
+  $('dek').innerHTML = `${avec}${couple || p.enfants ? ` pour un ménage « ${libelleMenage(p)} »` : ''}, que vous reste-t-il ici une fois payés l’impôt, le loyer, le carburant et les dépenses courantes&nbsp;?`;
   requestAnimationFrame(majHautOutils);
   const cm = $('chezmoi');
   cm.innerHTML = etat.chezMoi

@@ -2,9 +2,10 @@
 import { etat, assurerColonnes } from './etat';
 import { ecrireUrl, type EtatUrl, type Vue } from './url';
 import { $ } from './dom';
-import { majValeurs } from './maj';
 import { tiroir, ouvrirFiche, ouvrirTiroir, fermerTiroir } from './tiroir';
-import { filtreEnTexte } from './filtres';
+import { filtreEnTexte, lireFiltre, choisirClasse } from './filtres';
+import { majValeurs, majFiltres } from './maj';
+import { carte, choisirNiveau } from './vue-carte';
 import { poidsEnTexte } from './indices';
 
 let appliqueUrl = false;
@@ -22,6 +23,7 @@ export function synchroniserUrl(etape = false) {
 }
 /** Ouvre le panneau décrit par l'adresse (au chargement, ou au retour arrière). */
 export function appliquerVue(v: Vue, voler: boolean) {
+  const avant = appliqueUrl;
   appliqueUrl = true;
   const i = (code: string | null) => (code == null ? null : etat.idx.get(code) ?? null);
   if (v.type === 'fiche' && i(v.code) != null) ouvrirFiche(i(v.code)!, voler);
@@ -32,7 +34,13 @@ export function appliquerVue(v: Vue, voler: boolean) {
   }
   else if (v.type === 'classements' || v.type === 'tableau' || v.type === 'trouver') ouvrirTiroir({ type: v.type });
   else if (tiroir) fermerTiroir();
-  appliqueUrl = false;
+  appliqueUrl = avant;
+}
+/** Applique plusieurs changements sans réécrire l'adresse à chaque étape (retour arrière, retour au départ). */
+export async function sansEcrireUrl(etapes: () => Promise<void> | void) {
+  const avant = appliqueUrl;
+  appliqueUrl = true;
+  try { await etapes(); } finally { appliqueUrl = avant; }
 }
 export async function appliquerIndicateur(u: EtatUrl) {
   const ind = u.indicateur ?? 'rav';
@@ -43,4 +51,28 @@ export async function appliquerIndicateur(u: EtatUrl) {
   etat.croiser = u.croiser;
   $<HTMLSelectElement>('indicateur').value = ind;
   majValeurs();
+}
+
+/**
+ * Retour à la vue de départ (lien « Hexascop ») : panneau fermé, reste à vivre sans croisement ni année, sans filtre
+ * ni classe choisie, carte automatique cadrée sur la France. Les réglages personnels (salaire, ménage, logement,
+ * kilomètres, lieu de travail, « chez moi ») sont gardés.
+ */
+export async function revenirAuDepart() {
+  $('infobulle').hidden = true;
+  const r = $<HTMLInputElement>('recherche');
+  r.value = '';
+  $('suggestions').hidden = true;
+  // Adresse écrite une seule fois, à la fin, comme nouvelle étape : le bouton Retour rend la vue quittée.
+  await sansEcrireUrl(async () => {
+    appliquerVue({ type: 'aucune' }, false);
+    lireFiltre(null);
+    choisirClasse(null);
+    if (etat.niveau !== 'auto') await choisirNiveau('auto', () => undefined);
+    await appliquerIndicateur({ indicateur: null, annee: null, croiser: null } as EtatUrl);
+    majValeurs();
+    majFiltres();
+  });
+  carte.cadrerFrance();
+  synchroniserUrl(true);
 }
