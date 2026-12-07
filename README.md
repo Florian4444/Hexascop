@@ -36,7 +36,7 @@ Uniquement des données ouvertes. Une donnée manquante s'affiche « donnée ind
   géolocalisée (Insee) ; Indicateur France Très Haut Débit, part des locaux raccordables à la fibre (ANCT, d'après l'Arcep).
 - **Risques et climat** : arrêtés de catastrophe naturelle (base GASPAR) ; potentiel radon (ASNR) ; nombre annuel de jours
   très chauds projeté (Météo-France, Climadiag Commune).
-- **Mobilité** : horaires théoriques des trains SNCF (GTFS, SNCF Voyageurs) : gare desservie la plus proche et trains par jour.
+- **Mobilité** : horaires théoriques des trains SNCF (GTFS, SNCF Voyageurs) et du RER et du Transilien (GTFS, Île-de-France Mobilités) : gare desservie la plus proche, trains par jour et lignes franciliennes. Les Chemins de fer de la Corse ne sont pas couverts.
 - **Cadre de vie** : qualité de l'air de fond (PM2,5, NO₂), température moyenne et jours de gel, conformité de l'eau
   distribuée (indicateurs territoriaux d'Ecolab, d'après l'Ineris, Météo-France et le ministère de la Santé) ; prix de
   l'eau (SISPEA, Office français de la biodiversité) ; délinquance enregistrée (SSMSI, ministère de l'Intérieur) ;

@@ -19,7 +19,7 @@ import { loadFilosofi, loadCarburants, loadRei, loadSalaires } from './steps/aut
 import { buildGeo } from './steps/geo.js';
 import { loadApl, loadBpe, loadFibre, EQUIPEMENTS } from './steps/services.js';
 import { loadCatnat, loadRadon, loadChaleur } from './steps/risques.js';
-import { loadGares } from './steps/mobilite.js';
+import { loadGares, loadGaresIdf, fusionnerGares } from './steps/mobilite.js';
 import { loadAir, loadClimat, loadEau, loadPrixEau, loadDelinquance, loadDpe, loadConstruction, loadCreations, loadIrve, DELITS } from './steps/cadre.js';
 import { buildIris } from './steps/iris.js';
 import { ecrireTrajets } from './steps/trajets.js';
@@ -68,7 +68,13 @@ async function main() {
   const catnat = await loadCatnat(sources.catnat, normaliser);
   const radon = await loadRadon(sources.radon, normaliser);
   const chaleur = await loadChaleur(sources.chaleur, normaliser);
-  const gares = await loadGares(sources.gares);
+  // Gares : horaires SNCF, plus le RER et le Transilien (Île-de-France Mobilités). Sans ces derniers, les communes
+  // franciliennes restent sans gare (donnée indisponible) plutôt que rattachées aux seules gares TER, TGV ou Intercités.
+  const garesSncf = await loadGares(sources.gares);
+  let garesIdf = null;
+  try { garesIdf = await loadGaresIdf(sources.gares_idf); } catch (e) { warn(`horaires du RER et du Transilien indisponibles : ${e.message}`); }
+  const fusion = garesIdf ? fusionnerGares(garesSncf.gares, garesIdf.gares) : { gares: garesSncf.gares, fusionnees: 0 };
+  if (garesIdf) log(`Gares : ${garesSncf.gares.length} SNCF + ${garesIdf.gares.length} RER et Transilien, dont ${fusion.fusionnees} déjà connues des horaires SNCF`);
   // Cadre de vie (3.9). Le prix de l'eau passe par Python (fichiers .xls) : s'il échoue, la donnée reste indisponible.
   const air = await loadAir(sources.air, normaliser);
   const climat = await loadClimat(sources.temperature, sources.gel, normaliser);
@@ -165,10 +171,12 @@ async function main() {
 
   // Distances à vol d'oiseau depuis le point intérieur de la commune : équipement le plus proche, gare desservie.
   const idxEquip = bpe.points.map((pts) => indexPoints(pts, { maxKm: 200 }));
-  const idxGares = indexPoints(gares.gares, { maxKm: 150 });
+  const idxGares = indexPoints(fusion.gares, { maxKm: 150 });
   const idxBornes = indexPoints(irve.stations, { maxKm: 100 });
-  // Réseaux absents des horaires SNCF : RER et Transilien (Île-de-France), Chemins de fer de la Corse ; pas de train outre-mer.
-  const horsGtfs = (dep) => ['75', '77', '78', '91', '92', '93', '94', '95', '2A', '2B'].includes(dep) || dep.startsWith('97');
+  // Réseaux absents des horaires : Chemins de fer de la Corse ; pas de train outre-mer. Île-de-France : seulement avec le RER
+  // et le Transilien.
+  const IDF = ['75', '77', '78', '91', '92', '93', '94', '95'];
+  const horsGtfs = (dep) => (!garesIdf && IDF.includes(dep)) || ['2A', '2B'].includes(dep) || dep.startsWith('97');
   for (const c of communes) {
     const [lon, lat] = c.centre ?? [null, null];
     c.equipDist = c.equip.map((n, k) => {
@@ -177,7 +185,7 @@ async function main() {
       return p ? round(p.km, 1) : null;
     });
     const g = lon == null || horsGtfs(c.dep) ? null : idxGares.plusProche(lon, lat);
-    c.gare = g ? { nom: g.point.nom, km: round(g.km, 1), trains: g.point.trains } : null;
+    c.gare = g ? { nom: g.point.nom, km: round(g.km, 1), trains: g.point.trains, lignes: g.point.lignes ?? null } : null;
     // Borne de recharge : 0 si la commune déclare des points de charge, sinon station la plus proche.
     const b = c.pdc > 0 || lon == null ? null : idxBornes.plusProche(lon, lat);
     c.borneKm = c.pdc > 0 ? 0 : b ? round(b.km, 1) : null;
@@ -327,7 +335,7 @@ async function main() {
       eq: c.equip.flatMap((n, k) => [n, c.equipDist[k]]),
       cn: c.catnat,
       ch: c.chaleur,
-      ga: c.gare ? [c.gare.nom, c.gare.km, c.gare.trains] : null,
+      ga: c.gare ? [c.gare.nom, c.gare.km, c.gare.trains, ...(c.gare.lignes?.length ? [c.gare.lignes.join('')] : [])] : null,
       // Cadre de vie : air [PM2,5, NO2], température et gel [référence, 2050], eau [microbiologie, physico-chimie],
       // prix de l'eau [eau potable, assainissement], délits (taux ou « nd »), DPE [nombre, part F-G], logements commencés par an,
       // créations d'entreprises, bornes [points de charge dans la commune, distance à la plus proche].
@@ -410,7 +418,8 @@ async function main() {
       catnat: { ...pick(sources.catnat, ['titre', 'producteur', 'page', 'definition']), premier: catnat.premier, dernier: catnat.dernier },
       radon: pick(sources.radon, ['titre', 'producteur', 'page', 'definition']),
       chaleur: pick(sources.chaleur, ['titre', 'producteur', 'page', 'definition']),
-      gares: { ...pick(sources.gares, ['titre', 'producteur', 'page', 'definition']), jour: gares.jour, debut: gares.debut, fin: gares.fin },
+      gares: { ...pick(sources.gares, ['titre', 'producteur', 'page', 'definition']), jour: garesSncf.jour, debut: garesSncf.debut, fin: garesSncf.fin },
+      ...(garesIdf ? { gares_idf: { ...pick(sources.gares_idf, ['titre', 'producteur', 'page', 'definition']), mardis: garesIdf.mardis, debut: garesIdf.debut, fin: garesIdf.fin, gares: garesIdf.gares.length, fusionnees: fusion.fusionnees } } : {}),
       air: { ...pick(sources.air, ['titre', 'producteur', 'page', 'definition']), annee: air.annee },
       temperature: pick(sources.temperature, ['titre', 'producteur', 'page', 'definition']),
       gel: pick(sources.gel, ['titre', 'producteur', 'page', 'definition']),

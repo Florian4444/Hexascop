@@ -409,13 +409,20 @@ const EQUIP: Record<string, [string, boolean]> = {
   lycee: ['Lycée', false], poste: ['Bureau, agence ou relais de poste', false], urgences: ['Service d’urgences', false],
 };
 const RADON = ['', 'faible', 'faible, mais des facteurs géologiques peuvent faciliter sa remontée', 'significatif'];
+const dateLongue = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 const jours = (v: number | null | undefined) => (v == null ? INDISPO : `${entier(v)} jour${v >= 2 ? 's' : ''}`);
-/** Gares hors des horaires SNCF publiés : Île-de-France (RER, Transilien), Corse, outre-mer. */
-export function raisonSansGare(dep: string): string | null {
+/** Gares hors des horaires publiés : Corse, outre-mer ; Île-de-France si les horaires du RER et du Transilien manquent. */
+export function raisonSansGare(dep: string, avecIdf = true): string | null {
   if (dep.startsWith('97')) return 'pas de réseau ferré SNCF outre-mer';
   if (dep === '2A' || dep === '2B') return 'les Chemins de fer de la Corse ne figurent pas dans les horaires SNCF publiés';
-  if (['75', '77', '78', '91', '92', '93', '94', '95'].includes(dep)) return 'le RER et le Transilien ne figurent pas dans les horaires SNCF publiés';
+  if (!avecIdf && ['75', '77', '78', '91', '92', '93', '94', '95'].includes(dep)) return 'horaires du RER et du Transilien indisponibles';
   return null;
+}
+/** Lignes du RER et du Transilien d'une gare (« ABD », « HK ») : « RER A, B, D », « Transilien H, K ». */
+export function lignesGare(l: string | undefined): string {
+  if (!l) return '';
+  const rer = [...l].filter((x) => x <= 'E'), tr = [...l].filter((x) => x > 'E');
+  return [rer.length ? `RER ${rer.join(', ')}` : '', tr.length ? `Transilien ${tr.join(', ')}` : ''].filter(Boolean).join(' · ');
 }
 
 /** Services du quotidien, risques et climat, mobilité. */
@@ -437,7 +444,8 @@ function blocCadre(i: number, det: DetailCommune | null, ctx: ContexteFiche, h: 
   const nCat = c.cat[i];
   const ch = det?.ch;
   const ga = det?.ga;
-  const sansGare = raisonSansGare(c.dep[i]);
+  const sansGare = raisonSansGare(c.dep[i], !!s.gares_idf);
+  const lg = lignesGare(ga?.[3]);
   const tr = det?.rp?.tr;
   const trF = meta.recensement_france?.transports;
   const fourchette = ch?.[3] != null && ch?.[4] != null ? `fourchette ${entier(ch[3])} à ${entier(ch[4])}` : '';
@@ -466,13 +474,13 @@ function blocCadre(i: number, det: DetailCommune | null, ctx: ContexteFiche, h: 
   `<section class="bloc">
     <${h}>Mobilité</${h}>
     <table class="valeurs"><tbody>
-      ${ligne('Gare desservie la plus proche', ga ? `${entier(ga[2])} train${ga[2] >= 2 ? 's' : ''} par jour, un mardi type` : '', ga ? `${esc(ga[0])} <span class="sous-val">à ${nf1.format(ga[1])} km</span>${position(ctx, 'gar', i)}` : `${INDISPO}${sansGare ? `<span class="sous-val">${sansGare}</span>` : ''}`)}
+      ${ligne('Gare desservie la plus proche', ga ? `${entier(ga[2])} train${ga[2] >= 2 ? 's' : ''} par jour, un mardi type` : '', ga ? `${esc(ga[0])} <span class="sous-val">à ${nf1.format(ga[1])} km${lg ? `, ${lg}` : ''}</span>${position(ctx, 'gar', i)}` : `${INDISPO}${sansGare ? `<span class="sous-val">${sansGare}</span>` : ''}`)}
       ${ligne('Travail en voiture', `mode principal des actifs, recensement ${s.recensement?.annee ?? ''}`, `${pc(tr?.[4])}${trF ? ` <span class="sous-val">France : ${pc(trF[4])}</span>` : ''}`)}
       ${ligne('Travail en transports en commun', '', `${pc(c.tc[i])}${trF ? ` <span class="sous-val">France : ${pc(trF[5])}</span>` : ''}`)}
       ${ligne('Travail à vélo ou à pied', '', `${tr?.[1] != null && tr?.[2] != null ? pc(tr[1] + tr[2]) : INDISPO}${trF?.[1] != null && trF?.[2] != null ? ` <span class="sous-val">France : ${pc(trF[1] + trF[2])}</span>` : ''}`)}
       ${vie.mobilite}
     </tbody></table>
-    ${fixe(ctx, `<p class="note">Trains qui s’arrêtent en gare, dans les deux sens, horaires SNCF${s.gares?.jour ? ` du mardi ${new Date(s.gares.jour).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}.</p>`)}
+    ${fixe(ctx, `<p class="note">Trains qui s’arrêtent en gare, dans les deux sens, horaires SNCF${s.gares?.jour ? ` du mardi ${dateLongue(s.gares.jour)}` : ''}${s.gares_idf?.mardis?.length ? ` et, pour le RER et le Transilien, d’Île-de-France Mobilités (médiane des mardis du ${dateLongue(s.gares_idf.mardis[0])} au ${dateLongue(s.gares_idf.mardis.at(-1))})` : ''}.</p>`)}
   </section>`];
 }
 

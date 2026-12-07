@@ -220,7 +220,14 @@
     "producteur": "SNCF Voyageurs",
     "page": "https://www.data.gouv.fr/datasets/6853c089b3ed5781f6adfdf7/",
     "url": "https://eu.ftp.opendatasoft.com/sncf/plandata/Export_OpenData_SNCF_GTFS_NewTripId.zip",
-    "definition": "Gare française desservie par au moins un train (TER, Intercités, TGV, tram-train) un mardi type ; trains comptés une fois par gare, dans les deux sens. Le RER, le Transilien et les Chemins de fer de la Corse ne figurent pas dans ces horaires."
+    "definition": "Gare française desservie par au moins un train (TER, Intercités, TGV, tram-train) un mardi type ; trains comptés une fois par gare, dans les deux sens. Le RER et le Transilien, absents de ces horaires, viennent de ceux d'Île-de-France Mobilités ; les Chemins de fer de la Corse ne figurent dans aucun des deux."
+  },
+  "gares_idf": {
+    "titre": "Horaires prévus sur les lignes de transport en commun d'Île-de-France (GTFS)",
+    "producteur": "Île-de-France Mobilités",
+    "page": "https://prim.iledefrance-mobilites.fr/fr/jeux-de-donnees/offre-horaires-tc-gtfs-idfm",
+    "url": "https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip",
+    "definition": "Gares du RER (lignes A à E) et du Transilien (lignes H à V), y compris celles situées hors d'Île-de-France (Château-Thierry, Creil, Malesherbes…), desservies en semaine. Trains comptés une fois par gare, dans les deux sens, pour chacun des mardis des horaires publiés (un mois environ) : la médiane est retenue, pour qu'une fermeture ponctuelle pour travaux ne fasse pas disparaître une gare ; ils s'ajoutent à ceux des horaires SNCF quand les deux jeux décrivent la même gare (moins de 400 m). Métro, tramways et tram-trains ne sont pas comptés."
   },
   "air": {
     "titre": "Concentration de polluants dans l'air (moyennes annuelles par commune)",

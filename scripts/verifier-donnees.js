@@ -35,6 +35,8 @@ if (!(meta.sources?.apl?.annee >= 2020)) err('meta.json : millésime de l’APL 
 if (meta.sources?.bpe?.equipements?.length !== 9) err('meta.json : liste des équipements BPE inattendue');
 if (!/^\d{4}-\d{2}-\d{2}$/.test(meta.sources?.gares?.jour ?? '')) err('meta.json : jour de référence des horaires SNCF absent');
 else if (Date.parse(meta.sources.gares.fin) < Date.now()) avertissements.push(`horaires SNCF expirés (${meta.sources.gares.fin})`);
+if (!meta.sources?.gares_idf) avertissements.push('horaires du RER et du Transilien absents : communes d’Île-de-France sans gare');
+else if (!(meta.sources.gares_idf.gares > 300)) err(`meta.json : trop peu de gares du RER et du Transilien (${meta.sources.gares_idf.gares})`);
 // Cadre de vie : moyennes France plausibles (une erreur de lecture ou d'unité les ferait sortir des plages).
 const vf = meta.vie_france ?? {};
 for (const [k, min, max] of [['pf', 3, 20], ['no2', 3, 40], ['tmo', 8, 16], ['gel', 5, 90], ['eau', 80, 100], ['eaub', 80, 100], ['dpe', 3, 40], ['con', 1, 20], ['cre', 3, 40], ['irv', 0, 20]]) {

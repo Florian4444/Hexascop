@@ -40,7 +40,8 @@ describe('point le plus proche', () => {
 
 describe('gares non couvertes par les horaires SNCF', () => {
   it('signale l’Île-de-France, la Corse et l’outre-mer', () => {
-    expect(raisonSansGare('93')).toMatch(/RER/);
+    expect(raisonSansGare('93')).toBeNull();
+    expect(raisonSansGare('93', false)).toMatch(/RER/);
     expect(raisonSansGare('2A')).toMatch(/Corse/);
     expect(raisonSansGare('974')).toMatch(/outre-mer/);
     expect(raisonSansGare('33')).toBeNull();

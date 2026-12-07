@@ -284,7 +284,7 @@ export interface DetailCommune {
   /** Jours très chauds par an : référence 1976-2005, 2030, 2050, 2050 bas, 2050 haut, 2100. */
   ch?: (number | null)[] | null;
   /** Gare desservie la plus proche : nom, distance (km), trains par jour un mardi type. */
-  ga?: [nom: string, km: number, trains: number] | null;
+  ga?: [nom: string, km: number, trains: number, lignes?: string] | null;
   /** Cadre de vie (scripts/build-data.js) ; absent des données antérieures. */
   cv?: DetailVie;
 }
