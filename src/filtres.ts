@@ -57,7 +57,7 @@ export let valeurs2 = new Float64Array(0);
 /** Terciles de l'indicateur principal et de l'indicateur croisé (null : carte d'un seul indicateur). */
 export let bornesBiv: { a: [number, number]; b: [number, number] } | null = null;
 /** Indicateur croisé avec l'indicateur affiché, s'il y en a un. */
-export const croisement = (): Indicateur | null => (etat.croiser && etat.croiser !== etat.indicateur ? INDICATEURS[etat.croiser] : null);
+export const croisement = (): Indicateur | null => (etat.croiser && etat.croiser !== etat.indicateur && etat.indicateur !== 'famille' && etat.croiser !== 'famille' ? INDICATEURS[etat.croiser] : null);
 /** Classe bivariée (0 à 8 : 3 × tercile principal + tercile croisé), -1 si l'une des deux valeurs manque. */
 export function classeBiv(v: number | null, v2: number | null): number {
   if (!bornesBiv) return -1;
@@ -67,6 +67,7 @@ export function classeBiv(v: number | null, v2: number | null): number {
 /** Classe de couleur d'une unité (commune, département, agrégat) selon son reste à vivre, sa valeur et sa valeur croisée. */
 export function classeUnite(rav: number | null, v: number | null, v2: number | null = null): number {
   const rv = etat.indicateur === 'rav';
+  if (INDICATEURS[etat.indicateur].categoriel) return v == null || Number.isNaN(v) ? -1 : Math.round(v);
   if (bornesBiv && croisement()) return classeBiv(rv ? rav : v, v2);
   return rv ? classeEcart(ecartRef(rav)) : classeSeq(v, bornesIndicateur(etat.indicateur));
 }
@@ -107,8 +108,9 @@ export function calculerFiltres(ravs: Float64Array) {
   }
   const ta = ind2 ? terciles(valeurs, ind.pas) : null, tb = ind2 ? terciles(valeurs2, ind2.pas) : null;
   bornesBiv = ta && tb ? { a: ta, b: tb } : null;
-  const bornes = rav || bornesBiv ? [] : bornesIndicateur(etat.indicateur);
-  const nbClasses = bornesBiv ? 9 : rav ? 11 : bornes.length + 1;
+  const cat = !!ind.categoriel;
+  const bornes = rav || bornesBiv || cat ? [] : bornesIndicateur(etat.indicateur);
+  const nbClasses = cat ? etat.meta.typologie?.familles.length ?? 0 : bornesBiv ? 9 : rav ? 11 : bornes.length + 1;
   effectifs = new Array(nbClasses).fill(0);
   depsRetenus.clear(); regionsRetenues.clear(); epcisRetenus.clear();
   nbRetenues = 0;
@@ -118,7 +120,7 @@ export function calculerFiltres(ravs: Float64Array) {
   const [, pmin, pmax] = TAILLES[filtres.taille] ?? TAILLES[0];
   for (let i = 0; i < n; i++) {
     const v = valeurs[i];
-    classes[i] = bornesBiv ? classeBiv(v, valeurs2[i]) : rav ? classeEcart(ecartRef(Number.isNaN(v) ? null : v)) : classeSeq(v, bornes);
+    classes[i] = cat ? (Number.isNaN(v) ? -1 : v) : bornesBiv ? classeBiv(v, valeurs2[i]) : rav ? classeEcart(ecartRef(Number.isNaN(v) ? null : v)) : classeSeq(v, bornes);
     let ok = true;
     if (filtres.dep && c.dep[i] !== filtres.dep) ok = false;
     else if (filtres.region && etat.depByCode.get(c.dep[i])?.reg !== filtres.region) ok = false;

@@ -113,3 +113,13 @@ export function terciles(valeurs: ArrayLike<number>, pas: number): [number, numb
 
 /** Tercile (0, 1, 2) d'une valeur, -1 si indisponible. */
 export const classeTercile = (v: number | null, b: [number, number]) => (v == null || Number.isNaN(v) ? -1 : v < b[0] ? 0 : v < b[1] ? 1 : 2);
+
+// Familles de communes : palette catégorielle de référence (8 teintes, version fond sombre), dans l'ordre validé.
+// Sur une carte, toutes les paires comptent et huit teintes ne peuvent pas toutes se distinguer pour une vision
+// des couleurs atypique : la légende nomme chaque famille, permet de n'en montrer qu'une, et l'info-bulle la nomme.
+// Attribution aux familles (triées des villes aux plus petites communes) : les paires les plus proches
+// (rose / rouge, jaune / orange) vont à des familles qui se touchent rarement (villes / communes en déclin,
+// communes aisées / à chômage élevé) ; le bleu, le plus distinct, à la famille la plus répandue.
+export const CAT = ['#e24d8b', '#9887ef', '#00a888', '#d28e05', '#338ced', '#0aac23', '#e76624', '#eb6263'];
+const CAT_RGB: RGB[] = CAT.map((h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)) as RGB);
+export const couleurCat = (k: number | null): RGB => (k == null || k < 0 || Number.isNaN(k) ? INDISPO_RGB : CAT_RGB[k % CAT_RGB.length]);

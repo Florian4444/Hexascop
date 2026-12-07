@@ -5,6 +5,7 @@ import { $ } from './dom';
 import { majValeurs } from './maj';
 import { tiroir, ouvrirFiche, ouvrirTiroir, fermerTiroir } from './tiroir';
 import { filtreEnTexte } from './filtres';
+import { poidsEnTexte } from './indices';
 
 let appliqueUrl = false;
 export function vueCourante(): Vue {
@@ -17,7 +18,7 @@ export function vueCourante(): Vue {
 /** Écrit l'état courant dans l'adresse ; `etape` ajoute une entrée à l'historique (bouton Retour). */
 export function synchroniserUrl(etape = false) {
   if (appliqueUrl || !etat.communes) return;
-  ecrireUrl(etat.params, etat.indicateur, vueCourante(), etape, filtreEnTexte(), etat.niveau, etat.annee, etat.croiser);
+  ecrireUrl(etat.params, etat.indicateur, vueCourante(), etape, filtreEnTexte(), etat.niveau, etat.annee, etat.croiser, poidsEnTexte());
 }
 /** Ouvre le panneau décrit par l'adresse (au chargement, ou au retour arrière). */
 export function appliquerVue(v: Vue, voler: boolean) {

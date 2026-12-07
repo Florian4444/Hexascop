@@ -10,6 +10,7 @@ export const GROUPES = {
   cadre: ['apl', 'fib', 'cat', 'jtc', 'rad', 'gar', 'tc'], // services, risques, mobilité : indicateurs et fiche
   epci: ['ep'], // intercommunalité de rattachement : carte par intercommunalité
   series: ['sva', 'svm'], // prix médians DVF par année : curseur temporel
+  typologie: ['typ'], // famille de communes : carte, fiche
 };
 
 /** Sépare l'objet communes complet en fichier principal + un fichier par groupe. */

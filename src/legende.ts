@@ -1,5 +1,5 @@
 // Légende de la carte.
-import { classesLegende, BORNES, SEQ, BIV } from './scale';
+import { classesLegende, BORNES, SEQ, BIV, CAT } from './scale';
 import { eurosSigne, entier } from './format';
 import { etat, esc, assurerColonnes, type IndicateurId } from './etat';
 import { INDICATEURS, bornesIndicateur, anneesDvf, rangAnnee, optionsIndicateurs, type Indicateur } from './indicateurs';
@@ -41,7 +41,7 @@ function selection(libelles: string[]): string {
 /** « Croiser avec » : second indicateur de la carte (terciles × terciles). */
 const choixCroiser = () => `<label class="niveau-choix">Croiser avec <select id="croiser">
   <option value="" ${etat.croiser ? '' : 'selected'}>aucun indicateur</option>
-  ${optionsIndicateurs(etat.croiser ?? ('' as IndicateurId)).replace(new RegExp(`<option value="${etat.indicateur}"[^<]*</option>`), '')}</select></label>`;
+  ${optionsIndicateurs(etat.croiser ?? ('' as IndicateurId), ['famille']).replace(new RegExp(`<option value="${etat.indicateur}"[^<]*</option>`), '')}</select></label>`;
 
 const NIV = ['bas', 'moyen', 'élevé'];
 /** Libellé d'un tercile : « moins de 1 200 €/m² », « de … à … », « … et plus ». */
@@ -122,6 +122,21 @@ export function majLegende() {
   const niveau = NOMS_NIVEAU[carte.map ? carte.niveauAffiche : 'departement'];
   const moyenne = niveau === 'commune' ? '' : ' (moyennes pondérées par la population)';
   const refTxt = `<div class="ref"><p>Référence : <b>${esc(etat.reference.libelle)}</b>, reste à vivre ${eurosSigne(etat.reference.rav)}.</p></div>`;
+  if (INDICATEURS[etat.indicateur].categoriel) {
+    const fam = etat.meta.typologie?.familles ?? [];
+    const libelles = fam.map((f) => f.nom);
+    $('legende').innerHTML = `
+      <h2>Couleur : famille de communes</h2>
+      <div class="familles${classeChoisie != null ? ' choix' : ''}" role="group" aria-label="Familles de communes. Choisir une famille ne montre qu’elle sur la carte.">
+        ${fam.map((f, k) => { const n = effectifs[k] ?? 0; return `<button type="button" class="classe famille" data-classe="${k}" aria-pressed="${classeChoisie === k}">
+          <span class="pastille" style="background:${CAT[k % CAT.length]}"></span><span class="nom">${esc(f.nom)}</span><span class="n">${entier(n)}</span></button>`; }).join('')}
+      </div>
+      <div class="leg-detail">${choixNiveau()}</div>
+      <p class="pied leg-detail"><span class="indispo"></span>Donnée indisponible (trop de caractéristiques manquantes) · familles calculées par regroupement statistique sur ${etat.meta.typologie?.variables.length ?? ''} caractéristiques (Méthode) · nombre de communes par famille${niveau === 'commune' ? '' : ` · vue par ${niveau} : famille la plus répandue (en nombre de communes)`}</p>
+      ${selection(libelles)}
+      ${boutonLegende()}`;
+    return;
+  }
   const ind2 = bornesBiv ? croisement() : null;
   if (ind2) {
     const ind = INDICATEURS[etat.indicateur];

@@ -2,6 +2,7 @@
 import { etat, esc } from './etat';
 import { entier, pct } from './format';
 import { SEUIL_T12_M2 } from './calc';
+import { INDICES, SEUIL_POIDS, centilesVariable, correlation, scores, poidsDe } from './indices';
 import { ABATTEMENT, BAREME, DECOTE, DECOTE_COUPLE, PLAFOND_QF, SEUIL_RECOUVREMENT } from './impot';
 
 const lien = (url: string, txt: string) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(txt)}</a>`;
@@ -16,6 +17,25 @@ function couverture(): Record<string, { n: number; total: number }> {
   const vide = { n: 0, total };
   return { apl: c.apl ? compte(c.apl) : vide, fib: c.fib ? compte(c.fib) : vide, gar: c.gar ? compte(c.gar) : vide, jtc: c.jtc ? compte(c.jtc) : vide, rad: c.rad ? compte(c.rad) : vide,
     cho: c.cho ? compte(c.cho) : vide, loyer: compte(c.la), pa: compte(c.pa), pm: compte(c.pm), rev: compte(c.rev), sal: compte(c.sal), carb, tf: { n: etat.meta.couverture?.tfpb ?? 0, total }, frag };
+}
+
+/** Indices : variables, sens, poids, couverture et corrélations entre variables d'un même indice. */
+function methodeIndices(): string {
+  const c = etat.communes;
+  if (!c) return '';
+  const nf = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return INDICES.map((ind) => {
+    const ps = ind.variables.map((v) => centilesVariable(c, ind, v));
+    const n = Array.from(scores(c, ind.id)).filter((x) => !Number.isNaN(x)).length;
+    const paires: string[] = [];
+    for (let a = 0; a < ps.length; a++) for (let b = a + 1; b < ps.length; b++) {
+      const r = correlation(ps[a], ps[b]);
+      paires.push(`${esc(ind.variables[a].lib.toLowerCase())} / ${esc(ind.variables[b].lib.toLowerCase())} : ${r == null ? 'non calculable' : nf.format(r)}`);
+    }
+    return `<dt>${esc(ind.court)}</dt><dd>${esc(ind.note)} Variables : ${ind.variables.map((v) => `${esc(v.lib.toLowerCase())} (${v.sens > 0 ? (ind.risque ? 'plus = plus exposé' : 'plus = mieux') : (ind.risque ? 'moins = plus exposé' : 'moins = mieux')}, poids ${poidsDe(ind.id, v.id)})`).join(' ; ')}.
+      ${ind.geometrique ? 'Moyenne géométrique des rangs.' : 'Moyenne arithmétique des rangs.'} Score calculé pour ${entier(n)} communes sur ${entier(c.code.length)}.
+      Corrélations de rang entre variables : ${paires.join(' ; ')}.</dd>`;
+  }).join('');
 }
 
 export function renduMethode(): string {
@@ -100,6 +120,11 @@ export function renduMethode(): string {
       <dd>Chaque indicateur est coupé en trois classes de même effectif (terciles des communes) : bas, moyen, élevé. Les neuf croisements reçoivent chacun une couleur ; l’indicateur principal fonce vers le vert, l’indicateur croisé vers le violet, les deux ensemble vers le bleu sombre. Palette construite pour rester lisible avec une vision des couleurs atypique ; chaque case de la légende donne son nombre de communes, et l’info-bulle nomme les deux classes. Une commune où l’une des deux valeurs manque est grisée.</dd>
       <dt>Communes similaires</dt>
       <dd>Dans la fiche, les communes les plus proches sur dix caractéristiques : population (échelle logarithmique), niveau de vie médian, taux de chômage, emplois pour 100 actifs occupés, part de propriétaires, part de résidences secondaires, accès aux médecins généralistes, distance à une gare (échelle logarithmique), évolution de la population et jours très chauds en 2050. Chaque caractéristique est centrée et réduite (écart à la moyenne des communes divisé par l’écart-type), puis la distance est l’écart quadratique moyen sur les caractéristiques connues à la fois pour les deux communes, à poids égaux (au moins sept sur dix). Le reste à vivre et les prix n’entrent pas dans le calcul : ils permettent justement de comparer des communes qui se ressemblent par ailleurs.</dd>
+      <dt>Indices synthétiques (méthode commune)</dt>
+      <dd>Chaque variable est transformée en rang centile orienté : la part des communes qui font moins bien (les ex aequo comptent pour moitié). Un 72 se lit « mieux placée que 72 % des communes » ; le rang résiste aux valeurs extrêmes. Le score d’un indice est la moyenne des rangs de ses variables avec les poids affichés (1 par défaut, réglables de 0 à 3 dans la fiche) ; il n’est calculé que si au moins ${Math.round(SEUIL_POIDS * 100)} % du poids est renseigné, et marqué « partiel » en dessous de 100 %. Aucune valeur manquante n’est remplacée. Le rang d’une commune est donné parmi les communes de même taille (au choix : du département, ou de France), avec une fourchette : les poids varient au hasard de ±20 % cent fois, et la fourchette couvre 90 % des rangs obtenus. Sur la carte, la valeur d’un département est la moyenne des scores de ses communes pondérée par la population. Les indices ne s’additionnent pas en une note unique : il n’y a pas de « meilleure commune de France ».</dd>
+      ${methodeIndices()}
+      <dt>Familles de communes (typologie)</dt>
+      <dd>Regroupement des communes en ${m.typologie?.k ?? 8} familles par k-moyennes sur ${m.typologie ? m.typologie.variables.map((v) => esc(v.lib)).join(', ') : 'onze caractéristiques'}. La population, les écarts à une gare, les emplois, les résidences secondaires et les prix sont pris en logarithme ; chaque caractéristique est centrée, réduite et écrêtée à ±3 écarts-types, pour que quelques valeurs extrêmes ne forment pas une famille à elles seules. Une commune dont moins de ${m.typologie?.min_connues ?? 8} caractéristiques sont connues n’est rangée dans aucune famille. Le calcul est déterministe (graine fixe, meilleur de six essais). Le nom de chaque famille est produit automatiquement : la taille de sa commune médiane, puis ses deux traits les plus éloignés de la moyenne ; la fiche donne le profil complet. Sur la carte, huit teintes ne peuvent pas toutes se distinguer pour une vision des couleurs atypique : la légende nomme chaque famille et permet de n’en montrer qu’une.</dd>
       <dt>Recherche par code postal ou adresse</dt>
       <dd>${lien('https://geoservices.ign.fr/documentation/services/services-geoplateforme/geocodage', 'Service de géocodage de la Géoplateforme')} (IGN, Base adresse nationale). Seule une saisie qui ressemble à un code postal ou à une adresse lui est envoyée, pour trouver la commune ; la recherche par nom de commune reste sur votre appareil.</dd>
     </dl>

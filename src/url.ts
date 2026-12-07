@@ -24,6 +24,8 @@ export interface EtatUrl {
   annee: number | null;
   /** Indicateur croisé (carte bivariée). */
   croiser: IndicateurId | null;
+  /** Poids modifiés des indices synthétiques (texte compact, lu par indices.ts). */
+  poids: string | null;
 }
 
 type Champ = { cle: string; lire: (v: string) => unknown; ecrire: (v: any) => string };
@@ -52,7 +54,7 @@ const CHAMPS: { [K in keyof Params]: Champ } = {
   duree: { cle: 'duree', lire: (v) => { const n = nombre(5, 25)(v) as number | undefined; return n == null ? undefined : Math.round(n); }, ecrire: String },
   impot: { cle: 'impot', ...choix({ true: 'oui', false: 'non' }), lire: (v) => (v === 'non' ? false : v === 'oui' ? true : undefined) },
 };
-const CLES_VUE = ['commune', 'comparer', 'classements', 'tableau', 'trouver', 'filtre', 'niveau', 'carte', 'annee', 'croiser'];
+const CLES_VUE = ['commune', 'comparer', 'classements', 'tableau', 'trouver', 'filtre', 'niveau', 'carte', 'annee', 'croiser', 'poids'];
 const NIVEAUX = ['region', 'departement', 'epci'] as const;
 const CODE = /^[0-9AB]{5}$/;
 
@@ -84,12 +86,13 @@ export function lireUrl(): EtatUrl {
     params, indicateur, vue, filtre: q.get('filtre'), niveau: NIVEAUX.find((x) => x === n) ?? 'auto',
     annee: indicateur === 'achat' && Number.isInteger(an) && an >= 2000 && an <= 2100 ? an : null,
     croiser: cr && cr in INDICATEURS && cr !== (indicateur ?? 'rav') ? (cr as IndicateurId) : null,
+    poids: q.get('poids'),
   };
 }
 
 /** Met l'adresse à jour ; `nouvelleEntree` crée une étape d'historique (ouverture ou fermeture d'un panneau). */
 export function ecrireUrl(params: Params, indicateur: IndicateurId, vue: Vue, nouvelleEntree: boolean, filtre = '', niveau = 'auto',
-  annee: number | null = null, croiser: IndicateurId | null = null) {
+  annee: number | null = null, croiser: IndicateurId | null = null, poids = '') {
   const q = new URLSearchParams(location.search);
   for (const ch of Object.values(CHAMPS)) q.delete(ch.cle);
   for (const k of CLES_VUE) q.delete(k);
@@ -106,6 +109,7 @@ export function ecrireUrl(params: Params, indicateur: IndicateurId, vue: Vue, no
   if (niveau !== 'auto') q.set('niveau', niveau);
   if (annee != null && indicateur === 'achat') q.set('annee', String(annee));
   if (croiser && croiser !== indicateur) q.set('croiser', croiser);
+  if (poids) q.set('poids', poids);
   const s = q.toString().replace(/=(?=&|$)/g, '').replace(/%2C/g, ',').replace(/%3A/g, ':');
   const url = `${location.pathname}${s ? `?${s}` : ''}${location.hash}`;
   if (url === `${location.pathname}${location.search}${location.hash}`) return;

@@ -8,7 +8,8 @@ export { DEFAUTS, HORS_DVF, raisonHorsDvf, esc } from './commun';
 
 export type IndicateurId = 'rav' | 'loyer' | 'achat' | 'bien' | 'votrebien' | 'surfaceachat' | 'annees' | 'evolution' | 'ventes' | 'revenu' | 'salaire'
   | 'chomage' | 'emplois' | 'evolemploi' | 'evolpop' | 'proprietaires' | 'sociaux' | 'residsec' | 'vacants'
-  | 'medecins' | 'fibre' | 'catnat' | 'chaleur' | 'gare' | 'transports';
+  | 'medecins' | 'fibre' | 'catnat' | 'chaleur' | 'gare' | 'transports'
+  | 'ilogement' | 'iservices' | 'idynamisme' | 'iattractivite' | 'iclimat' | 'famille';
 
 /** Indicateurs du recensement (groupe de colonnes « territoire »). */
 export const INDICATEURS_TERRITOIRE: IndicateurId[] = ['chomage', 'emplois', 'evolemploi', 'evolpop', 'proprietaires', 'sociaux', 'residsec', 'vacants'];
@@ -50,6 +51,12 @@ export function groupesRequis(indicateur: IndicateurId, salaireMode: Params['sal
   const g = new Set<Groupe>();
   if (croiser && croiser !== indicateur) for (const x of groupesRequis(croiser, salaireMode, null, null)) g.add(x);
   if (indicateur === 'achat' && annee != null) g.add('series');
+  // Indices : colonnes de leurs variables ; famille de communes : sa colonne.
+  const parIndice: Partial<Record<IndicateurId, Groupe[]>> = {
+    ilogement: ['ventes', 'revenus', 'appartements'], iservices: ['cadre'], idynamisme: ['territoire'],
+    iattractivite: ['territoire', 'ventes'], iclimat: ['cadre'], famille: ['typologie'],
+  };
+  for (const x of parIndice[indicateur] ?? []) g.add(x);
   if (['achat', 'bien', 'votrebien', 'surfaceachat', 'annees', 'evolution', 'ventes'].includes(indicateur)) g.add('ventes');
   if (indicateur === 'revenu') g.add('revenus');
   if (INDICATEURS_TERRITOIRE.includes(indicateur)) g.add('territoire');

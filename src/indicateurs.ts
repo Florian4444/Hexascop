@@ -5,10 +5,11 @@ import { SEUIL_T12_M2, capaciteAchat } from './calc';
 import { euros, eurM2, entier, INDISPO } from './format';
 import { bornesQuantiles } from './scale';
 import type { Recensement, Departement } from './data';
+import { INDICES, scores, poidsEnTexte, type IndiceId } from './indices';
 
 export interface Indicateur {
   id: IndicateurId;
-  groupe: 'Budget' | 'Immobilier' | 'Revenus' | 'Logement' | 'Emploi et population' | 'Services' | 'Risques et climat' | 'Mobilité';
+  groupe: 'Budget' | 'Immobilier' | 'Revenus' | 'Logement' | 'Emploi et population' | 'Services' | 'Risques et climat' | 'Mobilité' | 'Indices et familles';
   court: string;
   libelle: () => string;
   unite: string;
@@ -20,6 +21,8 @@ export interface Indicateur {
   dvf?: boolean;
   /** Valeurs signées (évolutions) : la légende affiche + et −. */
   signe?: boolean;
+  /** Catégories (familles de communes) : une couleur par valeur, pas de classes ordonnées. */
+  categoriel?: boolean;
 }
 
 const nf1 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
@@ -182,6 +185,64 @@ Object.assign(INDICATEURS, {
     'tc', (d) => d.recensement?.transports?.[5], '%', 1, (v) => `${nf1.format(v)} %`),
 } satisfies Partial<Record<IndicateurId, Indicateur>>);
 
+// ——— Indices synthétiques et familles de communes ———
+/** Moyenne par département, pondérée par la population, d'une valeur communale (cache par tableau de valeurs). */
+const cacheDep = new WeakMap<object, Map<string, number | null>>();
+function moyenneDep(cle: object, val: (i: number) => number, code: string): number | null {
+  let m = cacheDep.get(cle);
+  if (!m) {
+    const c = etat.communes!;
+    const acc = new Map<string, [number, number]>();
+    for (let i = 0; i < c.code.length; i++) {
+      const v = val(i), p = c.pop[i] ?? 0;
+      if (Number.isNaN(v) || !p) continue;
+      const a = acc.get(c.dep[i]) ?? [0, 0];
+      a[0] += v * p; a[1] += p;
+      acc.set(c.dep[i], a);
+    }
+    m = new Map([...acc].map(([k, [s, w]]) => [k, w ? s / w : null]));
+    cacheDep.set(cle, m);
+  }
+  return m.get(code) ?? null;
+}
+const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+for (const x of INDICES) {
+  (INDICATEURS as Record<string, Indicateur>)[x.id] = {
+    id: x.id as IndicateurId, groupe: 'Indices et familles', court: x.court, unite: 'sur 100', pas: 1,
+    libelle: () => `${x.lib} (score sur 100, ${x.risque ? 'plus haut = plus exposé' : 'rang centile moyen : plus haut = mieux placé'})`,
+    fmt: (v) => (v == null ? INDISPO : `${nf0.format(v)} / 100`),
+    commune: (i) => { const s = etat.communes ? scores(etat.communes, x.id as IndiceId)[i] : NaN; return Number.isNaN(s) ? null : s; },
+    departement: (code) => { if (!etat.communes) return null; const s = scores(etat.communes, x.id as IndiceId); return moyenneDep(s, (i) => s[i], code); },
+  };
+}
+/** Famille la plus répandue d'un département (en nombre de communes : les villes concentrent la population, pas le territoire). */
+const cacheFamilleDep = new WeakMap<object, Map<string, number>>();
+function familleDep(code: string): number | null {
+  const c = etat.communes;
+  if (!c?.typ) return null;
+  let m = cacheFamilleDep.get(c.typ);
+  if (!m) {
+    const acc = new Map<string, Map<number, number>>();
+    for (let i = 0; i < c.code.length; i++) {
+      const t = c.typ[i];
+      if (t == null) continue;
+      const a = acc.get(c.dep[i]) ?? new Map<number, number>();
+      a.set(t, (a.get(t) ?? 0) + 1);
+      acc.set(c.dep[i], a);
+    }
+    m = new Map([...acc].map(([k, a]) => [k, [...a].sort((x, y) => y[1] - x[1])[0][0]]));
+    cacheFamilleDep.set(c.typ, m);
+  }
+  return m.get(code) ?? null;
+}
+(INDICATEURS as Record<string, Indicateur>).famille = {
+  id: 'famille', groupe: 'Indices et familles', court: 'Famille de communes', unite: '', pas: 1, categoriel: true,
+  libelle: () => 'Famille de communes (typologie des territoires)',
+  fmt: (v) => (v == null ? INDISPO : etat.meta?.typologie?.familles[v]?.nom ?? INDISPO),
+  commune: (i) => etat.communes?.typ?.[i] ?? null,
+  departement: familleDep,
+};
+
 const cacheBornes = new Map<string, number[]>();
 /** Seuils de classes de l'indicateur, calculés sur les communes (mêmes couleurs aux deux niveaux). */
 export function bornesIndicateur(id: IndicateurId): number[] {
@@ -200,7 +261,8 @@ export function bornesIndicateur(id: IndicateurId): number[] {
   const cle = id === 'loyer' ? `loyer-${p.logement}-${p.surface < SEUIL_T12_M2}`
     : id === 'achat' || id === 'bien' || id === 'evolution' || id === 'ventes' ? `${id}-${p.logement}`
     : id === 'votrebien' ? `${id}-${p.logement}-${p.surface}`
-    : id === 'rav' || id === 'surfaceachat' || id === 'annees' ? `${id}-${JSON.stringify(p)}` : id;
+    : id === 'rav' || id === 'surfaceachat' || id === 'annees' ? `${id}-${JSON.stringify(p)}`
+    : INDICES.some((x) => x.id === id) ? `${id}-${poidsEnTexte()}` : id;
   if (!cacheBornes.has(cle) && etat.communes) {
     const ind = INDICATEURS[id];
     const v: number[] = [];
@@ -214,8 +276,8 @@ export function bornesIndicateur(id: IndicateurId): number[] {
 }
 
 /** Options groupées (Budget, Immobilier, Revenus) pour les listes d'indicateurs. */
-export function optionsIndicateurs(actif: IndicateurId): string {
-  const groupes = ['Budget', 'Immobilier', 'Revenus', 'Logement', 'Emploi et population', 'Services', 'Risques et climat', 'Mobilité'] as const;
-  return groupes.map((g) => `<optgroup label="${g}">${Object.values(INDICATEURS).filter((x) => x.groupe === g)
+export function optionsIndicateurs(actif: IndicateurId, exclure: IndicateurId[] = []): string {
+  const groupes = ['Budget', 'Indices et familles', 'Immobilier', 'Revenus', 'Logement', 'Emploi et population', 'Services', 'Risques et climat', 'Mobilité'] as const;
+  return groupes.map((g) => `<optgroup label="${g}">${Object.values(INDICATEURS).filter((x) => x.groupe === g && !exclure.includes(x.id))
     .map((x) => `<option value="${x.id}" ${x.id === actif ? 'selected' : ''}>${x.court}</option>`).join('')}</optgroup>`).join('');
 }

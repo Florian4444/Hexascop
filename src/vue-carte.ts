@@ -3,7 +3,7 @@ import type { Geometry } from 'geojson';
 import { loadCommuneShapes, loadRegionShapes, loadEpciShapes, chargerGroupes } from './data';
 import { fragilite } from './calc';
 import { Carte, SEUIL_ZOOM_COMMUNES, type F, type ModeNiveau } from './map';
-import { couleurEcart, couleurSeq, couleurBiv } from './scale';
+import { couleurEcart, couleurSeq, couleurBiv, couleurCat } from './scale';
 import { etat, detailCommune, detailDepartement, ecartRef } from './etat';
 import { INDICATEURS, bornesIndicateur } from './indicateurs';
 import { medianePonderee } from './stats';
@@ -73,11 +73,12 @@ export function encodage() {
   const ind = INDICATEURS[etat.indicateur];
   const ind2 = bornesBiv ? croisement() : null;
   const seq = etat.indicateur !== 'rav';
-  const bornes = seq && !ind2 ? bornesIndicateur(etat.indicateur) : [];
+  const cat = !!ind.categoriel;
+  const bornes = seq && !ind2 && !cat ? bornesIndicateur(etat.indicateur) : [];
   return {
     ind,
     ind2,
-    couleur: (rav: number | null, v: number | null, v2: number | null = null) => (ind2 ? couleurBiv(classeUnite(rav, v, v2))
+    couleur: (rav: number | null, v: number | null, v2: number | null = null) => (cat ? couleurCat(v) : ind2 ? couleurBiv(classeUnite(rav, v, v2))
       : seq ? couleurSeq(v, bornes) : couleurEcart(ecartRef(rav))),
   };
 }
@@ -130,6 +131,24 @@ export function majAgregats() {
         yield [k, noms.get(k) ?? c.nom[i], p, ravs[i], rav ? ravs[i] : valeurs[i], ind2 ? valeurs2[i] : NaN] as Entree;
       }
     })());
+  }
+  // Familles de communes : la famille la plus répandue (en nombre de communes) de la région ou de l'intercommunalité, pas une moyenne.
+  if (ind.categoriel && c?.typ) {
+    const acc = { region: new Map<string, Map<number, number>>(), epci: new Map<string, Map<number, number>>() };
+    for (let i = 0; i < c.code.length; i++) {
+      const t = c.typ[i];
+      if (t == null) continue;
+      const cles = [['region', etat.depByCode.get(c.dep[i])?.reg ?? ''], ...(c.ep ? [['epci', cleEpci(i)]] : [])] as ['region' | 'epci', string][];
+      for (const [niv, k] of cles) {
+        const m = acc[niv].get(k) ?? new Map<number, number>();
+        m.set(t, (m.get(t) ?? 0) + 1);
+        acc[niv].set(k, m);
+      }
+    }
+    for (const niv of ['region', 'epci'] as const) for (const [k, a] of agregats[niv]) {
+      const m = acc[niv].get(k);
+      a.v = m ? [...m].sort((x, y) => y[1] - x[1])[0][0] : null;
+    }
   }
   for (const [niveau, fs] of [['region', regionFeatures], ['epci', epciFeatures]] as const) {
     for (const f of fs) {

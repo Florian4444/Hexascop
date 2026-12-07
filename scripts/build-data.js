@@ -6,6 +6,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { ROOT, OUT, log, round, writeJSON, humanSize } from './lib/util.js';
 import { decouper } from './lib/groupes-communes.js';
+import { typologie } from './lib/typologie.js';
 import {
   loadContours, loadPopulation, loadUnitesUrbaines, loadCogMouvements, makeCodeMapper, plmParent, PLM,
 } from './steps/referentiel.js';
@@ -247,6 +248,12 @@ async function main() {
   // Taux de taxe foncière : dans les fichiers de détail ; ici, seulement la couverture (page Méthode).
   const couvertureTfpb = communes.filter((c) => c.tfpb?.total != null).length;
   // Fichier principal (carte du reste à vivre) et colonnes chargées à la demande par le site.
+  // Typologie des territoires : familles de communes (k-moyennes sur les colonnes publiées).
+  const typo = typologie(core);
+  core.typ = typo.typ;
+  core.champs.typ = 'famille de communes : indice dans meta.typologie.familles (null : trop de données manquantes)';
+  const { typ: _typ, ...typoMeta } = typo;
+  log(`typologie : ${typo.familles.length} familles, ${typo.typ.filter((x) => x == null).length} communes sans famille`);
   const { base, fichiers } = decouper(core);
   await writeJSON('communes.json', base);
   for (const [f, g] of Object.entries(fichiers)) await writeJSON(f, g);
@@ -345,6 +352,7 @@ async function main() {
     recensement_france: indRp(rp.france),
     services_france: { apl: apl.france, fibre: fibre.france },
     epcis,
+    typologie: typoMeta,
   };
   await writeJSON('meta.json', meta);
 

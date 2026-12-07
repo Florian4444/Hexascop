@@ -15,6 +15,7 @@ import { brancherLegende, majLegende } from './legende';
 import { brancherTiroir, ouvrirFiche, ouvrirTiroir, rafraichirTiroir, tiroir } from './tiroir';
 import { appliquerIndicateur, appliquerVue, synchroniserUrl } from './adresse';
 import { lireFiltre, filtreEnTexte } from './filtres';
+import { lirePoids, poidsEnTexte } from './indices';
 
 // ——— Démarrage ———
 async function demarrer() {
@@ -25,6 +26,7 @@ async function demarrer() {
   etat.annee = depuisUrl.annee;
   etat.croiser = depuisUrl.croiser;
   lireFiltre(depuisUrl.filtre);
+  lirePoids(depuisUrl.poids);
   etat.niveau = depuisUrl.niveau;
   construireReglages();
   construireOutremer();
@@ -76,6 +78,7 @@ async function demarrer() {
   window.addEventListener('popstate', () => {
     const u = lireUrl();
     if (u.filtre !== (filtreEnTexte() || null)) { lireFiltre(u.filtre); majFiltres(); }
+    if ((u.poids ?? '') !== poidsEnTexte()) { lirePoids(u.poids); majValeurs(); }
     if (u.niveau !== etat.niveau) choisirNiveau(u.niveau, majValeurs).catch((e) => console.error(e));
     appliquerIndicateur(u);
     appliquerVue(u.vue, true);

@@ -2,6 +2,10 @@
 import { chargerGroupes, groupesPresents, loadDetail, TOUS_GROUPES, type DetailCommune } from './data';
 import { etat, contexteFiche, detailCommune, esc, nomDep } from './etat';
 import { similaires, CARACTERISTIQUES, MIN_COMMUNES } from './similaires';
+import { INDICES, scoreCommune, rangEtFourchette, centilesVariable, poidsDe, choisirPoids, poidsParDefaut, poidsEnTexte, versionDesPoids, type IndiceId } from './indices';
+import { TAILLES } from './classements';
+import { CAT } from './scale';
+import { majValeurs } from './maj';
 import { euros, eurosSigne, entier } from './format';
 import { ravs } from './vue-carte';
 import { brancherRecherche } from './recherche';
@@ -21,6 +25,81 @@ import { carte, margesCarte, depBbox, cadrerUnite } from './vue-carte';
 let rayonSimilaires = 0;
 const RAYON = 50;
 let voisines: number[] = [];
+// ——— Indices synthétiques (onglet de la fiche) ———
+type Portee = 'taille' | 'dep' | 'france';
+let portee: Portee = 'taille';
+const nfr = new Intl.NumberFormat('fr-FR');
+const ordinal = (n: number) => `${nfr.format(n)}${n === 1 ? 'er' : 'e'}`;
+/** Communes parmi lesquelles la commune i est classée. */
+function groupePortee(i: number): { ids: number[]; lib: string } {
+  const c = etat.communes!;
+  const ids: number[] = [];
+  if (portee === 'dep') { for (let j = 0; j < c.code.length; j++) if (c.dep[j] === c.dep[i]) ids.push(j); return { ids, lib: `communes du département (${nomDep(c.dep[i])})` }; }
+  if (portee === 'france') return { ids: c.code.map((_, j) => j), lib: 'communes de France' };
+  const p = c.pop[i];
+  const k = p == null ? 0 : TAILLES.findIndex(([, a, b], n) => n > 0 && p >= a && p < b);
+  if (k <= 0) return { ids: c.code.map((_, j) => j), lib: 'communes de France' };
+  const [lib, a, b] = TAILLES[k];
+  for (let j = 0; j < c.code.length; j++) { const q = c.pop[j]; if (q != null && q >= a && q < b) ids.push(j); }
+  return { ids, lib: `communes de même taille (${lib.replace(/^Plus de/, 'plus de').replace(/^Moins de/, 'moins de')}${/hab\.$/.test(lib) ? '' : ' hab.'})` };
+}
+const cacheRangs = new Map<string, ReturnType<typeof rangEtFourchette>>();
+function renduIndices(i: number): string {
+  const c = etat.communes!;
+  const g = groupePortee(i);
+  const portees: [Portee, string][] = [['taille', 'Même taille'], ['dep', 'Département'], ['france', 'France']];
+  const cartes = INDICES.map((ind) => {
+    const sc = scoreCommune(c, ind.id, i);
+    const cle = `${i}|${ind.id}|${portee}|${versionDesPoids()}`;
+    if (!cacheRangs.has(cle)) cacheRangs.set(cle, sc.score == null ? null : rangEtFourchette(c, ind.id, i, g.ids));
+    const r = cacheRangs.get(cle)!;
+    const lignes = ind.variables.map((v) => {
+      const p = centilesVariable(c, ind, v)[i];
+      const w = poidsDe(ind.id, v.id);
+      const txt = Number.isNaN(p) ? 'donnée indisponible' : ind.risque ? `plus exposée que ${Math.round(p)} % des communes` : `mieux placée que ${Math.round(p)} % des communes`;
+      return `<tr class="${w ? '' : 'ignoree'}"><th scope="row">${esc(v.lib)}<span class="sous-val">${txt}</span></th>
+        <td class="barre-c" aria-hidden="true">${Number.isNaN(p) ? '' : `<span style="width:${Math.max(1, p)}%"></span>`}</td>
+        <td><label class="visuel-masque" for="poids-${ind.id}-${v.id}">Poids : ${esc(v.lib)}</label><select id="poids-${ind.id}-${v.id}" data-poids="${ind.id}.${v.id}">
+          ${[[0, 'ignorée'], [1, '× 1'], [2, '× 2'], [3, '× 3']].map(([x, l]) => `<option value="${x}" ${x === w ? 'selected' : ''}>${l}</option>`).join('')}</select></td></tr>`;
+    }).join('');
+    return `<section class="bloc indice">
+      <h3>${esc(ind.court)} <span class="score-indice">${sc.score == null ? 'indisponible' : `${Math.round(sc.score)}<small> / 100</small>`}</span></h3>
+      <p class="note">${esc(ind.note)}</p>
+      ${sc.score == null ? `<p class="note">Donnée indisponible : moins de 75 % du poids est renseigné${sc.manquantes.length ? ` (manque : ${sc.manquantes.map((x) => x.toLowerCase()).join(', ')})` : ''}.</p>`
+        : `${sc.couverture < 1 ? `<p class="note partiel">Score partiel : ${sc.manquantes.map((x) => x.toLowerCase()).join(', ')} ${sc.manquantes.length > 1 ? 'manquent' : 'manque'}.</p>` : ''}
+           ${r ? `<p class="rang"><b>${ordinal(r.rang)}</b> sur ${nfr.format(r.sur)} ${esc(g.lib)}${ind.risque ? ' (1er = le plus exposé)' : ''}. ${r.bas === r.haut ? 'Rang stable quand les poids varient de ±20 %.' : `Entre le ${ordinal(r.bas)} et le ${ordinal(r.haut)} rang quand les poids varient de ±20 %.`}</p>` : ''}`}
+      <table class="contrib"><caption class="visuel-masque">Variables, position et poids : ${esc(ind.court)}</caption>
+        <thead><tr><th scope="col">Variable</th><th scope="col">Position</th><th scope="col">Poids</th></tr></thead><tbody>${lignes}</tbody></table>
+    </section>`;
+  }).join('');
+  return `<section class="bloc"><h3>Indices synthétiques</h3>
+    <p class="note">Chaque variable devient un rang : « mieux placée que 72 % des communes ». Le score est la moyenne de ces rangs, avec les poids choisis ci-dessous${poidsEnTexte() ? ' (poids modifiés)' : ''}. Aucune valeur manquante n’est remplacée.</p>
+    <div class="puces" role="group" aria-label="Rang calculé parmi">${portees.map(([k, l]) => `<button type="button" class="puce" data-action="portee" data-portee="${k}" aria-pressed="${portee === k}">${l}</button>`).join('')}</div>
+    ${poidsEnTexte() ? '<div class="actions"><button type="button" class="bouton" data-action="poids-defaut">Rétablir les poids par défaut</button></div>' : ''}
+  </section>${cartes}`;
+}
+
+/** Famille de la commune (typologie) : nom, traits et profil comparé à la France. */
+function renduFamille(i: number): string {
+  const c = etat.communes!;
+  const t = etat.meta.typologie;
+  const k = c.typ?.[i];
+  if (!t) return '';
+  if (k == null) return `<section class="bloc"><h3>Famille de communes</h3><p class="note">Donnée indisponible : moins de ${t.min_connues} des ${t.variables.length} caractéristiques sont connues pour cette commune.</p></section>`;
+  const f = t.familles[k];
+  const fmt = (id: string, v: number | null) => v == null ? 'donnée indisponible'
+    : id === 'pop' ? `${nfr.format(Math.round(v))} hab.` : id === 'rev' ? euros(v) + ' /an' : id === 'pm' ? `${nfr.format(Math.round(v))} €/m²`
+    : id === 'gar' ? `${nfr.format(Math.round(v * 10) / 10)} km` : id === 'ice' ? nfr.format(Math.round(v)) : id === 'apl' ? nfr.format(Math.round(v * 10) / 10)
+    : id === 'jtc' ? `${nfr.format(Math.round(v))} j` : id === 'evp' ? `${v > 0 ? '+' : v < 0 ? '−' : ''}${nfr.format(Math.abs(Math.round(v * 100) / 100))} %/an` : `${nfr.format(Math.round(v * 10) / 10)} %`;
+  return `<section class="bloc"><h3>Famille de communes</h3>
+    <p class="famille-nom"><span class="pastille" style="background:${CAT[k % CAT.length]}"></span><b>${esc(f.nom)}</b></p>
+    <p class="note">${nfr.format(f.effectif)} communes, ${nfr.format(Math.round(f.habitants / 1000) * 1000)} habitants. Profil type (médianes de la famille) comparé à l’ensemble des communes :</p>
+    <table class="valeurs"><thead><tr><th scope="col">Caractéristique</th><th scope="col">Famille</th><th scope="col">Toutes</th></tr></thead><tbody>
+      ${t.variables.map((v) => `<tr><th scope="row">${esc(v.lib.charAt(0).toUpperCase() + v.lib.slice(1))}</th><td>${fmt(v.id, f.medianes[v.id])}</td><td>${fmt(v.id, t.medianes_france[v.id])}</td></tr>`).join('')}
+    </tbody></table>
+    <p class="note">Familles calculées par regroupement statistique (k-moyennes) ; le nom résume la taille et les deux traits les plus marqués. Voir Méthode.</p></section>`;
+}
+
 function renduSimilaires(i: number): string {
   const c = etat.communes!;
   const v = similaires(c, i, { rayon: rayonSimilaires, nombre: 10 });
@@ -41,7 +120,7 @@ function renduSimilaires(i: number): string {
         <span class="sim-val">Reste à vivre ${euros(r)}${r != null && r0 != null ? ` <span class="sous-val">(${eurosSigne(r - r0)})</span>` : ''} · loyer ${euros(d.loyer)}</span></li>`;
     }).join('')}</ol>
     <div class="actions"><button type="button" class="bouton" data-action="sim-comparer">Comparer avec les 3 premières</button></div>`;
-  return `<section class="bloc"><h3>Communes qui lui ressemblent</h3>
+  return `${renduFamille(i)}<section class="bloc"><h3>Communes qui lui ressemblent</h3>
     <p class="note">Les plus proches sur dix caractéristiques à poids égaux (${CARACTERISTIQUES.map((k) => k.court).join(', ')} ; détail dans Méthode). Entre parenthèses : reste à vivre comparé à ${esc(c.nom[i])}, avec vos réglages.</p>
     ${bascule}${liste}</section>`;
 }
@@ -112,11 +191,11 @@ export async function rafraichirTiroir(focus = false) {
     const i = tiroir.i;
     const jeton = ++jetonFiche;
     const dep = etat.communes.dep[i];
-    zone.innerHTML = renduFiche(i, null, contexteFiche(), renduSimilaires(i));
+    zone.innerHTML = renduFiche(i, null, contexteFiche(), extrasFiche(i));
     activerOnglets(zone);
     const det = await loadDetail(dep).catch(() => null);
     if (jeton !== jetonFiche || !tiroir || tiroir.type !== 'fiche') return;
-    zone.innerHTML = renduFiche(i, det?.[etat.communes.code[i]] ?? null, contexteFiche(), renduSimilaires(i));
+    zone.innerHTML = renduFiche(i, det?.[etat.communes.code[i]] ?? null, contexteFiche(), extrasFiche(i));
     activerOnglets(zone);
     carte.setSelection([etat.communes.code[i]]);
   } else if (tiroir.type === 'comparateur') {
@@ -148,6 +227,17 @@ export async function rafraichirTiroir(focus = false) {
   zone.parentElement!.scrollTop = focus ? 0 : scroll;
   if (focus && !(tiroir.type === 'comparateur' && tiroir.liste.length < 2)) ($('tiroir-titre') as HTMLElement | null)?.focus({ preventScroll: true });
 }
+
+/** Poids modifiés : la carte (si elle montre un indice), le panneau et l'adresse suivent. */
+function apresPoids(focus: string) {
+  if (INDICES.some((x) => x.id === etat.indicateur)) majValeurs();
+  else rafraichirTiroir();
+  synchroniserUrl();
+  setTimeout(() => refocaliser(focus), 50);
+}
+
+/** Onglets propres au tiroir : indices synthétiques, famille et communes similaires. */
+const extrasFiche = (i: number): [string, string, string][] => [['indices', 'Indices', renduIndices(i)], ['similaires', 'Similaires', renduSimilaires(i)]];
 
 /** Après un nouveau rendu du panneau, rend le focus au contrôle équivalent. */
 function refocaliser(sel: string) {
@@ -190,6 +280,12 @@ export function brancherTiroir() {
         const cm = etat.chezMoi ? etat.idx.get(etat.chezMoi.code) ?? null : null;
         ouvrirTiroir({ type: 'comparateur', liste: cm != null && cm !== i ? [cm, i] : [i] });
       }
+      if (action === 'portee') {
+        portee = t.closest<HTMLElement>('[data-portee]')!.dataset.portee as Portee;
+        rafraichirTiroir().then(() => refocaliser(`[data-portee="${portee}"]`));
+        return;
+      }
+      if (action === 'poids-defaut') { poidsParDefaut(); apresPoids('#onglet-indices'); return; }
       if (action === 'sim-comparer') ouvrirTiroir({ type: 'comparateur', liste: [i, ...voisines.slice(0, MAX_COMPARES - 1)] });
       if (action === 'sim-rayon') {
         rayonSimilaires = Number(t.closest<HTMLElement>('[data-rayon]')!.dataset.rayon);
@@ -264,6 +360,12 @@ export function brancherTiroir() {
   });
   zone.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement | HTMLSelectElement;
+    if (tiroir?.type === 'fiche' && t.dataset.poids) {
+      const [ind, v] = t.dataset.poids.split('.');
+      choisirPoids(ind as IndiceId, v, Number(t.value));
+      apresPoids(`[data-poids="${t.dataset.poids}"]`);
+      return;
+    }
     if (tiroir?.type === 'trouver') {
       const crit = t.dataset.critere, z = t.dataset.zone as 'region' | 'dep' | undefined;
       if (crit) { if (t.value) filtres.seuils[crit] = Number(t.value); else delete filtres.seuils[crit]; }
