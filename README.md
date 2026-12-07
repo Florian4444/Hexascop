@@ -47,6 +47,12 @@ Uniquement des données ouvertes. Une donnée manquante s'affiche « donnée ind
 les publie dans la release [`donnees`](../../releases/tag/donnees) (version précédente conservée), puis relance la
 mise en ligne. Pour travailler sur le site, `npm run donnees` installe la dernière version publiée dans `public/data/`.
 
+Les temps de trajet en voiture entre communes (lieu de travail) viennent du workflow « Trajets »
+(`.github/workflows/trajets.yml`) : il prépare le réseau routier OpenStreetMap de France métropolitaine avec OSRM,
+calcule les trajets de moins de 60 minutes (`scripts/trajets.js`), les publie dans la release
+[`trajets`](../../releases/tag/trajets) puis relance « Données ». Calcul lourd (environ 1 h 15) : il tourne
+automatiquement une fois par an, le 12 janvier, et peut être lancé à la demande depuis l'onglet Actions.
+
 Chaque mois, le workflow « Vérification des sources » (`scripts/verifier-sources.js`) signale dans un ticket
 « sources » les liens cassés, les nouvelles éditions (carte des loyers, année DVF) et toute valeur recopiée
 (barème de l'impôt, cotisations, liste de l'encadrement) qui ne figure plus sur Service-Public.fr.

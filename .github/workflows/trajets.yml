@@ -1,8 +1,11 @@
 # Temps de trajet en voiture entre communes : graphe routier OpenStreetMap (extrait Geofabrik) préparé avec OSRM,
-# puis interrogé par scripts/trajets.js. Calcul lourd, lancé à la demande (onglet Actions), une fois par an environ.
+# puis interrogé par scripts/trajets.js. Calcul lourd : lancé automatiquement une fois par an (mi-janvier, France entière,
+# publication comprise), ou à la demande depuis l’onglet Actions.
 name: Trajets
 
 on:
+  schedule:
+    - cron: '23 2 12 1 *'
   workflow_dispatch:
     inputs:
       zone:
@@ -29,6 +32,11 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/project-osrm/osrm-backend:v5.27.1
+  # Le déclenchement annuel ne fournit pas de paramètres : valeurs par défaut.
+  ZONE: ${{ inputs.zone || 'europe/france' }}
+  LIMITE: ${{ inputs.limite || '60' }}
+  DEPS_ORIGINE: ${{ inputs.deps || '' }}
+  PUBLIER: ${{ github.event_name == 'schedule' || inputs.publier }}
 
 jobs:
   trajets:
@@ -59,8 +67,8 @@ jobs:
         run: |
           sudo mkdir -p /mnt/osm && sudo chown "$USER" /mnt/osm && cd /mnt/osm
           # Geofabrik, sinon le miroir d'OpenStreetMap France (mêmes extraits).
-          curl -sSfL --retry 4 --retry-connrefused -o zone.osm.pbf "https://download.geofabrik.de/${{ inputs.zone }}-latest.osm.pbf" \
-            || curl -sSfL --retry 4 --retry-connrefused -o zone.osm.pbf "https://download.openstreetmap.fr/extracts/${{ inputs.zone }}-latest.osm.pbf"
+          curl -sSfL --retry 4 --retry-connrefused -o zone.osm.pbf "https://download.geofabrik.de/${{ env.ZONE }}-latest.osm.pbf" \
+            || curl -sSfL --retry 4 --retry-connrefused -o zone.osm.pbf "https://download.openstreetmap.fr/extracts/${{ env.ZONE }}-latest.osm.pbf"
           ls -lh zone.osm.pbf
           osmium fileinfo -g header.option.osmosis_replication_timestamp zone.osm.pbf > date.txt || true
           echo "Date de l'extrait : $(cat date.txt)"
@@ -84,12 +92,12 @@ jobs:
           /usr/bin/time -f 'trajets : %e s, %M Ko max' node scripts/trajets.js
           docker stats --no-stream osrm
         env:
-          LIMITE_MIN: ${{ inputs.limite }}
-          DEPS: ${{ inputs.deps }}
-          ZONES: ${{ inputs.zone }}
+          LIMITE_MIN: ${{ env.LIMITE }}
+          DEPS: ${{ env.DEPS_ORIGINE }}
+          ZONES: ${{ env.ZONE }}
           SORTIE: trajets
       - name: Publication dans la release « trajets »
-        if: ${{ inputs.publier && inputs.deps == '' }}
+        if: ${{ env.PUBLIER == 'true' && env.DEPS_ORIGINE == '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -97,7 +105,7 @@ jobs:
             gh release create trajets --title "Temps de trajet Hexascop" --notes "Matrice des temps de trajet en voiture entre communes." --latest=false
           fi
           gh release upload trajets trajets/trajets-brut.bin.gz trajets/trajets-info.json trajets/trajets-stats.json --clobber
-          gh release edit trajets --notes "Temps de trajet en voiture entre communes (moins de ${{ inputs.limite }} min), calculés le $(date -u '+%d/%m/%Y') avec OSRM sur l'extrait OpenStreetMap ${{ inputs.zone }} du $(cat /mnt/osm/date.txt) (© contributeurs OpenStreetMap, ODbL). Exécution ${{ github.run_id }}."
+          gh release edit trajets --notes "Temps de trajet en voiture entre communes (moins de ${{ env.LIMITE }} min), calculés le $(date -u '+%d/%m/%Y') avec OSRM sur l'extrait OpenStreetMap ${{ env.ZONE }} du $(cat /mnt/osm/date.txt) (© contributeurs OpenStreetMap, ODbL). Exécution ${{ github.run_id }}."
           gh workflow run donnees.yml --ref main
       - uses: actions/upload-artifact@v4
         with:
