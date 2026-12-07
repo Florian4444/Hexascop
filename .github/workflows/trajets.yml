@@ -1,0 +1,83 @@
+# Temps de trajet en voiture entre communes : graphe routier OpenStreetMap (extrait Geofabrik) préparé avec OSRM,
+# puis interrogé par scripts/trajets.js. Calcul lourd, lancé à la demande (onglet Actions), une fois par an environ.
+name: Trajets
+
+on:
+  workflow_dispatch:
+    inputs:
+      zone:
+        description: 'Extrait Geofabrik (ex. europe/france, europe/france/bretagne)'
+        default: 'europe/france/bretagne'
+      deps:
+        description: 'Départements d’origine, séparés par des virgules (vide : tous)'
+        default: '22,29,35,56'
+      limite:
+        description: 'Durée maximale retenue (minutes)'
+        default: '60'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trajets
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/project-osrm/osrm-backend:v5.27.1
+
+jobs:
+  trajets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Place disque et mémoire
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost &
+          sudo fallocate -l 12G /mnt/swap2 && sudo chmod 600 /mnt/swap2 && sudo mkswap /mnt/swap2 && sudo swapon /mnt/swap2
+          wait
+          df -h / /mnt; free -g; nproc
+      - name: Communes (release « donnees »)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download donnees -p donnees.tar.gz -O "$RUNNER_TEMP/donnees.tar.gz"
+          tar -xzf "$RUNNER_TEMP/donnees.tar.gz" -C public data/communes.json
+      - name: Outils
+        run: |
+          sudo apt-get install -y -qq osmium-tool time >/dev/null
+          docker pull -q "$IMAGE"
+      - name: Extrait OpenStreetMap
+        run: |
+          mkdir -p /mnt/osm && cd /mnt/osm
+          curl -sSfL --retry 4 -o zone.osm.pbf "https://download.geofabrik.de/${{ inputs.zone }}-latest.osm.pbf"
+          ls -lh zone.osm.pbf
+          # Seules les routes ouvertes aux voitures (et les bacs) : le graphe tient en mémoire, la précision au niveau des communes est la même.
+          /usr/bin/time -f 'osmium : %e s, %M Ko max' osmium tags-filter zone.osm.pbf \
+            w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential,living_street,road \
+            w/route=ferry r/type=restriction -o reseau.osm.pbf --overwrite
+          rm zone.osm.pbf; ls -lh reseau.osm.pbf
+      - name: Graphe OSRM
+        run: |
+          cd /mnt/osm
+          /usr/bin/time -f 'extract : %e s, %M Ko max' docker run --rm -v /mnt/osm:/data "$IMAGE" osrm-extract -p /opt/car.lua /data/reseau.osm.pbf 2>&1 | grep -E "\[error\]|\[warn\]|RAM|took|extract :" | tail -20
+          /usr/bin/time -f 'contract : %e s, %M Ko max' docker run --rm -v /mnt/osm:/data "$IMAGE" osrm-contract /data/reseau.osrm 2>&1 | grep -E "\[error\]|RAM|took|contract :" | tail -20
+          du -sh /mnt/osm; free -g
+      - name: Calcul des trajets
+        run: |
+          docker run -d --name osrm -p 5000:5000 -v /mnt/osm:/data "$IMAGE" osrm-routed --algorithm ch --max-table-size 20000 /data/reseau.osrm
+          for i in $(seq 1 60); do curl -sf "http://127.0.0.1:5000/route/v1/driving/-1.68,48.11;-1.67,48.12" >/dev/null && break; sleep 5; done
+          /usr/bin/time -f 'trajets : %e s, %M Ko max' node scripts/trajets.js
+          docker stats --no-stream osrm
+        env:
+          LIMITE_MIN: ${{ inputs.limite }}
+          DEPS: ${{ inputs.deps }}
+          SORTIE: trajets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trajets
+          path: trajets
+          retention-days: 30
