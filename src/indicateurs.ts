@@ -309,6 +309,8 @@ export function bornesIndicateur(id: IndicateurId): number[] {
   if (id === 'trajet') return [5, 10, 15, 20, 30, 45];
   // Qualité de l'eau : la moitié des communes est à 100 %, des quantiles n'auraient pas de sens.
   if (id === 'eau') return [70, 90, 95, 99, 100];
+  // Aides au logement : quelques montants seulement (selon la zone) et beaucoup de zéros ; seuils fixes, 0 € à part.
+  if (id === 'aideslog') return [1, 50, 100, 150, 200, 300];
   if (id === 'achat' && rangAnnee() >= 0) {
     const cle = `achat-${p.logement}-annees`;
     const s = p.logement === 'mai' ? etat.communes?.svm : etat.communes?.sva;
