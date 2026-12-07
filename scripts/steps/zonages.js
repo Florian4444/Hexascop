@@ -64,8 +64,8 @@ export function loadEncadrement(nomsParCode) {
 /**
  * Zonage des aides personnelles au logement (zones 1, 1 bis, 2, 3 de l'arrêté du 17 mars 1978 modifié), liste du simulateur
  * de Service-Public.fr. La zone 1 bis ne compte que pour d'autres dispositifs : elle vaut la zone 1 pour les aides au logement.
- * Codes rattachés à la géographie 2025 ; une commune nouvelle dont les communes d'origine relèvent de zones différentes reste
- * sans zone (aucune n'est choisie à sa place).
+ * Codes rattachés à la géographie 2025. Une commune nouvelle dont les communes d'origine relèvent de zones différentes garde
+ * toutes ses zones, codées en chiffres croissants (23 : zones 2 et 3) : aucune n'est choisie à sa place.
  */
 export async function loadZonageApl(src, mapCode) {
   const f = await download(src.url, 'zonages/zone123.json', { force: true });
@@ -85,11 +85,11 @@ export async function loadZonageApl(src, mapCode) {
   const zones = new Map();
   const mixtes = [];
   for (const [code, s] of vues) {
-    if (s.size === 1) zones.set(code, [...s][0]);
-    else mixtes.push(code);
+    zones.set(code, Number([...s].sort().join('')));
+    if (s.size > 1) mixtes.push(code);
   }
   if (perdus.length) warn(`Zonage des aides au logement : ${perdus.length} codes sans correspondance en 2025 (${perdus.slice(0, 10).join(', ')}…)`);
-  if (mixtes.length) warn(`Zonage des aides au logement : ${mixtes.length} communes nouvelles à cheval sur deux zones, laissées sans zone (${mixtes.join(', ')})`);
+  if (mixtes.length) log(`Zonage des aides au logement : ${mixtes.length} communes nouvelles à cheval sur plusieurs zones (${mixtes.join(', ')})`);
   log(`Zonage des aides au logement : ${zones.size} communes (2025), dont zone 1 : ${[...zones.values()].filter((z) => z === 1).length}`);
   return { zones, mixtes };
 }

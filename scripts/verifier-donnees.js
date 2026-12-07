@@ -89,7 +89,7 @@ const COLONNES = { nom: null, dep: null, pop: [0, 3_000_000], x: null, y: null, 
   la: [2, 60], la12: [2, 60], la3: [2, 60], lm: [2, 60], fa: [0, 7], fa12: [0, 7], fa3: [0, 7], fm: [0, 7],
   pa: [meta.sources.achat.bornes.prix_m2_min, meta.sources.achat.bornes.prix_m2_max], pm: [meta.sources.achat.bornes.prix_m2_min, meta.sources.achat.bornes.prix_m2_max],
   pva: [5_000, 20_000_000], pvm: [5_000, 20_000_000], eva: [-90, 1000], evm: [-90, 1000], rs: [0, 100], vac: [0, 100], prop: [0, 100], hlm: [0, 100], cho: [0, 100], ice: [0, 100_000], eve: [-100, 10_000], evp: [-30, 50], nva: [1, 200_000], nvm: [1, 200_000], rev: [5_000, 100_000], sal: [800, 20_000], salx: [800, 20_000],
-  zabc: [0, 4], zt: [0, 1], enc: [0, 2], za: [1, 3],
+  zabc: [0, 4], zt: [0, 1], enc: [0, 2], za: [1, 123],
   apl: [0, 30], fib: [0, 100], cat: [0, 500], jtc: [0, 366], rad: [1, 3], gar: [0, 150], tc: [0, 100],
   pf: [0, 40], no2: [0, 80], tmo: [-5, 30], gel: [0, 366], eau: [0, 100], pxe: [0.1, 20], cam: [0, 300], vio: [0, 300], dpe: [0, 100], con: [0, 1000], cre: [0, 10_000], irv: [0, 100] };
 for (const [k, plage] of Object.entries(COLONNES)) {

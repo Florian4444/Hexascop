@@ -103,8 +103,11 @@ export function sousAides(d: Detail): string {
   const a = d.aidesDetail;
   if (!a) return 'moyenne des zones du département';
   if (d.aides === 0) return a.degressivite === 0 ? 'loyer trop élevé : aucune aide' : 'ressources trop élevées';
-  return `zone ${d.zoneApl}${a.degressivite < 1 ? ', réduites (loyer élevé)' : ''}`;
+  return `${libelleZones(d)}${a.degressivite < 1 ? ', réduites (loyer élevé)' : ''}`;
 }
+
+/** « zone 2 », ou « zones 2 et 3 » pour une commune nouvelle à cheval sur plusieurs zones. */
+const libelleZones = (d: Detail) => (d.zonesApl && d.zonesApl.length > 1 ? `zones ${d.zonesApl.join(' et ')}` : `zone ${d.zoneApl}`);
 
 /** Ce qui manque au reste à vivre, en clair. */
 export function libelleManque(d: Detail): string {
@@ -378,10 +381,10 @@ export function sectionsFiche(i: number, det: DetailCommune | null, ctx: Context
   const al = da.aidesDetail;
   const sAides = `<section class="bloc">
     <${h}>Aides au logement <span class="discret">estimation, barème du ${dateCourte(BAREME_DEPUIS)}</span></${h}>
-    ${al && da.aides === 0 ? `<p>Aucune aide estimée pour ce ménage : ${sousAides(da)} <span class="discret">(${euros(al.ressources)} de ressources annuelles retenues, zone ${da.zoneApl})</span>.</p>`
+    ${al && da.aides === 0 ? `<p>Aucune aide estimée pour ce ménage : ${sousAides(da)} <span class="discret">(${euros(al.ressources)} de ressources annuelles retenues, ${libelleZones(da)})</span>.</p>`
     : al ? `<table class="valeurs"><tbody>
       <tr><th>Aide mensuelle estimée <span class="sous-val">${esc(libelleMenage(p))}, locataire du parc privé</span></th><td><strong>${euros(da.aides)}</strong>${p.aides ? '' : ' <span class="discret">(non comptée : réglage désactivé)</span>'}</td></tr>
-      <tr><th>Zone des aides au logement</th><td>zone ${da.zoneApl}</td></tr>
+      <tr><th>Zone des aides au logement</th><td>${libelleZones(da)}${da.zonesApl && da.zonesApl.length > 1 ? ' <span class="discret">(même montant dans chacune)</span>' : ''}</td></tr>
       <tr><th>Ressources annuelles retenues <span class="sous-val">salaires imposables moins 10 %, centaine supérieure</span></th><td>${euros(al.ressources)}</td></tr>
       <tr><th>Loyer pris en compte <span class="sous-val">plafonné à ${euros(al.plafond)} dans cette zone</span></th><td>${euros(al.loyerRetenu)}</td></tr>
       <tr><th>Forfait de charges</th><td>${euros(al.charges)}</td></tr>

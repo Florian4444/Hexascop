@@ -139,6 +139,16 @@ describe('aides au logement dans le reste à vivre', () => {
     expect(d.manque).toEqual(['aides']);
     expect(d.aidesRaison).toMatch(/zone/);
   });
+  it('commune à cheval sur deux zones : montant retenu seulement s’il est le même dans chacune', () => {
+    const mixte = { ...communes, za: [13, 13] } as unknown as Communes;
+    const d = calcCommune(0, mixte, dep, meta, A);
+    expect(d.aides).toBeNull();
+    expect(d.aidesRaison).toMatch(/zones 1 et 3/);
+    const riche = calcCommune(0, mixte, dep, meta, { ...A, salaire: 5000 });
+    expect(riche.aides).toBe(0);
+    expect(riche.zonesApl).toEqual([1, 3]);
+    expect(riche.rav).not.toBeNull();
+  });
   it('n’estime pas l’aide à Mayotte', () => {
     const may = { ...communes, dep: ['976', '976'] } as unknown as Communes;
     const d = calcCommune(0, may, { ...dep, code: '976' } as Departement, meta, A);

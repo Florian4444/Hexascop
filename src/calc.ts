@@ -71,6 +71,8 @@ export interface Detail {
   /** Détail du calcul (commune) ; zone des aides au logement ; raison quand elles ne sont pas estimées. */
   aidesDetail?: AidesLogement | null;
   zoneApl?: ZoneApl | null;
+  /** Zones de la commune (plusieurs pour une commune nouvelle à cheval sur plusieurs zones). */
+  zonesApl?: ZoneApl[];
   aidesRaison?: string | null;
   indicateur: 'app12' | 'app3' | 'mai';
   carbuPrix: number | null;
@@ -97,9 +99,9 @@ function salairesMenage(p: Params, s1: number | null): number[] | null {
 }
 
 /** Lieu, au sens des aides au logement : département et zone (commune), ou parts de la population par zone (département). */
-type LieuAides = { dep: string; zone: ZoneApl | null } | { dep: string; parts: Partial<Record<ZoneApl, number>> | null };
+type LieuAides = { dep: string; zone: number | null } | { dep: string; parts: Partial<Record<ZoneApl, number>> | null };
 
-function aidesDuLieu(p: Params, salaires: number[] | null, loyer: number | null, lieu: LieuAides): Pick<Detail, 'aides' | 'aidesDetail' | 'zoneApl' | 'aidesRaison'> {
+function aidesDuLieu(p: Params, salaires: number[] | null, loyer: number | null, lieu: LieuAides): Pick<Detail, 'aides' | 'aidesDetail' | 'zoneApl' | 'zonesApl' | 'aidesRaison'> {
   if (!p.aides) return { aides: 0 };
   if (salaires == null || loyer == null) return { aides: null };
   const raison = raisonSansAides(lieu.dep, p.enfants);
@@ -107,8 +109,13 @@ function aidesDuLieu(p: Params, salaires: number[] | null, loyer: number | null,
   const m = { couple: p.menage === 'couple', enfants: p.enfants, salaires, loyer, dom: lieu.dep.startsWith('97') };
   if ('zone' in lieu) {
     if (lieu.zone == null) return { aides: null, zoneApl: null, aidesRaison: 'zone des aides au logement inconnue' };
-    const a = aidesLogement({ ...m, zone: lieu.zone });
-    return { aides: a.montant, aidesDetail: a, zoneApl: lieu.zone };
+    // Commune nouvelle à cheval sur plusieurs zones (23 : zones 2 et 3) : montant retenu seulement s'il est le même partout.
+    const zones = String(lieu.zone).split('').map(Number) as ZoneApl[];
+    const parZone = zones.map((z) => aidesLogement({ ...m, zone: z }));
+    if (parZone.some((a) => a.montant !== parZone[0].montant)) {
+      return { aides: null, zoneApl: null, aidesRaison: `commune à cheval sur les zones ${zones.join(' et ')}, montant selon le quartier` };
+    }
+    return { aides: parZone[0].montant, aidesDetail: parZone[0], zoneApl: zones.length === 1 ? zones[0] : null, zonesApl: zones };
   }
   // Département : moyenne des aides de chaque zone, pondérée par la population qui y vit.
   const parts = Object.entries(lieu.parts ?? {}) as [string, number][];
@@ -166,7 +173,7 @@ export function calcCommune(i: number, c: Communes, dep: Departement | undefined
     : c.salx[i] != null ? { v: c.salx[i], src: 'epci' as const }
     : { v: dep?.salaire ?? null, src: 'departement' as const };
   // Zone des aides au logement : colonne absente des données publiées avant leur prise en compte.
-  const za = c.za ? (c.za[i] as ZoneApl | null) : null;
+  const za = c.za ? c.za[i] : null;
   return finish(p, sal, loyerM2, ind, dep?.carburant ?? null, zone ? 1 + zone.ecart_pct / 100 : null, { dep: c.dep[i], zone: za }, trajet);
 }
 

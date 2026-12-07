@@ -231,7 +231,7 @@ async function main() {
       ep: 'intercommunalité : indice dans meta.epcis',
       sva: 'prix médian au m² des appartements par année (meta.sources.achat.toutes), nul sous le seuil de ventes', svm: 'idem, maisons',
       cho: 'taux de chômage au sens du recensement (%)', ice: 'emplois pour 100 actifs occupés résidents', eve: 'évolution du nombre d’emplois (%)', evp: 'évolution annuelle moyenne de la population (%)',
-      zabc: `zonage A/B/C : indice dans ${JSON.stringify(sources.zonage_abc.zones)}`, zt: 'zone tendue (1) ou non (0)', za: 'zone des aides au logement (1, 2 ou 3 ; 1 bis comptée en 1)', enc: 'encadrement des loyers : 0 non, 1 toute la commune, 2 une partie',
+      zabc: `zonage A/B/C : indice dans ${JSON.stringify(sources.zonage_abc.zones)}`, zt: 'zone tendue (1) ou non (0)', za: 'zone des aides au logement (1, 2 ou 3 ; 1 bis comptée en 1 ; plusieurs chiffres pour une commune nouvelle à cheval sur plusieurs zones, ex. 23)', enc: 'encadrement des loyers : 0 non, 1 toute la commune, 2 une partie',
       cs: 'code Insee = dep + suffixe sur 5 − longueur(dep) chiffres ; suffixe en écart avec la commune précédente du même département (sinon valeur absolue)',
       x: 'longitude × 1000, écart avec la précédente valeur non nulle', y: 'latitude × 1000, idem',
       pf: 'particules fines PM2,5, moyenne annuelle de fond (µg/m³)', no2: 'dioxyde d’azote, moyenne annuelle de fond (µg/m³)',
@@ -364,7 +364,8 @@ async function main() {
     let popApl = 0;
     for (const c of list) {
       popTot += c.pop ?? 0; coefs[c.zone] += c.pop ?? 0;
-      if (c.zoneApl != null && c.pop) { zonesApl[c.zoneApl] += c.pop; popApl += c.pop; }
+      // Commune à cheval sur plusieurs zones : sa population est répartie à parts égales entre elles.
+      if (c.zoneApl != null && c.pop) { const zs = String(c.zoneApl).split(''); for (const z of zs) zonesApl[z] += c.pop / zs.length; popApl += c.pop; }
     }
     const dv = dvf.departements.get(dep);
     const cb = carb.departements.get(dep);

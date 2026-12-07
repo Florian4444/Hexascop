@@ -124,7 +124,7 @@ export function renduMethode(): string {
       ${s.zonage_abc ? `<dt>Zonage A/B/C</dt>
       <dd>${lien(s.zonage_abc.page, s.zonage_abc.titre)} — ${esc(s.zonage_abc.producteur)}${s.zonage_abc.vigueur ? `, en vigueur depuis le ${esc(s.zonage_abc.vigueur)}` : ''}. ${esc(s.zonage_abc.definition)}</dd>` : ''}
       ${s.zonage_apl ? `<dt>Zones des aides au logement</dt>
-      <dd>${lien(s.zonage_apl.page, s.zonage_apl.titre)} — ${esc(s.zonage_apl.producteur)}. ${esc(s.zonage_apl.definition)} Codes rattachés à la géographie 2025${s.zonage_apl.mixtes?.length ? ` ; communes nouvelles à cheval sur deux zones, laissées sans zone : ${esc(s.zonage_apl.mixtes.join(', '))}` : ''}. Couverture : ${cv('za')}.</dd>` : ''}
+      <dd>${lien(s.zonage_apl.page, s.zonage_apl.titre)} — ${esc(s.zonage_apl.producteur)}. ${esc(s.zonage_apl.definition)} Codes rattachés à la géographie 2025${s.zonage_apl.mixtes?.length ? ` ; ${s.zonage_apl.mixtes.length} communes nouvelles à cheval sur plusieurs zones (${esc(s.zonage_apl.mixtes.join(', '))}) : l’aide n’y est retenue que si elle est la même dans chacune, sinon elle est indisponible` : ''}. Couverture : ${cv('za')}.</dd>` : ''}
       ${s.zones_tendues ? `<dt>Zones tendues</dt>
       <dd>${lien(s.zones_tendues.page, s.zones_tendues.titre)} — ${esc(s.zones_tendues.producteur)}. ${esc(s.zones_tendues.definition)}${s.zones_tendues.rattaches?.length ? ` Codes de communes fusionnées depuis la liste, rattachés à leur commune actuelle : ${esc(s.zones_tendues.rattaches.join(', '))}.` : ''}</dd>` : ''}
       ${s.encadrement ? `<dt>Encadrement des loyers</dt>
