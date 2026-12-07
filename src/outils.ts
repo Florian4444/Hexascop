@@ -41,6 +41,7 @@ export function construireOutils() {
   };
   $('btn-methode').addEventListener('click', ouvrirMethode);
   $('lien-methode').addEventListener('click', ouvrirMethode);
+  $('btn-methode-mobile').addEventListener('click', ouvrirMethode);
   $('methode-fermer').addEventListener('click', () => $<HTMLDialogElement>('methode').close());
   $('methode').addEventListener('click', (e) => { if (e.target === e.currentTarget) $<HTMLDialogElement>('methode').close(); });
 }

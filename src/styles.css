@@ -137,7 +137,7 @@ details.avance > div { display: grid; gap: 14px; margin-top: 12px; }
 .infobulle dd { margin: 0; text-align: right; color: var(--encre); font-variant-numeric: tabular-nums; }
 
 /* Légende repliable et poignée du tiroir : mobile seulement */
-.legende-bascule, .tiroir-poignee, #outremer-liste { display: none; }
+.legende-bascule, .tiroir-poignee, #outremer-liste, .methode-mobile { display: none; }
 
 /* Outre-mer */
 .outremer { position: absolute; z-index: 3; bottom: 40px; right: 60px; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 440px); }
@@ -369,6 +369,11 @@ dialog.methode::backdrop { background: rgba(4, 9, 22, 0.72); backdrop-filter: bl
   /* La liste des indicateurs a sa propre ligne plutôt que de pousser les boutons hors de l'écran. */
   .outils-ligne { flex-wrap: wrap; }
   .outils-ligne select { order: -1; flex: 1 1 100%; }
+  /* « Méthode » quitte la barre d'outils (deux lignes au plus au-dessus de la carte) pour le bas des réglages. */
+  #btn-methode { display: none; }
+  .methode-mobile { display: block; margin: 0; padding: 4px 16px 16px; }
+  .methode-mobile .bouton { width: 100%; min-height: 44px; }
+  .panneau-poignee[aria-expanded='false'] ~ .methode-mobile { display: none; }
   .panneau { max-height: 62dvh; }
   .panneau-poignee { min-height: 52px; }
 }
