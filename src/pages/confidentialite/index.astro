@@ -1,0 +1,48 @@
+---
+// Confidentialité : ce qui reste sur l'appareil, ce qui est mesuré, et le refus de la mesure d'audience.
+import Page from '../../layouts/Page.astro';
+const racine = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+<Page titre="Confidentialité et mesure d’audience · Hexascop"
+  description="Ce que Hexascop garde sur votre appareil, ce qu’il mesure (sans cookie ni identifiant) et comment refuser la mesure d’audience."
+  chemin="confidentialite/" ariane={[{ nom: 'Hexascop', chemin: '' }, { nom: 'Confidentialité' }]}>
+  <h1>Confidentialité et mesure d’audience</h1>
+  <p class="chapo">Vos réglages restent sur votre appareil. Hexascop mesure seulement, de façon anonyme, quelles pages et quelles fonctions sont utilisées, pour savoir ce qui est utile.</p>
+
+  <section class="bloc">
+    <h2>Ce qui reste sur votre appareil</h2>
+    <p>Salaire, composition du ménage, logement recherché, lieu de travail, commune « chez moi » et communes suivies sont enregistrés dans le stockage local de votre navigateur. Ils ne sont envoyés à personne. Les vider : effacer les données du site dans les réglages de votre navigateur.</p>
+    <p>La recherche d’une adresse ou d’un code postal interroge le service public de géocodage (Géoplateforme de l’IGN) : seul le texte cherché lui est transmis.</p>
+  </section>
+
+  <section class="bloc">
+    <h2>Ce qui est mesuré</h2>
+    <ul>
+      <li>Les pages vues (adresse de la page, sans ses paramètres), le site d’où vous venez (son nom de domaine seulement) et la taille de l’écran.</li>
+      <li>Des événements d’usage anonymes : ouverture d’une fiche, d’un comparateur, changement d’indicateur, nom du réglage modifié (jamais sa valeur), export, partage.</li>
+      <li>Le retour des visiteurs, sans identifiant : votre navigateur garde la date de votre première visite (au plus 13 mois) et indique seulement, une fois par jour, combien de jours se sont écoulés depuis (par exemple « retour au 7e jour »).</li>
+    </ul>
+    <p>Pas de cookie, pas de publicité, pas de suivi entre sites. Les statistiques sont tenues par <a href="https://www.goatcounter.com/" rel="noopener">GoatCounter</a>, un outil libre de mesure d’audience respectueux de la vie privée, qui ne conserve pas les adresses IP. La mesure est désactivée si votre navigateur demande de ne pas être suivi (Do Not Track ou Global Privacy Control).</p>
+  </section>
+
+  <section class="bloc" aria-labelledby="refus-titre">
+    <h2 id="refus-titre">Refuser la mesure</h2>
+    <p id="mesure-etat" role="status">Activez JavaScript pour choisir.</p>
+    <p><button type="button" class="bouton" id="mesure-bascule" hidden></button></p>
+  </section>
+  <p><a href={racine}>Revenir à la carte</a></p>
+  <script>
+    import { mesureRefusee, refuserMesure, mesureConfiguree } from '../../mesure';
+    const etat = document.getElementById('mesure-etat')!;
+    const b = document.getElementById('mesure-bascule') as HTMLButtonElement;
+    const maj = () => {
+      const refus = mesureRefusee();
+      etat.textContent = !mesureConfiguree() ? 'La mesure d’audience n’est pas activée sur ce site.'
+        : refus ? 'Vous avez refusé la mesure d’audience sur cet appareil.' : 'La mesure d’audience anonyme est active sur cet appareil.';
+      b.textContent = refus ? 'Accepter la mesure anonyme' : 'Refuser la mesure';
+      b.hidden = !mesureConfiguree();
+    };
+    b.addEventListener('click', () => { refuserMesure(!mesureRefusee()); maj(); });
+    maj();
+  </script>
+</Page>

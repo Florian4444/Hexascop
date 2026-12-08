@@ -17,9 +17,11 @@ import { brancherTiroir, ouvrirFiche, ouvrirTiroir, rafraichirTiroir, tiroir } f
 import { appliquerIndicateur, appliquerVue, synchroniserUrl, revenirAuDepart, sansEcrireUrl } from './adresse';
 import { lireFiltre, filtreEnTexte } from './filtres';
 import { lirePoids, poidsEnTexte } from './indices';
+import { demarrerMesure, evenement } from './mesure';
 
 // ——— Démarrage ———
 async function demarrer() {
+  demarrerMesure();
   // L'adresse prime sur les réglages enregistrés : un lien partagé s'ouvre tel qu'il a été copié.
   const depuisUrl = lireUrl();
   Object.assign(etat.params, depuisUrl.params);
@@ -54,6 +56,7 @@ async function demarrer() {
   setTimeout(() => { $('chargement').hidden = true; }, 450);
   // Fond de carte injoignable : la carte s'affiche sur un fond uni, on le dit sans bloquer.
   if (fondDeSecours) {
+    evenement('erreur/fond-de-carte');
     const avis = $('avis-fond');
     avis.textContent = 'Fond de carte indisponible (réseau ou bloqueur) : les noms de lieux sont masqués, les données restent consultables.';
     avis.hidden = false;
@@ -115,6 +118,7 @@ async function demarrer() {
 
 demarrer().catch((e) => {
   console.error(e);
+  evenement('erreur/chargement');
   const ch = $('chargement');
   ch.hidden = false;
   ch.classList.remove('fini');

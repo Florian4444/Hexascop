@@ -7,6 +7,7 @@ import { majValeurs } from './maj';
 import { synchroniserUrl } from './adresse';
 import { brancherRecherche } from './recherche';
 import { choisirTravail } from './travail';
+import { evenement } from './mesure';
 
 // ——— Réglages ———
 export function champNombre(id: keyof Params, label: string, unite: string, min: number, max: number, pas: number, aide?: string) {
@@ -82,6 +83,7 @@ export function construireReglages() {
       $<HTMLInputElement>('salaire2').value = String(etat.params.salaire2);
     } else (etat.params as any)[k] = v === 'true' ? true : v === 'false' ? false : v;
     groupe.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    evenement(`reglage/${k}`);
     if (k === 'salaireMode' || k === 'menage') majChampSalaire();
     if (k === 'logement') {
       // Surface type ANIL de chaque bien de référence
@@ -92,6 +94,8 @@ export function construireReglages() {
     }
     planifierMaj();
   });
+  // Mesure : le nom du réglage modifié, jamais sa valeur (une fois la saisie terminée).
+  form.addEventListener('change', (ev) => { const n = (ev.target as HTMLInputElement).name; if (n) evenement(`reglage/${n}`); });
   form.addEventListener('submit', (e) => e.preventDefault());
   majChampSalaire();
   brancherTravail();

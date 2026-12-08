@@ -20,6 +20,7 @@ import { filtres } from './filtres';
 import { majFiltres } from './maj';
 import { $ } from './dom';
 import { carte, margesCarte, depBbox, cadrerUnite } from './vue-carte';
+import { evenement } from './mesure';
 
 // ——— Communes similaires (onglet de la fiche, dans le tiroir seulement) ———
 let rayonSimilaires = 0;
@@ -145,6 +146,7 @@ export function deplierTiroir(v: boolean) {
 
 export function ouvrirTiroir(c: ContenuTiroir) {
   tiroir = c;
+  evenement(c.type === 'comparateur' && c.liste.length >= 2 ? `comparaison/${c.liste.length}-communes` : `ouvert/${c.type}`);
   const el = $('tiroir');
   el.hidden = false;
   el.className = `tiroir tiroir-${c.type}`;
@@ -208,7 +210,7 @@ export async function rafraichirTiroir(focus = false) {
     zone.innerHTML = renduComparateur(t.liste, largeurTiroir(), det);
     const ajout = document.getElementById('cmp-ajout') as HTMLInputElement | null;
     if (ajout) brancherRecherche(ajout, $('cmp-ajout-liste'), (i) => {
-      if (!t.liste.includes(i) && t.liste.length < MAX_COMPARES) t.liste.push(i);
+      if (!t.liste.includes(i) && t.liste.length < MAX_COMPARES) { t.liste.push(i); if (t.liste.length >= 2) evenement(`comparaison/${t.liste.length}-communes`); }
       rafraichirTiroir().then(() => (t.liste.length < MAX_COMPARES ? document.getElementById('cmp-ajout') : $('tiroir-titre'))?.focus());
       synchroniserUrl();
     });
@@ -308,8 +310,10 @@ export function brancherTiroir() {
       } else if (action === 'export-csv') {
         const f = csvComparateur(t.liste, detailsCompares);
         telecharger(f.nom, f.contenu);
+        evenement('export/comparateur');
         $('cmp-statut').textContent = 'Tableau téléchargé.';
       } else if (action === 'copier-lien') {
+        evenement('partage/lien-comparateur');
         navigator.clipboard?.writeText(location.href).then(
           () => { $('cmp-statut').textContent = 'Lien copié.'; },
           () => { $('cmp-statut').textContent = `Copie impossible : ${location.href}`; });
@@ -337,6 +341,7 @@ export function brancherTiroir() {
       if (action === 'export-csv') {
         const f = csvTrouver();
         telecharger(f.nom, f.contenu);
+        evenement('export/trouver');
         $('trouver-statut').textContent = 'Liste téléchargée.';
       }
     } else if (tiroir?.type === 'classements') {
@@ -346,6 +351,7 @@ export function brancherTiroir() {
       if (action === 'export-csv') {
         const f = csvClassement();
         telecharger(f.nom, f.contenu);
+        evenement('export/classements');
         $('cls-statut').textContent = 'Liste téléchargée.';
         return;
       }

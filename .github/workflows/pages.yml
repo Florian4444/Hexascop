@@ -39,7 +39,13 @@ jobs:
       # Rien ne part en ligne si les données sont incohérentes ou si un test échoue.
       - run: npm run verifier-donnees
       - run: npm test
+      # Adresse du site et code de mesure d'audience : variables du dépôt (Settings > Secrets and variables > Actions > Variables).
+      # Sans elles : adresse GitHub Pages actuelle, aucune mesure d'audience.
       - run: npm run build
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          BASE_PATH: ${{ vars.BASE_PATH }}
+          PUBLIC_GOATCOUNTER: ${{ vars.GOATCOUNTER }}
       - run: npm run verifier-site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

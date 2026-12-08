@@ -10,6 +10,7 @@ import { majValeurs } from './maj';
 import { ouvrirFiche, ouvrirTiroir } from './tiroir';
 import { synchroniserUrl } from './adresse';
 import { arreterLecture } from './legende';
+import { evenement } from './mesure';
 
 // ——— Barre d'outils : indicateur, recherche, classements, méthode ———
 export function construireOutils() {
@@ -26,16 +27,18 @@ export function construireOutils() {
     etat.annee = null;
     etat.croiser = croiser;
     etat.indicateur = v;
+    evenement(`indicateur/${v}`);
     majValeurs();
     synchroniserUrl();
   });
-  brancherRecherche($<HTMLInputElement>('recherche'), $('suggestions'), (i) => ouvrirFiche(i, true));
+  brancherRecherche($<HTMLInputElement>('recherche'), $('suggestions'), (i) => { evenement('fiche-ouverte/recherche'); ouvrirFiche(i, true); });
   $('btn-classements').addEventListener('click', () => ouvrirTiroir({ type: 'classements' }));
   $('btn-tableau').addEventListener('click', () => ouvrirTiroir({ type: 'tableau' }));
   $('btn-trouver').addEventListener('click', () => ouvrirTiroir({ type: 'trouver' }));
   const ouvrirMethode = async () => {
     // La couverture de chaque source se calcule sur toutes les colonnes.
     if (etat.communes) await chargerGroupes(etat.communes, TOUS_GROUPES).catch((e) => console.error(e));
+    evenement('ouvert/methode');
     $('methode-contenu').innerHTML = renduMethode();
     if (!$<HTMLDialogElement>('methode').open) $<HTMLDialogElement>('methode').showModal();
   };
