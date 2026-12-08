@@ -2,7 +2,7 @@ import '@fontsource-variable/fraunces';
 import '@fontsource-variable/inter';
 import './styles.css';
 import { chargerGroupes, loadMeta, loadDepartements, loadDepShapes, loadCommunes } from './data';
-import { SEUIL_ZOOM_COMMUNES, type F } from './map';
+import { SEUIL_ZOOM_COMMUNES, fondDeSecours, type F } from './map';
 import { etat, groupesRequis } from './etat';
 import { construireIndex } from './recherche';
 import { lireUrl } from './url';
@@ -52,6 +52,13 @@ async function demarrer() {
   carte.cadrerFrance(false);
   $('chargement').classList.add('fini');
   setTimeout(() => { $('chargement').hidden = true; }, 450);
+  // Fond de carte injoignable : la carte s'affiche sur un fond uni, on le dit sans bloquer.
+  if (fondDeSecours) {
+    const avis = $('avis-fond');
+    avis.textContent = 'Fond de carte indisponible (réseau ou bloqueur) : les noms de lieux sont masqués, les données restent consultables.';
+    avis.hidden = false;
+    setTimeout(() => { avis.hidden = true; }, 9000);
+  }
   requestAnimationFrame(() => requestAnimationFrame(() => performance.mark('ccvi:carte-prete')));
   carte.map.on('zoomend', majLegende);
   // La vue tableau suit la zone affichée.

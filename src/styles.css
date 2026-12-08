@@ -149,6 +149,12 @@ details.avance > div { display: grid; gap: 14px; margin-top: 12px; }
 
 .chargement { position: absolute; z-index: 7; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--encre-2); font-size: 13px; transition: opacity 400ms; }
 .chargement.fini { opacity: 0; pointer-events: none; }
+.avis-fond {
+  position: absolute; z-index: 7; left: 50%; bottom: 46px; transform: translateX(-50%); max-width: min(520px, calc(100vw - 32px));
+  margin: 0; padding: 8px 14px; border-radius: 8px; background: rgba(10, 20, 40, 0.94); border: 1px solid var(--trait, #2a3a5c);
+  color: var(--encre-2); font-size: 12.5px; text-align: center;
+}
+.avis-fond[hidden] { display: none; }
 
 .credits {
   position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; padding: 10px 28px 12px; font-size: 11px; color: var(--encre-3);
