@@ -73,6 +73,7 @@ export function renduMethode(): string {
     </ul>
 
     <h3>Les données</h3>
+    <p>Éditions utilisées, date où chacune a été repérée et prochaines publications attendues : <a href="${import.meta.env.BASE_URL.replace(/\/?$/, '/')}calendrier/">calendrier des données</a>.</p>
     <dl class="sources">
       <dt>Loyers</dt>
       <dd>${lien(s.loyers.page, s.loyers.titre)} — ${esc(s.loyers.producteur)}. <strong>« ${esc(s.loyers.mention)} »</strong>. Géographie : ${esc(s.loyers.geographie)}. Couverture : ${cv('loyer')}.

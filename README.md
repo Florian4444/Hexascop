@@ -78,6 +78,11 @@ dans la release [`historique`](../../releases/tag/historique), à ne pas supprim
 dernière modification (`dateModified`) du dernier changement réellement repéré, et non de la régénération.
 `npm run historiser` le fait en local (historique dans `.historique/`).
 
+**Calendrier des données.** La page `/calendrier/` montre, pour chaque série suivie, l'édition utilisée, la date où elle a
+été repérée et la prochaine publication attendue. Le rythme et les mois habituels sont dans `config/calendrier.json`
+(mois seulement s'ils sont réguliers ; sinon « date non annoncée »). La vérification mensuelle des sources signale une
+publication habituelle passée depuis plus de deux mois sans nouvelle édition repérée.
+
 La mesure d'audience (GoatCounter, sans cookie ni identifiant, `src/mesure.ts`) ne s'active que si la variable du
 dépôt `GOATCOUNTER` contient le code du site ; `SITE_URL` et `BASE_PATH` changent l'adresse du site (nom de domaine).
 Ce qui est mesuré est décrit dans la page `confidentialite/`.

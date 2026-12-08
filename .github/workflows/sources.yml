@@ -29,6 +29,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/donnees"
           if gh release download donnees -p donnees.tar.gz -O "$RUNNER_TEMP/donnees.tar.gz"; then
             tar -xzf "$RUNNER_TEMP/donnees.tar.gz" -C "$RUNNER_TEMP/donnees" data/meta.json
+            # Historique (calendrier : publications attendues non repérées) ; absent des anciennes archives.
+            tar -xzf "$RUNNER_TEMP/donnees.tar.gz" -C "$RUNNER_TEMP/donnees" data/journal.json 2>/dev/null || echo "Historique absent de l'archive."
           else
             echo "::warning::Release « donnees » introuvable : comparaison aux dates de génération impossible."
           fi

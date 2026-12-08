@@ -1,0 +1,79 @@
+---
+// Calendrier des données : édition utilisée de chaque source suivie, date où elle a été repérée, rythme de publication
+// et prochaine publication attendue (mois habituel seulement s'il est régulier). Page compilée avec les données.
+import fs from 'node:fs';
+import path from 'node:path';
+import Page from '../../layouts/Page.astro';
+import { donnees } from '../../serveur/donnees';
+import { LIB_RYTHME, prochainePublication, dateLongue, type EntreeCalendrier } from '../../calendrier';
+import cal from '../../../config/calendrier.json';
+
+const racine = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const { meta } = donnees();
+const f = path.resolve(process.cwd(), 'public/data/journal.json');
+interface Edition { id: string; serie: string; detectee_le: string; edition: string; type?: string }
+const journal = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) as { debut: string; mis_a_jour: string; series: Record<string, string>; courantes: Record<string, string>; editions: Edition[] } : null;
+const genere = meta.genere_le;
+const auj = new Date(genere);
+const series = cal.series as Record<string, EntreeCalendrier>;
+const lignes = journal ? Object.entries(journal.series).map(([k, nom]) => {
+  const e = journal.editions.find((x) => x.id === journal.courantes[k]);
+  const c = series[k];
+  return { k, nom, edition: e?.edition ?? null, debut: e?.type === 'debut', le: e?.detectee_le ?? null, c };
+}) : [];
+---
+<Page titre="Calendrier des données · Hexascop"
+  description="Quelle édition de chaque source Hexascop utilise, quand elle a été repérée, et quand la prochaine est attendue."
+  chemin="calendrier/" ariane={[{ nom: 'Hexascop', chemin: '' }, { nom: 'Calendrier des données' }]}>
+  <h1>Calendrier des données</h1>
+  <p class="chapo">Chaque lundi, Hexascop vérifie ses sources. Une nouvelle édition est reprise dès sa publication ; sans nouvelle édition, rien ne change et rien n’est présenté comme nouveau.</p>
+  <p class="note">Dernière vérification le <strong>{dateLongue(genere)}</strong>.{journal && <> Suivi des éditions depuis le {dateLongue(journal.debut)}.</>}</p>
+
+  {journal ? (
+    <section class="bloc">
+      <h2>Éditions utilisées</h2>
+      <div class="tableau-defile">
+        <table class="liste calendrier">
+          <caption>Les mois indiqués sont ceux des publications précédentes : les producteurs ne les garantissent pas.</caption>
+          <thead><tr><th scope="col">Donnée et édition</th><th scope="col">Repérée</th><th scope="col">Rythme</th><th scope="col">Prochaine publication</th></tr></thead>
+          <tbody>
+            {lignes.map((l) => (
+              <tr>
+                <th scope="row">{l.nom}{l.edition && <span class="sous-val">{l.edition}</span>}{l.c?.note && <span class="sous-val">{l.c.note}</span>}</th>
+                <td data-lib="Repérée">{l.le ? (l.debut ? <>dès le début<br /><span class="sous-val"> ({dateLongue(l.le)})</span></> : dateLongue(l.le)) : '—'}</td>
+                <td data-lib="Rythme">{l.c ? LIB_RYTHME[l.c.rythme] : '—'}</td>
+                <td data-lib="Prochaine publication">{l.c ? prochainePublication(l.c, auj) : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  ) : (
+    <p class="note">L’historique des éditions n’est pas encore publié : il le sera à la prochaine vérification des données.</p>
+  )}
+
+  <section class="bloc">
+    <h2>Ce que « repérée » veut dire</h2>
+    <p>Date à laquelle la vérification hebdomadaire a trouvé une édition différente de la précédente (ses valeurs ont changé, pas seulement la date du fichier). « Dès le début » : l’édition était déjà en place quand le suivi a commencé ; sa date de publication réelle est antérieure.</p>
+    <p>Les communes que vous suivez dans <a href={`${racine}?lieux`}>Mes lieux</a> affichent les changements significatifs repérés dans leurs données. Les autres sources (climat, risques, équipements…) et le détail des calculs sont décrits dans la <a href={`${racine}?methode`}>méthode</a>.</p>
+  </section>
+</Page>
+
+<style>
+  .calendrier th[scope='row'] { font-weight: 500; }
+  .calendrier .sous-val { display: block; color: var(--encre-3); font-weight: 400; max-width: 34ch; }
+  .calendrier td { white-space: normal; min-width: 9ch; }
+  /* Petit écran : une fiche par donnée plutôt qu'un tableau à quatre colonnes. */
+  @media (max-width: 599px) {
+    .calendrier, .calendrier tbody, .calendrier tr, .calendrier th, .calendrier td { display: block; }
+    .calendrier caption { display: block; }
+    .calendrier thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .calendrier tr { padding: 10px 0; border-bottom: 1px solid var(--trait); }
+    .calendrier th[scope='row'], .calendrier td { border: 0; padding: 2px 0; text-align: left; }
+    .calendrier td::before { content: attr(data-lib) ' : '; color: var(--encre-3); }
+    .calendrier td br { display: none; }
+    .calendrier td .sous-val { display: inline; }
+    .calendrier .sous-val { max-width: none; }
+  }
+</style>

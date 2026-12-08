@@ -82,7 +82,7 @@ const jsonld = [{
 
   <nav class="sommaire" aria-label="Thèmes de la fiche">{THEMES.map(([id, lib]) => <a href={`#theme-${id}`}>{lib}</a>)}</nav>
   <div id="sections" set:html={compact(sectionsFiche(i, det, { ...ctx, notesFixes: false }, 'h2'))} />
-  <p class="note">Définitions, sources et limites de chaque donnée : <a href={`${racine}?methode`}>méthode</a>.{debut && modif && (modif > debut ? ` Dernier changement significatif repéré dans les données de cette commune : ${dateFr(modif)}.` : ` Aucun changement significatif repéré dans les données de cette commune depuis le début du suivi (${dateFr(debut)}).`)}</p>
+  <p class="note">Définitions, sources et limites de chaque donnée : <a href={`${racine}?methode`}>méthode</a> ; éditions utilisées : <a href={`${racine}calendrier/`}>calendrier des données</a>.{debut && modif && (modif > debut ? ` Dernier changement significatif repéré dans les données de cette commune : ${dateFr(modif)}.` : ` Aucun changement significatif repéré dans les données de cette commune depuis le début du suivi (${dateFr(debut)}).`)}</p>
 
   {proches.length > 0 && (
     <section class="bloc" aria-labelledby="proches-titre">

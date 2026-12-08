@@ -633,5 +633,5 @@ export function renduFiche(i: number, det: DetailCommune | null, ctx: ContexteFi
 
   <div class="onglets" role="tablist" aria-label="Thèmes de la fiche">${[...THEMES, ...extras].map(([id, lib]) => `<button type="button" role="tab" id="onglet-${id}" data-theme="${id}" aria-controls="theme-${id}">${lib}</button>`).join('')}</div>
   ${sectionsFiche(i, det, ctx)}${extras.map(([id, , html]) => `<div class="theme" id="theme-${id}" data-theme="${id}">${html}</div>`).join('')}
-  <p class="note code">Code Insee ${c.code[i]} · <a href="${racine()}${cheminCommune(c.nom[i], c.code[i])}">page de la commune</a></p>`;
+  <p class="note code">Code Insee ${c.code[i]} · <a href="${racine()}${cheminCommune(c.nom[i], c.code[i])}">page de la commune</a>${ctx.meta.genere_le ? ` · données vérifiées le ${dateLongue(ctx.meta.genere_le)} (<a href="${racine()}calendrier/">calendrier</a>)` : ''}</p>`;
 }
