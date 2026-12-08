@@ -617,12 +617,12 @@ function blocVie(i: number, det: DetailCommune | null, ctx: ContexteFiche, h: Ni
 export function renduFiche(i: number, det: DetailCommune | null, ctx: ContexteFiche, extras: [id: string, lib: string, html: string][] = []): string {
   const { c, dep } = preparer(i, det, ctx);
   const suivi = lieu(c.code[i]);
+  // Suivre, comparer, partager : en tête, visibles dès l'ouverture (le tiroir mobile s'ouvre à mi-hauteur).
   return `
   <header class="fiche-tete">
     <p class="surtitre">${esc(dep?.nom ?? c.dep[i])} · ${c.pop[i] != null ? `${entier(c.pop[i])} habitants` : 'population indisponible'}</p>
     <h2 id="tiroir-titre" tabindex="-1">${esc(c.nom[i])}</h2>
   </header>
-  ${syntheseFiche(i, det, ctx)}
   <div class="actions">
     <button type="button" class="bouton ${suivi ? 'actif' : ''}" data-action="suivre" aria-pressed="${!!suivi}" title="${suivi ? 'Ne plus suivre cette commune' : 'Ajouter à Mes lieux'}">${suivi ? '★ Suivie' : '☆ Suivre'}</button>
     <button type="button" class="bouton" data-action="comparer">Comparer avec…</button>
@@ -630,6 +630,7 @@ export function renduFiche(i: number, det: DetailCommune | null, ctx: ContexteFi
   </div>
   ${suivi ? `<div class="puces roles" role="group" aria-label="Votre lien avec ${esc(c.nom[i])}">${ROLES.map(([k, lib]) => `<button type="button" class="puce" data-action="role" data-role="${k}" aria-pressed="${suivi.role === k}">${lib}</button>`).join('')}</div>
     <p class="note">${suivi.role === 'habite' ? 'Votre commune : toute la carte est comparée à elle.' : 'Dans Mes lieux, avec les changements repérés dans ses données.'}</p>` : ''}
+  ${syntheseFiche(i, det, ctx)}
 
   <div class="onglets" role="tablist" aria-label="Thèmes de la fiche">${[...THEMES, ...extras].map(([id, lib]) => `<button type="button" role="tab" id="onglet-${id}" data-theme="${id}" aria-controls="theme-${id}">${lib}</button>`).join('')}</div>
   ${sectionsFiche(i, det, ctx)}${extras.map(([id, , html]) => `<div class="theme" id="theme-${id}" data-theme="${id}">${html}</div>`).join('')}
