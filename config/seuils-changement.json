@@ -1,0 +1,78 @@
+{
+  "_description": "Séries suivies par l'historique des données (scripts/historiser.js) et seuils au-delà desquels un écart entre deux éditions d'une même source est signalé comme un changement. Une édition est identifiée par l'empreinte de ses valeurs : sans valeur modifiée, pas de nouvelle édition. Un écart doit dépasser tous les seuils indiqués (relatif en %, absolu dans l'unité) et, s'il y a lieu, reposer sur assez d'observations dans les deux éditions.",
+  "series": [
+    {
+      "id": "loyers", "libelle": "Loyers d'annonce (ANIL)", "fichier": "communes.json", "source": "loyers",
+      "colonnes": [
+        { "col": "la12", "libelle": "Loyer d'un appartement T1-T2", "unite": "€/m²", "relatif": 3, "absolu": 0.3, "fragilite": "fa12" },
+        { "col": "la3", "libelle": "Loyer d'un appartement T3 et plus", "unite": "€/m²", "relatif": 3, "absolu": 0.3, "fragilite": "fa3" },
+        { "col": "lm", "libelle": "Loyer d'une maison", "unite": "€/m²", "relatif": 3, "absolu": 0.3, "fragilite": "fm" }
+      ]
+    },
+    {
+      "id": "dvf", "libelle": "Prix de vente (DVF)", "fichier": "communes-ventes.json", "source": "achat",
+      "colonnes": [
+        { "col": "pa", "libelle": "Prix au m² des appartements", "unite": "€/m²", "relatif": 5, "absolu": 50, "effectif": "nva", "min_effectif": 30 },
+        { "col": "pm", "libelle": "Prix au m² des maisons", "unite": "€/m²", "relatif": 5, "absolu": 50, "effectif": "nvm", "min_effectif": 30 }
+      ]
+    },
+    {
+      "id": "revenus", "libelle": "Niveau de vie médian (Insee, Filosofi)", "fichier": "communes-revenus.json", "source": "revenu",
+      "colonnes": [{ "col": "rev", "libelle": "Niveau de vie médian", "unite": "€/an", "relatif": 2, "absolu": 300 }]
+    },
+    {
+      "id": "population", "libelle": "Population de référence (Insee)", "fichier": "communes.json", "source": "population",
+      "colonnes": [{ "col": "pop", "libelle": "Population", "unite": "habitants", "relatif": 1, "absolu": 10 }]
+    },
+    {
+      "id": "recensement", "libelle": "Recensement de la population (Insee)", "fichier": "communes-territoire.json", "source": "recensement",
+      "colonnes": [
+        { "col": "cho", "libelle": "Taux de chômage", "unite": "%", "absolu": 1 },
+        { "col": "prop", "libelle": "Part de propriétaires", "unite": "%", "absolu": 2 },
+        { "col": "rs", "libelle": "Part de résidences secondaires", "unite": "%", "absolu": 2 },
+        { "col": "vac", "libelle": "Part de logements vacants", "unite": "%", "absolu": 2 }
+      ]
+    },
+    {
+      "id": "salaires", "libelle": "Salaires (Insee, Base Tous salariés)", "fichier": "communes-salaires.json", "source": "salaires",
+      "colonnes": [{ "col": "sal", "libelle": "Salaire net moyen", "unite": "€/mois", "relatif": 3, "absolu": 40 }]
+    },
+    {
+      "id": "medecins", "libelle": "Accès aux médecins généralistes (DREES)", "fichier": "communes-cadre.json", "source": "apl",
+      "colonnes": [{ "col": "apl", "libelle": "Accès aux médecins généralistes", "unite": "consultations/hab.", "relatif": 10, "absolu": 0.2 }]
+    },
+    {
+      "id": "fibre", "libelle": "Fibre optique (Arcep)", "fichier": "communes-cadre.json", "source": "fibre",
+      "colonnes": [{ "col": "fib", "libelle": "Locaux raccordables à la fibre", "unite": "%", "absolu": 5 }]
+    },
+    {
+      "id": "catnat", "libelle": "Arrêtés de catastrophe naturelle (GASPAR)", "fichier": "communes-cadre.json", "source": "catnat",
+      "colonnes": [{ "col": "cat", "libelle": "Arrêtés de catastrophe naturelle", "unite": "arrêtés", "absolu": 1 }]
+    },
+    {
+      "id": "gares", "libelle": "Gares desservies (SNCF, IDFM)", "fichier": "communes-cadre.json", "source": "gares",
+      "colonnes": [{ "col": "gar", "libelle": "Distance à la gare desservie la plus proche", "unite": "km", "absolu": 1, "relatif": 20 }]
+    },
+    {
+      "id": "eau", "libelle": "Prix de l'eau (SISPEA)", "fichier": "communes-vie.json", "source": "prix_eau",
+      "colonnes": [{ "col": "pxe", "libelle": "Prix de l'eau potable", "unite": "€/m³", "relatif": 5, "absolu": 0.1 }]
+    },
+    {
+      "id": "bornes", "libelle": "Bornes de recharge (IRVE)", "fichier": "communes-vie.json", "source": "irve",
+      "colonnes": [{ "col": "irv", "libelle": "Distance à la borne de recharge la plus proche", "unite": "km", "absolu": 2, "relatif": 30 }]
+    }
+  ],
+  "departements": [
+    {
+      "id": "carburants", "libelle": "Prix des carburants (médiane du département)", "source": "carburants",
+      "colonnes": [
+        { "col": "gazole", "libelle": "Gazole", "unite": "€/L", "absolu": 0.02 },
+        { "col": "e10", "libelle": "SP95-E10", "unite": "€/L", "absolu": 0.02 }
+      ]
+    }
+  ],
+  "national": [
+    { "id": "credit", "libelle": "Taux moyen des crédits immobiliers (Banque de France)", "source": "credit", "unite": "%", "absolu": 0.05 }
+  ],
+  "changements_gardes_par_colonne": 3
+}

@@ -7,6 +7,7 @@ import { euros, eurosSigne, eurM2, entier, pct, INDISPO } from './format';
 import { csv, nomFichier, texteReglages, NOTES_SOURCES, type Cellule } from './export';
 import { nomRegion } from './regions';
 import type { DetailCommune } from './data';
+import { menuPartage } from './partage-menu';
 
 export const MAX_COMPARES = 4;
 export const LETTRES = ['A', 'B', 'C', 'D'];
@@ -128,9 +129,9 @@ export function renduComparateur(liste: number[], largeur: number, det: (DetailC
       <p class="note">${p.salaireMode === 'local' ? 'Chaque commune avec son salaire net moyen local' : 'Même salaire'}, même logement (${p.logement === 'app' ? 'appartement' : 'maison'} de ${p.surface} m²) et mêmes kilomètres partout. Les cascades partagent la même échelle. Sous chaque valeur, l’écart avec ${esc(c.nom[liste[0]])} (référence) : en bleu lorsqu’il est favorable, en orange sinon, comme sur la carte.</p>
       <div class="actions-export">
         <button type="button" class="bouton petit" data-action="export-csv">Télécharger le tableau (CSV)</button>
-        <button type="button" class="bouton petit" data-action="copier-lien">Copier le lien</button>
         <span class="note" role="status" id="cmp-statut"></span>
-      </div>`;
+      </div>
+      ${menuPartage('cmp-partage-statut')}`;
   } else {
     corps = `<p class="note">Choisissez au moins deux communes, jusqu’à quatre. La première sert de référence pour les écarts.</p>`;
   }

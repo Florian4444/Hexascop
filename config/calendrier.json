@@ -1,0 +1,19 @@
+{
+  "_note": "Rythme de publication des données suivies par l'historique (clés de public/data/journal.json, « series »). « mois » : mois habituels des publications précédentes (1 = janvier), seulement quand ils sont réguliers ; vide si le producteur n'annonce pas de date stable. Lu par la page /calendrier/ et par scripts/verifier-sources.js (publication attendue mais pas encore repérée).",
+  "series": {
+    "dvf": { "rythme": "semestrielle", "mois": [4, 10], "note": "Mises à jour d’avril et d’octobre ; Hexascop retient les deux dernières années complètes." },
+    "loyers": { "rythme": "annuelle", "mois": [], "note": "Une carte par an ; la nouvelle édition est publiée sous un nouveau jeu de données, repéré par la vérification mensuelle des sources." },
+    "revenus": { "rythme": "annuelle", "mois": [] },
+    "population": { "rythme": "annuelle", "mois": [12], "note": "Populations de référence publiées fin décembre, en vigueur au 1er janvier suivant." },
+    "recensement": { "rythme": "annuelle", "mois": [6], "note": "Résultats détaillés publiés en fin de printemps." },
+    "salaires": { "rythme": "annuelle", "mois": [] },
+    "medecins": { "rythme": "annuelle", "mois": [] },
+    "fibre": { "rythme": "trimestrielle", "mois": [] },
+    "catnat": { "rythme": "continue", "mois": [], "note": "Arrêtés ajoutés au fil de leur publication au Journal officiel." },
+    "gares": { "rythme": "continue", "mois": [], "note": "Horaires mis à jour par les transporteurs." },
+    "eau": { "rythme": "annuelle", "mois": [] },
+    "bornes": { "rythme": "continue", "mois": [] },
+    "carburants": { "rythme": "continue", "mois": [], "note": "Prix relevés en continu ; Hexascop prend la médiane du département chaque lundi." },
+    "credit": { "rythme": "mensuelle", "mois": [] }
+  }
+}

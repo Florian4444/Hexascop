@@ -1,11 +1,12 @@
 // Temps de trajet en voiture vers chaque lieu de travail possible, pour le site : un petit fichier binaire par
-// commune de travail (data/trajets/<code>.bin), lu par src/travail.ts. Source : la matrice brute calculée par le
+// commune de travail, réunis par paquets de 32 (data/trajets/p<k>.bin, voir scripts/lib/paquets-trajets.js), lus par src/travail.ts. Source : la matrice brute calculée par le
 // workflow « Trajets » (OSRM sur OpenStreetMap, scripts/trajets.js), publiée dans la release « trajets ».
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { OUT, download, log, warn } from '../lib/util.js';
+import { ecrirePaquets, TAILLE_PAQUET } from '../lib/paquets-trajets.js';
 
 export const URL_TRAJETS = 'https://github.com/florian4444/Hexascop/releases/download/trajets/trajets-brut.bin.gz';
 export const URL_INFO = 'https://github.com/florian4444/Hexascop/releases/download/trajets/trajets-info.json';
@@ -22,7 +23,7 @@ export function lireBrut(buf) {
 }
 
 /**
- * Écrit data/trajets/<code>.bin (compressé en gzip) pour chaque commune de travail : durée maximale (uint16), puis, pour chaque commune
+ * Prépare pour chaque commune de travail un fichier compressé en gzip, réunis ensuite par paquets : durée maximale (uint16), puis, pour chaque commune
  * d'origine à moins de `limite` minutes, dans l'ordre de communes.json : écart d'indice moins 1 (entier variable),
  * minutes arrondies (1 octet), km arrondis (1 octet, plafonné à 255). Le trajet compté est celui de l'origine vers le travail.
  * Renvoie un résumé pour meta.sources, ou null si la matrice est indisponible.
@@ -67,7 +68,8 @@ export async function ecrireTrajets(codesSite, { limite = 60, fichier = process.
   const dossier = path.join(OUT, 'trajets');
   await fsp.rm(dossier, { recursive: true, force: true });
   await fsp.mkdir(dossier, { recursive: true });
-  let fichiers = 0, octets = 0, paires = 0;
+  let fichiers = 0, paires = 0;
+  const entrees = [];
   for (let j = 0; j < codesSite.length; j++) {
     const a = deb[j], z = deb[j + 1];
     if (a === z) continue;
@@ -86,9 +88,10 @@ export async function ecrireTrajets(codesSite, { limite = 60, fichier = process.
     }
     // Compressé (gzip) : décompressé par le navigateur (DecompressionStream) ; ~ 20 % de moins sur 35 000 fichiers.
     const buf = zlib.gzipSync(Buffer.from(out), { level: 9 });
-    await fsp.writeFile(path.join(dossier, `${codesSite[j]}.bin`), buf);
-    fichiers++; octets += buf.length;
+    entrees.push([j, codesSite[j], buf]);
+    fichiers++;
   }
-  log(`trajets : ${fichiers} lieux de travail, ${paires} trajets de moins de ${lim} min, ${(octets / 1e6).toFixed(1)} Mo`);
-  return { limite: lim, lieux: fichiers, paires, octets, calcule_le: info.calcule_le ?? null, osm_date: info.osm_date ?? null, points_mairie: info.points_mairie ?? null };
+  const { paquets, octets } = await ecrirePaquets(dossier, entrees);
+  log(`trajets : ${fichiers} lieux de travail en ${paquets} paquets, ${paires} trajets de moins de ${lim} min, ${(octets / 1e6).toFixed(1)} Mo`);
+  return { limite: lim, lieux: fichiers, paquet: TAILLE_PAQUET, paquets, paires, octets, calcule_le: info.calcule_le ?? null, osm_date: info.osm_date ?? null, points_mairie: info.points_mairie ?? null };
 }

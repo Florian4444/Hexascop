@@ -67,6 +67,26 @@ Chaque mois, le workflow « Vérification des sources » (`scripts/verifier-sour
 « sources » les liens cassés, les nouvelles éditions (carte des loyers, année DVF) et toute valeur recopiée
 (barème de l'impôt, cotisations, liste de l'encadrement) qui ne figure plus sur Service-Public.fr.
 
+**Historique des données.** Après chaque génération, `scripts/historiser.js` repère les nouvelles éditions des séries
+suivies (loyers, prix DVF, revenus, population, recensement, salaires, médecins, fibre, catastrophes naturelles, gares,
+prix de l'eau, bornes, carburants, taux des crédits). Une édition est identifiée par l'empreinte de ses valeurs : une
+régénération sans valeur modifiée n'en crée pas. Chaque nouvelle édition est comparée à la précédente de la même série,
+et seuls les écarts qui dépassent les seuils de `config/seuils-changement.json` sont retenus (assez de ventes, estimation
+de loyer non fragile, communes connues dans les deux éditions). Le site publie `data/journal.json` (éditions et résumés)
+et `data/changements/<département>.json` (derniers changements de chaque commune) ; les éditions elles-mêmes sont gardées
+dans la release [`historique`](../../releases/tag/historique), à ne pas supprimer. Les pages communes datent leur
+dernière modification (`dateModified`) du dernier changement réellement repéré, et non de la régénération.
+`npm run historiser` le fait en local (historique dans `.historique/`).
+
+**Calendrier des données.** La page `/calendrier/` montre, pour chaque série suivie, l'édition utilisée, la date où elle a
+été repérée et la prochaine publication attendue. Le rythme et les mois habituels sont dans `config/calendrier.json`
+(mois seulement s'ils sont réguliers ; sinon « date non annoncée »). La vérification mensuelle des sources signale une
+publication habituelle passée depuis plus de deux mois sans nouvelle édition repérée.
+
+La mesure d'audience (GoatCounter, sans cookie ni identifiant, `src/mesure.ts`) ne s'active que si la variable du
+dépôt `GOATCOUNTER` contient le code du site ; `SITE_URL` et `BASE_PATH` changent l'adresse du site (nom de domaine).
+Ce qui est mesuré est décrit dans la page `confidentialite/`.
+
 Les données communales sont publiées en colonnes : `communes.json` contient ce qu'il faut pour la carte du reste à
 vivre ; les prix de vente, revenus, salaires et loyers d'appartement toutes typologies sont dans des fichiers
 `communes-*.json` chargés à la demande (indicateur choisi, fiche, méthode).

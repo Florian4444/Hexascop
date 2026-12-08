@@ -106,6 +106,24 @@ for (const p of PAGES) {
   if (p.verifieLe && v && isoDe(v) && isoDe(v) > p.verifieLe) nouveautes.push(`**${p.titre}** : page vérifiée le ${v} par Service-Public.fr, après la recopie (${p.verifieLe}). Relire la liste et mettre à jour \`page_verifiee_le\`.`);
 }
 
+// 6. Calendrier : publication habituelle passée depuis plus de deux mois sans nouvelle édition repérée par l'historique.
+const calendrier = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/calendrier.json'), 'utf8')).series;
+const fJournal = path.join(path.dirname(fMeta), 'journal.json');
+const journal = fs.existsSync(fJournal) ? JSON.parse(fs.readFileSync(fJournal, 'utf8')) : null;
+if (journal) {
+  const auj = new Date();
+  for (const [k, c] of Object.entries(calendrier)) {
+    if (!c.mois?.length || !journal.series[k]) continue;
+    // Dernier mois habituel dont le début remonte à plus de 60 jours.
+    const attendus = [-1, 0].flatMap((d) => c.mois.map((m) => new Date(Date.UTC(auj.getUTCFullYear() + d, m - 1, 1))))
+      .filter((x) => auj - x > 60 * 864e5).sort((x, y) => y - x);
+    const attendu = attendus[0];
+    const ed = journal.editions.find((e) => e.id === journal.courantes[k]);
+    if (!attendu || !ed || Date.parse(ed.detectee_le) >= attendu.getTime() || Date.parse(journal.debut) > attendu.getTime()) continue;
+    nouveautes.push(`**${journal.series[k]}** : publication habituellement attendue en ${MOIS[attendu.getUTCMonth()]} ${attendu.getUTCFullYear()}, aucune nouvelle édition repérée depuis le ${ed.detectee_le}. Vérifier la source (retard, changement d'adresse ou de format) et config/calendrier.json.`);
+  }
+} else ok.push('Calendrier : historique non trouvé à côté de meta.json, contrôle des publications attendues ignoré');
+
 // Rapport
 const lignes = [`# Vérification des sources — ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`, ''];
 if (meta) lignes.push(`Données publiées générées le ${new Date(meta.genere_le).toLocaleDateString('fr-FR')}.`, '');

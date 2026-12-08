@@ -130,28 +130,55 @@ else {
   for (const [k, min] of [['rev', 0.75], ['cho', 0.9], ['prop', 0.9]]) if (ir.couverture[k] < min * ir.iris) err(`IRIS : ${ir.couverture[k]} valeurs de ${k} pour ${ir.iris} IRIS`);
 }
 
-// Temps de trajet (facultatifs : sans eux, le lieu de travail n'est pas proposé) : un fichier par lieu de travail,
+// Temps de trajet (facultatifs : sans eux, le lieu de travail n'est pas proposé) : un fichier par lieu de travail (en paquets),
 // pour presque toutes les communes, et la commune de travail présente dans son propre fichier à 0 minute.
 const tr = meta.sources?.trajets;
 if (!tr) avertissements.push('temps de trajet absents : le lieu de travail ne sera pas proposé');
 else {
   const dossier = path.join(DIR, 'trajets');
   const fichiers = fs.existsSync(dossier) ? fs.readdirSync(dossier).filter((f) => f.endsWith('.bin')) : [];
-  if (fichiers.length !== tr.lieux) err(`trajets : ${fichiers.length} fichiers, ${tr.lieux} annoncés`);
-  if (fichiers.length < 0.95 * n) err(`trajets : ${fichiers.length} lieux de travail pour ${n} communes`);
-  if (!(tr.limite >= 30 && tr.limite <= 120)) err(`trajets : durée maximale invalide (${tr.limite})`);
+  // Paquets (meta.sources.trajets.paquet) : chaque lieu de travail dans le paquet de son indice ; sinon un fichier par lieu.
+  const { lirePaquet, nomPaquet } = await import('./lib/paquets-trajets.js');
   const zlib = await import('node:zlib');
   // Codes Insee : département + suffixe en écart avec la commune précédente du même département (voir src/data.ts).
   const codes = [];
   for (let i = 0, prev = '', suf = 0; i < n; i++) { suf = c.dep[i] === prev ? suf + c.cs[i] : c.cs[i]; prev = c.dep[i]; codes.push(c.dep[i] + String(suf).padStart(5 - c.dep[i].length, '0')); }
   const idx = new Map(codes.map((x, i) => [x, i]));
-  for (const code of ['75056', '75101', '35238', '69123', '13201', '31555'].filter((x) => idx.has(x) && fichiers.includes(`${x}.bin`)).slice(0, 3)) {
-    const b = zlib.gunzipSync(fs.readFileSync(path.join(dossier, `${code}.bin`)));
+  const contenu = new Map();
+  if (tr.paquet) {
+    for (const f of fichiers) {
+      const k = Number(/^p(\d+)\.bin$/.exec(f)?.[1]);
+      if (!Number.isInteger(k)) { err(`trajets : fichier inattendu ${f}`); continue; }
+      for (const [code, b] of lirePaquet(fs.readFileSync(path.join(dossier, f)))) {
+        if (Math.floor(idx.get(code) / tr.paquet) !== k) err(`trajets : ${code} rangé dans ${f}, pas dans ${nomPaquet(Math.floor(idx.get(code) / tr.paquet))}`);
+        contenu.set(code, b);
+      }
+    }
+    if (fichiers.length !== tr.paquets) err(`trajets : ${fichiers.length} paquets, ${tr.paquets} annoncés`);
+  } else for (const f of fichiers) contenu.set(f.slice(0, -4), null);
+  if (contenu.size !== tr.lieux) err(`trajets : ${contenu.size} lieux de travail, ${tr.lieux} annoncés`);
+  if (contenu.size < 0.95 * n) err(`trajets : ${contenu.size} lieux de travail pour ${n} communes`);
+  if (!(tr.limite >= 30 && tr.limite <= 120)) err(`trajets : durée maximale invalide (${tr.limite})`);
+  for (const code of ['75056', '75101', '35238', '69123', '13201', '31555'].filter((x) => idx.has(x) && contenu.has(x)).slice(0, 3)) {
+    const b = zlib.gunzipSync(contenu.get(code) ?? fs.readFileSync(path.join(dossier, `${code}.bin`)));
     let o = 2, i = -1, soi = null, nb = 0;
     while (o < b.length) { let d = 0, sh = 0, x; do { x = b[o++]; d |= (x & 0x7f) << sh; sh += 7; } while (x & 0x80); i += d + 1; const m = b[o++]; o++; nb++; if (i === idx.get(code)) soi = m; }
     if (soi !== 0) err(`trajets : ${code} absent de son propre fichier`);
     if (nb < 20) err(`trajets : ${code} n'atteint que ${nb} communes`);
   }
+}
+
+// ——— Historique (scripts/historiser.js) : facultatif tant qu'il n'a pas été publié ———
+if (!existe('journal.json')) avertissements.push('journal.json absent : historique des données pas encore publié');
+else {
+  const j = lire('journal.json');
+  const jour = /^\d{4}-\d{2}-\d{2}$/;
+  if (!jour.test(j.debut ?? '') || !jour.test(j.mis_a_jour ?? '') || j.debut > j.mis_a_jour) err(`journal.json : dates invalides (${j.debut}, ${j.mis_a_jour})`);
+  if (!Array.isArray(j.editions) || !j.editions.length) err('journal.json : aucune édition');
+  for (const [serie, id] of Object.entries(j.courantes ?? {})) if (!j.editions.some((e) => e.id === id)) err(`journal.json : édition courante de ${serie} introuvable (${id})`);
+  const manquants = deps.filter((d) => !existe(`changements/${d.code}.json`)).map((d) => d.code);
+  if (manquants.length) err(`changements : fichiers absents pour ${manquants.length} départements (${manquants.slice(0, 5).join(', ')}…)`);
+  for (const e of j.editions) if (e.type === 'nouvelle' && e.detectee_le < j.debut) err(`journal.json : édition ${e.id} antérieure au début du suivi`);
 }
 
 for (const a of avertissements) console.warn(`Avertissement : ${a}`);

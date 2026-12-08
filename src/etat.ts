@@ -3,6 +3,7 @@ import { chargerGroupes, groupesPresents, type Communes, type Departement, type 
 import { calcCommune, calcDepartement, type Detail, type Params, type Trajet } from './calc';
 import { DEFAUTS } from './commun';
 import type { ContexteFiche } from './fiche';
+import { habite } from './lieux';
 
 export { DEFAUTS, HORS_DVF, raisonHorsDvf, esc } from './commun';
 
@@ -26,7 +27,8 @@ export const etat = {
   depByCode: new Map<string, Departement>(),
   communes: null as Communes | null,
   idx: new Map<string, number>(),
-  chezMoi: JSON.parse(localStorage.getItem('ccvi-chezmoi') ?? 'null') as { code: string; nom: string } | null,
+  /** Commune « J'habite » de Mes lieux : référence de couleur de la carte. */
+  chezMoi: ((h) => (h ? { code: h.code, nom: h.nom } : null))(habite()) as { code: string; nom: string } | null,
   reference: { rav: null as number | null, libelle: '' },
   indicateur: 'rav' as IndicateurId,
   /** Niveau de la carte : automatique (départements puis communes) ou imposé. */

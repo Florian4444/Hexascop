@@ -32,7 +32,7 @@ export function appliquerVue(v: Vue, voler: boolean) {
     if (liste.length) ouvrirTiroir({ type: 'comparateur', liste });
     else if (tiroir) fermerTiroir();
   }
-  else if (v.type === 'classements' || v.type === 'tableau' || v.type === 'trouver') ouvrirTiroir({ type: v.type });
+  else if (v.type === 'classements' || v.type === 'tableau' || v.type === 'trouver' || v.type === 'lieux' || v.type === 'catalogue') ouvrirTiroir({ type: v.type });
   else if (tiroir) fermerTiroir();
   appliqueUrl = avant;
 }

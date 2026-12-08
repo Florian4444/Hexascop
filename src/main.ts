@@ -2,7 +2,7 @@ import '@fontsource-variable/fraunces';
 import '@fontsource-variable/inter';
 import './styles.css';
 import { chargerGroupes, loadMeta, loadDepartements, loadDepShapes, loadCommunes } from './data';
-import { SEUIL_ZOOM_COMMUNES, type F } from './map';
+import { SEUIL_ZOOM_COMMUNES, fondDeSecours, type F } from './map';
 import { etat, groupesRequis } from './etat';
 import { construireIndex } from './recherche';
 import { lireUrl } from './url';
@@ -17,9 +17,12 @@ import { brancherTiroir, ouvrirFiche, ouvrirTiroir, rafraichirTiroir, tiroir } f
 import { appliquerIndicateur, appliquerVue, synchroniserUrl, revenirAuDepart, sansEcrireUrl } from './adresse';
 import { lireFiltre, filtreEnTexte } from './filtres';
 import { lirePoids, poidsEnTexte } from './indices';
+import { demarrerMesure, evenement } from './mesure';
+import { surChangement, habite, mesLieux } from './lieux';
 
 // ——— Démarrage ———
 async function demarrer() {
+  demarrerMesure();
   // L'adresse prime sur les réglages enregistrés : un lien partagé s'ouvre tel qu'il a été copié.
   const depuisUrl = lireUrl();
   Object.assign(etat.params, depuisUrl.params);
@@ -34,6 +37,21 @@ async function demarrer() {
   construireOutils();
   brancherTiroir();
   brancherLegende();
+  // Mes lieux : compteur de la barre d'outils, et la commune « J'habite » comme référence de la carte.
+  const compteur = () => {
+    const n = mesLieux().length;
+    for (const id of ['compteur-lieux', 'compteur-outils']) { const el = $(id); el.textContent = String(n); el.hidden = n === 0; }
+  };
+  compteur();
+  surChangement(() => {
+    compteur();
+    const h = habite();
+    const avant = etat.chezMoi?.code ?? null;
+    etat.chezMoi = h ? { code: h.code, nom: h.nom } : null;
+    if (!etat.communes) return;
+    if ((h?.code ?? null) !== avant) majValeurs();
+    else rafraichirTiroir();
+  });
   const [m, d, shapes] = await Promise.all([loadMeta(), loadDepartements(), loadDepShapes(), carte.init()]);
   etat.meta = m;
   if (!localStorage.getItem('ccvi-params') && depuisUrl.params.panierBase == null) etat.params.panierBase = m.panier.base_par_defaut.valeur_mensuelle_eur;
@@ -52,6 +70,14 @@ async function demarrer() {
   carte.cadrerFrance(false);
   $('chargement').classList.add('fini');
   setTimeout(() => { $('chargement').hidden = true; }, 450);
+  // Fond de carte injoignable : la carte s'affiche sur un fond uni, on le dit sans bloquer.
+  if (fondDeSecours) {
+    evenement('erreur/fond-de-carte');
+    const avis = $('avis-fond');
+    avis.textContent = 'Fond de carte indisponible (réseau ou bloqueur) : les noms de lieux sont masqués, les données restent consultables.';
+    avis.hidden = false;
+    setTimeout(() => { avis.hidden = true; }, 9000);
+  }
   requestAnimationFrame(() => requestAnimationFrame(() => performance.mark('ccvi:carte-prete')));
   carte.map.on('zoomend', majLegende);
   // La vue tableau suit la zone affichée.
@@ -108,6 +134,7 @@ async function demarrer() {
 
 demarrer().catch((e) => {
   console.error(e);
+  evenement('erreur/chargement');
   const ch = $('chargement');
   ch.hidden = false;
   ch.classList.remove('fini');

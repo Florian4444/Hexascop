@@ -10,6 +10,7 @@ import { majValeurs } from './maj';
 import { ouvrirFiche, ouvrirTiroir } from './tiroir';
 import { synchroniserUrl } from './adresse';
 import { arreterLecture } from './legende';
+import { evenement } from './mesure';
 
 // ——— Barre d'outils : indicateur, recherche, classements, méthode ———
 export function construireOutils() {
@@ -26,16 +27,31 @@ export function construireOutils() {
     etat.annee = null;
     etat.croiser = croiser;
     etat.indicateur = v;
+    evenement(`indicateur/${v}`);
     majValeurs();
     synchroniserUrl();
   });
-  brancherRecherche($<HTMLInputElement>('recherche'), $('suggestions'), (i) => ouvrirFiche(i, true));
+  brancherRecherche($<HTMLInputElement>('recherche'), $('suggestions'), (i) => { evenement('fiche-ouverte/recherche'); ouvrirFiche(i, true); });
   $('btn-classements').addEventListener('click', () => ouvrirTiroir({ type: 'classements' }));
+  $('btn-cartes').addEventListener('click', () => ouvrirTiroir({ type: 'catalogue' }));
   $('btn-tableau').addEventListener('click', () => ouvrirTiroir({ type: 'tableau' }));
   $('btn-trouver').addEventListener('click', () => ouvrirTiroir({ type: 'trouver' }));
+  $('btn-lieux').addEventListener('click', () => ouvrirTiroir({ type: 'lieux' }));
+  // Mobile : « Outils » déplie la grille des boutons ; un choix la replie. Les marges de la carte suivent la hauteur de l'en-tête.
+  const bascule = $<HTMLButtonElement>('btn-outils');
+  const deplier = (oui: boolean) => {
+    if ((bascule.getAttribute('aria-expanded') === 'true') === oui) return;
+    bascule.setAttribute('aria-expanded', String(oui));
+    document.querySelector('.outils')!.classList.toggle('deplies', oui);
+    window.dispatchEvent(new Event('resize'));
+  };
+  bascule.addEventListener('click', () => deplier(bascule.getAttribute('aria-expanded') !== 'true'));
+  $('outils-boutons').addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('button')) deplier(false); });
+  $('outils-boutons').addEventListener('change', () => deplier(false));
   const ouvrirMethode = async () => {
     // La couverture de chaque source se calcule sur toutes les colonnes.
     if (etat.communes) await chargerGroupes(etat.communes, TOUS_GROUPES).catch((e) => console.error(e));
+    evenement('ouvert/methode');
     $('methode-contenu').innerHTML = renduMethode();
     if (!$<HTMLDialogElement>('methode').open) $<HTMLDialogElement>('methode').showModal();
   };
@@ -59,7 +75,7 @@ export function construireOutremer() {
   const nav = $('outremer');
   // Boutons sur grand écran ; liste déroulante native sur mobile (cible tactile confortable, une seule ligne).
   nav.innerHTML = OUTREMER.map(([n], k) => `<button type="button" data-k="${k}">${n}</button>`).join('');
-  document.querySelector('.outils-ligne')!.insertAdjacentHTML('beforeend', `<label class="visuel-masque" for="outremer-liste">Aller à</label>
+  $('outils-boutons').insertAdjacentHTML('beforeend', `<label class="visuel-masque" for="outremer-liste">Aller à</label>
     <select id="outremer-liste"><option value="" selected disabled>Outre-mer…</option>${OUTREMER.map(([n], k) => `<option value="${k}">${n}</option>`).join('')}</select>`);
   const aller = (k: number) => {
     const b = OUTREMER[k][1] ? depBbox.get(OUTREMER[k][1]!) : null;

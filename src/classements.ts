@@ -1,7 +1,7 @@
 // Classements des communes, filtrables par région, département et taille ; export CSV de la liste complète.
 import { etat, esc, nomDep, type IndicateurId } from './etat';
 import { INDICATEURS, optionsIndicateurs } from './indicateurs';
-import { fragilite } from './calc';
+import { fragilite, FRAGILE_FORT } from './calc';
 import { entier } from './format';
 import { REGIONS_TRIEES, nomRegion } from './regions';
 import { csv, nomFichier, texteReglages, NOTES_SOURCES, type Cellule } from './export';
@@ -14,7 +14,7 @@ export const TAILLES: [string, number, number][] = [
   ['Plus de 100 000', 100000, Infinity],
 ];
 
-export const optionsClassement = { indicateur: 'rav' as IndicateurId, ordre: 'haut' as 'haut' | 'bas', taille: 0, sansFragiles: false, region: '', dep: '', nombre: 30 };
+export const optionsClassement = { indicateur: 'rav' as IndicateurId, ordre: 'haut' as 'haut' | 'bas', taille: 0, avecFragiles: false, region: '', dep: '', nombre: 30 };
 
 const LIB_ORDRE: Record<IndicateurId, [string, string]> = {
   rav: ['Où il reste le plus', 'Où il reste le moins'],
@@ -64,7 +64,19 @@ const LIB_ORDRE: Record<IndicateurId, [string, string]> = {
   bornes: ['Les plus éloignées d’une borne', 'Les plus proches d’une borne'],
 };
 
-interface LigneClassement { i: number; v: number; f: number }
+/** Indicateurs dont les valeurs des petites communes reposent sur très peu d'emplois, de ventes ou d'habitants. */
+const VOLATILS = new Set<IndicateurId>(['evolution', 'ventes', 'emplois', 'evolemploi', 'evolpop', 'construction', 'creations', 'cambriolages', 'violences', 'ilogement', 'iservices', 'idynamisme', 'iattractivite', 'iclimat']);
+
+interface LigneClassement { i: number; v: number; f: number; rang: number; exaequo: boolean }
+
+/** Rangs « à la française » : des valeurs identiques à l'affichage partagent le même rang (1, 2, 2, 4). */
+export function rangsExAequo(valeurs: string[]): { rang: number; exaequo: boolean }[] {
+  return valeurs.map((v, k) => {
+    let debut = k;
+    while (debut > 0 && valeurs[debut - 1] === v) debut--;
+    return { rang: debut + 1, exaequo: valeurs[k - 1] === v || valeurs[k + 1] === v };
+  });
+}
 
 /** Communes classées selon les options courantes, et décompte des communes écartées. */
 function classer() {
@@ -84,10 +96,12 @@ function classer() {
     const v = o.indicateur === 'salaire' ? c.sal[i] : ind.commune(i);
     if (v == null) { sansDonnee++; continue; }
     const f = o.indicateur === 'rav' || o.indicateur === 'loyer' ? fragilite(i, c, etat.params) ?? 0 : 0;
-    if (o.sansFragiles && f) { fragilesExclues++; continue; }
-    lignes.push({ i, v, f });
+    // Par défaut, les loyers estimés de façon fragile (modèle peu explicatif, intervalle large) ne sont pas classés.
+    if (!o.avecFragiles && f & FRAGILE_FORT) { fragilesExclues++; continue; }
+    lignes.push({ i, v, f, rang: 0, exaequo: false });
   }
-  lignes.sort((a, b) => (o.ordre === 'haut' ? b.v - a.v : a.v - b.v));
+  lignes.sort((a, b) => (o.ordre === 'haut' ? b.v - a.v : a.v - b.v) || c.nom[a.i].localeCompare(c.nom[b.i], 'fr'));
+  rangsExAequo(lignes.map((l) => ind.fmt(l.v))).forEach((r, k) => Object.assign(lignes[k], r));
   return { lignes, dansFiltre, sansDonnee, fragilesExclues };
 }
 
@@ -105,6 +119,7 @@ export function renduClassements(): string {
   const ind = INDICATEURS[o.indicateur];
   const { lignes, dansFiltre, sansDonnee, fragilesExclues } = classer();
   const top = lignes.slice(0, o.nombre);
+  const enTete = lignes.filter((l) => l.rang === 1).length;
   const vmax = Math.max(...top.map((l) => Math.abs(l.v)), 1);
   const peutFragile = o.indicateur === 'rav' || o.indicateur === 'loyer';
   const deps = etat.deps.filter((d) => !o.region || d.reg === o.region).sort((a, b) => a.code.localeCompare(b.code));
@@ -127,14 +142,14 @@ export function renduClassements(): string {
     <div class="puces" role="group" aria-label="Taille de commune" data-opt="taille">
       ${TAILLES.map(([l], k) => `<button type="button" data-valeur="${k}" aria-pressed="${k === o.taille}">${l}</button>`).join('')}
     </div>
-    ${peutFragile ? `<label class="case"><input type="checkbox" data-opt="sansFragiles" ${o.sansFragiles ? 'checked' : ''}> Exclure les estimations de loyer fragiles</label>` : ''}
+    ${peutFragile ? `<label class="case"><input type="checkbox" data-opt="avecFragiles" ${o.avecFragiles ? 'checked' : ''}> Inclure les communes dont le loyer est estimé de façon fragile</label>` : ''}
   </div>
-  <p class="note">${ind.libelle()}.${o.indicateur.startsWith('i') && !o.taille ? ' Les très petites communes ont des valeurs instables (quelques emplois ou habitants suffisent à les déplacer) : choisissez une taille de commune pour comparer des communes comparables.' : ''}</p>
+  <p class="note">${ind.libelle()}.${VOLATILS.has(o.indicateur) && !o.taille ? ' Les très petites communes ont des valeurs instables (quelques ventes, emplois ou habitants suffisent à les déplacer) : choisissez une taille de commune pour comparer des communes comparables.' : ''}${top.some((l) => l.exaequo) ? ` Les communes ex æquo partagent le même rang (« = »)${enTete > 1 ? ` : ${entier(enTete)} communes sont à égalité en tête, à ${ind.fmt(lignes[0].v)}` : ''}.` : ''}</p>
   ${top.length ? '' : '<p class="note">Aucune commune ne correspond à ces critères.</p>'}
   <ol class="classement">
-    ${top.map((l, k) => `<li><button type="button" data-i="${l.i}">
-      <span class="rang">${k + 1}</span>
-      <span class="nom">${esc(c.nom[l.i])}<span class="info">${esc(nomDep(c.dep[l.i]))} · ${c.pop[l.i] != null ? `${entier(c.pop[l.i])} hab.` : ''}${l.f ? ` · <span class="marque ${l.f & 5 ? 'fort' : ''}">fragile</span>` : ''}</span></span>
+    ${top.map((l) => `<li><button type="button" data-i="${l.i}">
+      <span class="rang"${l.exaequo ? ` title="Ex æquo" aria-label="${l.rang}, ex æquo"` : ''}>${l.exaequo ? '=' : ''}${l.rang}</span>
+      <span class="nom">${esc(c.nom[l.i])}<span class="info">${esc(nomDep(c.dep[l.i]))} · ${c.pop[l.i] != null ? `${entier(c.pop[l.i])} hab.` : ''}${l.f & FRAGILE_FORT ? ' · <span class="marque fort" title="Loyer estimé de façon fragile">fragile</span>' : l.f ? ' · <span class="marque" title="Peu d’annonces dans la commune : estimation à prendre avec prudence">prudence</span>' : ''}</span></span>
       <span class="val">${ind.fmt(l.v)}</span>
       <span class="jauge" aria-hidden="true"><span style="width:${(Math.max(0, l.v) / vmax) * 100}%"></span></span>
     </button></li>`).join('')}
@@ -144,7 +159,7 @@ export function renduClassements(): string {
     ${lignes.length ? `<button type="button" class="bouton petit" data-action="export-csv">Télécharger les ${entier(lignes.length)} communes (CSV)</button>` : ''}
     <span class="note" role="status" id="cls-statut"></span>
   </div>
-  <p class="note">${entier(lignes.length)} communes classées sur ${entier(dansFiltre)}${filtre ? ' correspondant aux filtres' : ''}${sansDonnee ? ` · ${entier(sansDonnee)} sans donnée (non classées)` : ''}${fragilesExclues ? ` · ${entier(fragilesExclues)} estimations fragiles exclues` : ''}. Les arrondissements de Paris, Lyon et Marseille sont classés comme des communes.</p>`;
+  <p class="note">${entier(lignes.length)} communes classées sur ${entier(dansFiltre)}${filtre ? ' correspondant aux filtres' : ''}${sansDonnee ? ` · ${entier(sansDonnee)} sans donnée (non classées)` : ''}${fragilesExclues ? ` · ${entier(fragilesExclues)} communes au loyer estimé de façon fragile non classées (case ci-dessus pour les inclure)` : ''}. Les arrondissements de Paris, Lyon et Marseille sont classés comme des communes.</p>`;
 }
 
 /** Liste complète du classement courant au format CSV. */
@@ -155,14 +170,14 @@ export function csvClassement(): { nom: string; contenu: string } {
   const { lignes } = classer();
   const peutFragile = o.indicateur === 'rav' || o.indicateur === 'loyer';
   const t: Cellule[][] = [
-    ['Rang', 'Commune', 'Code commune (Insee)', 'Département', 'Région', 'Habitants', `${ind.court} (${ind.unite})`, ...(peutFragile ? ['Estimation de loyer fragile'] : [])],
-    ...lignes.map((l, k) => [k + 1, c.nom[l.i], c.code[l.i], nomDep(c.dep[l.i]), nomRegion(etat.depByCode.get(c.dep[l.i])?.reg), c.pop[l.i], l.v, ...(peutFragile ? [!!l.f] : [])]),
+    ['Rang', 'Ex æquo', 'Commune', 'Code commune (Insee)', 'Département', 'Région', 'Habitants', `${ind.court} (${ind.unite})`, ...(peutFragile ? ['Estimation de loyer fragile'] : [])],
+    ...lignes.map((l) => [l.rang, l.exaequo, c.nom[l.i], c.code[l.i], nomDep(c.dep[l.i]), nomRegion(etat.depByCode.get(c.dep[l.i])?.reg), c.pop[l.i], l.v, ...(peutFragile ? [!!(l.f & FRAGILE_FORT)] : [])]),
   ];
   const taille = o.taille ? `, ${TAILLES[o.taille][0].toLowerCase()}` : '';
   return {
     nom: `hexascop-classement-${nomFichier(ind.court)}-${nomFichier(zone())}.csv`,
     contenu: csv(t, [
-      `${LIB_ORDRE[o.indicateur][o.ordre === 'haut' ? 0 : 1]} : ${ind.libelle()} ; ${zone()}${taille}${o.sansFragiles && peutFragile ? ', estimations fragiles exclues' : ''}.`,
+      `${LIB_ORDRE[o.indicateur][o.ordre === 'haut' ? 0 : 1]} : ${ind.libelle()} ; ${zone()}${taille}${!o.avecFragiles && peutFragile ? ', loyers estimés de façon fragile exclus' : ''}.`,
       texteReglages(etat.params), ...NOTES_SOURCES, `Généré depuis Hexascop le ${new Date().toLocaleDateString('fr-FR')}.`,
     ]),
   };

@@ -30,11 +30,30 @@ export let premierLibelle: string | undefined;
 
 /** Recolore le fond CARTO Dark Matter en bleu nuit, discret sous les aplats. */
 // Les styles sont demandés dès l'évaluation du module (et préchargés par index.html), en parallèle des données.
-const styleBrut: Promise<StyleSpecification> = fetch(STYLE_URL).then((r) => r.json());
-const styleLibelles: Promise<StyleSpecification | null> = fetch(STYLE_LIBELLES_URL).then((r) => r.json()).catch(() => null);
+// Le fond de carte vient d'un service tiers : bloqueur de publicité, réseau filtré ou panne ne doivent pas empêcher
+// d'afficher les données. Sans réponse en quelques secondes, la carte part sur un fond uni (aplats seuls, sans noms).
+const DELAI_STYLE_MS = 8000;
+const lireStyle = (url: string): Promise<StyleSpecification> =>
+  fetch(url, { signal: AbortSignal.timeout?.(DELAI_STYLE_MS) }).then((r) => {
+    if (!r.ok) throw new Error(`fond de carte : ${r.status}`);
+    return r.json();
+  });
+/** Fond uni de secours : la carte reste utilisable (aplats, contours, recherche), seuls les noms de lieux manquent. */
+export const STYLE_SECOURS: StyleSpecification = {
+  version: 8, sources: {}, layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#0a1428' } }],
+};
+/** Fond de carte de secours utilisé (service du fond injoignable). */
+export let fondDeSecours = false;
+const styleBrut: Promise<StyleSpecification | null> = lireStyle(STYLE_URL).catch((e) => { console.warn(e); return null; });
+const styleLibelles: Promise<StyleSpecification | null> = lireStyle(STYLE_LIBELLES_URL).catch(() => null);
 
-async function styleBleuNuit(): Promise<StyleSpecification> {
-  const style = structuredClone(await styleBrut);
+export async function styleBleuNuit(): Promise<StyleSpecification> {
+  const brut = await styleBrut;
+  if (!brut?.layers || !brut.sources) {
+    fondDeSecours = true;
+    return structuredClone(STYLE_SECOURS);
+  }
+  const style = structuredClone(brut);
   const lib = await styleLibelles;
   delete style.sprite;
   if (lib?.glyphs) {
