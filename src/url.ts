@@ -10,7 +10,8 @@ export type Vue =
   | { type: 'comparateur'; codes: string[] }
   | { type: 'classements' }
   | { type: 'trouver' }
-  | { type: 'tableau' };
+  | { type: 'tableau' }
+  | { type: 'lieux' };
 
 export interface EtatUrl {
   params: Partial<Params>;
@@ -58,7 +59,7 @@ const CHAMPS: { [K in keyof Params]: Champ } = {
   impot: { cle: 'impot', ...choix({ true: 'oui', false: 'non' }), lire: (v) => (v === 'non' ? false : v === 'oui' ? true : undefined) },
   aides: { cle: 'aides-logement', ...choix({ true: 'oui', false: 'non' }), lire: (v) => (v === 'non' ? false : v === 'oui' ? true : undefined) },
 };
-const CLES_VUE = ['commune', 'comparer', 'classements', 'tableau', 'trouver', 'filtre', 'niveau', 'carte', 'annee', 'croiser', 'poids', 'travail'];
+const CLES_VUE = ['commune', 'comparer', 'classements', 'tableau', 'trouver', 'lieux', 'filtre', 'niveau', 'carte', 'annee', 'croiser', 'poids', 'travail'];
 const NIVEAUX = ['region', 'departement', 'epci', 'hexagone'] as const;
 const CODE = /^[0-9AB]{5}$/;
 
@@ -83,6 +84,7 @@ export function lireUrl(): EtatUrl {
   } else if (q.has('classements')) vue = { type: 'classements' };
   else if (q.has('tableau')) vue = { type: 'tableau' };
   else if (q.has('trouver')) vue = { type: 'trouver' };
+  else if (q.has('lieux')) vue = { type: 'lieux' };
   const n = q.get('niveau');
   const an = Number(q.get('annee'));
   const cr = q.get('croiser');
@@ -110,6 +112,7 @@ export function ecrireUrl(params: Params, indicateur: IndicateurId, vue: Vue, no
   else if (vue.type === 'classements') q.set('classements', '');
   else if (vue.type === 'tableau') q.set('tableau', '');
   else if (vue.type === 'trouver') q.set('trouver', '');
+  else if (vue.type === 'lieux') q.set('lieux', '');
   if (filtre) q.set('filtre', filtre);
   if (niveau !== 'auto') q.set('niveau', niveau);
   if (annee != null && indicateur === 'achat') q.set('annee', String(annee));

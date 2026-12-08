@@ -266,6 +266,21 @@ body.tiroir-large .legende { right: auto; top: auto; left: 380px; bottom: 44px; 
 .puces { display: flex; flex-wrap: wrap; gap: 6px; }
 .puces button { background: var(--surface-2); border: 1px solid var(--trait); color: var(--encre-2); border-radius: 999px; padding: 4px 10px; font: 500 12px var(--texte); cursor: pointer; }
 .puces button[aria-pressed='true'] { background: var(--encre); color: var(--nuit); border-color: var(--encre); }
+/* Mes lieux */
+.puces.roles { margin-top: 10px; }
+.compteur { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--nuit); font: 700 11px/18px var(--texte); text-align: center; }
+.compteur[hidden] { display: none; }
+.lieux { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
+.lieu { padding: 12px 14px; border: 1px solid var(--trait); border-radius: 10px; background: var(--surface-2); display: grid; gap: 6px; }
+.lieu-tete { display: grid; gap: 2px; }
+.lieu-nom { font: 600 16px var(--texte); text-align: left; justify-self: start; }
+.lieu select { justify-self: start; max-width: 100%; }
+.lieu-chiffres { margin: 0; font-size: 13px; color: var(--encre-2); }
+.lieu-chiffres .sous-val { display: inline; }
+.lieu .note { margin: 0; }
+.lieu > .lien { justify-self: start; font-size: 12px; }
+.changements { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--encre-2); }
+.changements .sous-val { display: inline; }
 .case { display: flex; gap: 8px; align-items: center; font-size: 12.5px; color: var(--encre-2); cursor: pointer; }
 .case input { accent-color: var(--accent); }
 ol.classement { list-style: none; margin: 10px 0 0; padding: 0; }
@@ -372,9 +387,12 @@ dialog.methode::backdrop { background: rgba(4, 9, 22, 0.72); backdrop-filter: bl
   .outremer { display: none; }
   #outremer-liste { display: block; flex: 1 1 0; min-width: 0; min-height: 48px; }
 
-  /* La liste des indicateurs a sa propre ligne plutôt que de pousser les boutons hors de l'écran. */
-  .outils-ligne { flex-wrap: wrap; }
-  .outils-ligne select { order: -1; flex: 1 1 100%; }
+  /* La liste des indicateurs a sa propre ligne ; dessous, les boutons en grille régulière de trois colonnes
+     (Mes lieux, Trouver, Tableau / Classements, Outre-mer) plutôt qu'un bouton seul sur une troisième ligne. */
+  .outils-ligne { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .outils-ligne #indicateur { grid-column: 1 / -1; order: -1; }
+  .outils-ligne .bouton { padding: 6px 4px; }
+  .outils-ligne #outremer-liste { order: 1; grid-column: span 2; }
   /* « Méthode » quitte la barre d'outils (deux lignes au plus au-dessus de la carte) pour le bas des réglages. */
   #btn-methode { display: none; }
   .methode-mobile { display: block; margin: 0; padding: 4px 16px 16px; }

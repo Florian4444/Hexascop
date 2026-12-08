@@ -306,3 +306,17 @@ export function loadDetail(dep: string): Promise<Record<string, DetailCommune>> 
   if (!detailCache.has(dep)) detailCache.set(dep, getJSON(`detail/${dep}.json`));
   return detailCache.get(dep)!;
 }
+
+// ——— Historique des données (scripts/historiser.js) ———
+export interface ChangementCommune { serie: string; col: string; avant: number; apres: number; ecart: number; pct: number | null; de: string; a: string; le: string }
+export interface ChangementsDep { v: number; dep: string; debut: string; communes: Record<string, ChangementCommune[]>; departement: ChangementCommune[]; derniere_modif: Record<string, string> }
+export interface EditionJournal { id: string; serie: string; niveau: string; detectee_le: string; edition: string; type: 'debut' | 'nouvelle'; avec?: string; significatifs?: number; valeur?: { taux: number; mois: string }; ecart?: { avant: number; apres: number; ecart: number; pct: number | null } | null }
+export interface Journal { v: number; debut: string; mis_a_jour: string; series: Record<string, string>; colonnes: Record<string, { libelle: string; unite: string }>; courantes: Record<string, string>; editions: EditionJournal[] }
+/** Journal des éditions, ou null tant que l'historique n'est pas publié (ou injoignable). */
+let journal: Promise<Journal | null> | null = null;
+export const loadJournal = () => (journal ??= getJSON<Journal>('journal.json').catch(() => null));
+const changementsCache = new Map<string, Promise<ChangementsDep | null>>();
+export function loadChangements(dep: string): Promise<ChangementsDep | null> {
+  if (!changementsCache.has(dep)) changementsCache.set(dep, getJSON<ChangementsDep>(`changements/${dep}.json`).catch(() => null));
+  return changementsCache.get(dep)!;
+}

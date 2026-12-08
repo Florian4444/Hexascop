@@ -70,8 +70,13 @@ const jsonld = [{
     </form>
     <div id="sim-resultat" aria-live="polite" set:html={compact(syntheseFiche(i, det, ctx, { largeur: 520, graphiqueVide: true }))} />
     <p class="carte-cta">
+      <button type="button" class="bouton" id="suivre-commune" data-code={code} data-nom={nom} aria-pressed="false" hidden>☆ Suivre cette commune</button>
       <a class="bouton" href={`${racine}?commune=${code}`}>Voir {nom} sur la carte</a>
       <a class="bouton" href={`${racine}?comparer=${code}`}>Comparer avec une autre commune</a>
+    </p>
+    <p class="suivre-zone" id="suivre-zone" hidden>
+      <label>Votre lien avec cette commune <select id="suivre-roles"></select></label>
+      <a href={`${racine}?lieux`}>Voir Mes lieux sur la carte</a>
     </p>
   </section>
 
@@ -92,5 +97,5 @@ const jsonld = [{
   )}
 
   <script type="application/json" id="donnees-commune" set:html={ile} />
-  <script>import '../../ile-commune';</script>
+  <script>import '../../ile-commune'; import '../../suivre-page';</script>
 </Page>

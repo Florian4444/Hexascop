@@ -28,6 +28,11 @@ main .note { font-size: 12.5px; }
 main .phrase { font-size: 18px; }
 main .ecart { margin: 2px 0 0; color: var(--encre-2); font-size: 14px; }
 .carte-cta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.carte-cta .bouton[hidden] { display: none; }
+.carte-cta .bouton[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.suivre-zone { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 10px 0 0; font-size: 13px; color: var(--encre-2); }
+.suivre-zone[hidden] { display: none; }
+.suivre-zone select { margin-left: 6px; }
 .sommaire { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 28px 0 0; padding: 10px 0; border-block: 1px solid var(--trait); font-size: 14px; }
 .sommaire a { color: var(--encre-2); }
 .sommaire a:hover { color: var(--encre); }

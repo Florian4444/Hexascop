@@ -18,6 +18,7 @@ import { appliquerIndicateur, appliquerVue, synchroniserUrl, revenirAuDepart, sa
 import { lireFiltre, filtreEnTexte } from './filtres';
 import { lirePoids, poidsEnTexte } from './indices';
 import { demarrerMesure, evenement } from './mesure';
+import { surChangement, habite, mesLieux } from './lieux';
 
 // ——— Démarrage ———
 async function demarrer() {
@@ -36,6 +37,18 @@ async function demarrer() {
   construireOutils();
   brancherTiroir();
   brancherLegende();
+  // Mes lieux : compteur de la barre d'outils, et la commune « J'habite » comme référence de la carte.
+  const compteur = () => { const n = mesLieux().length; const el = $('compteur-lieux'); el.textContent = String(n); el.hidden = n === 0; };
+  compteur();
+  surChangement(() => {
+    compteur();
+    const h = habite();
+    const avant = etat.chezMoi?.code ?? null;
+    etat.chezMoi = h ? { code: h.code, nom: h.nom } : null;
+    if (!etat.communes) return;
+    if ((h?.code ?? null) !== avant) majValeurs();
+    else rafraichirTiroir();
+  });
   const [m, d, shapes] = await Promise.all([loadMeta(), loadDepartements(), loadDepShapes(), carte.init()]);
   etat.meta = m;
   if (!localStorage.getItem('ccvi-params') && depuisUrl.params.panierBase == null) etat.params.panierBase = m.panier.base_par_defaut.valeur_mensuelle_eur;

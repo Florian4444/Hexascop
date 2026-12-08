@@ -8,6 +8,7 @@ import { synchroniserUrl } from './adresse';
 import { brancherRecherche } from './recherche';
 import { choisirTravail } from './travail';
 import { evenement } from './mesure';
+import { suivre, retirer, habite } from './lieux';
 
 // ——— Réglages ———
 export function champNombre(id: keyof Params, label: string, unite: string, min: number, max: number, pas: number, aide?: string) {
@@ -180,12 +181,12 @@ export function majResume() {
   const cm = $('chezmoi');
   cm.innerHTML = etat.chezMoi
     ? `<span>Chez moi : <b>${esc(etat.chezMoi.nom)}</b></span><button type="button" class="lien" id="oublier">oublier</button>`
-    : `<span>Astuce : ouvrez une commune et choisissez « C’est chez moi » pour comparer toute la carte à votre situation.</span>`;
+    : `<span>Astuce : ouvrez votre commune, choisissez « Suivre » puis « J’habite ici » pour comparer toute la carte à votre situation.</span>`;
   document.getElementById('oublier')?.addEventListener('click', () => definirChezMoi(null));
 }
 
+/** Commune « J'habite » (référence de la carte) ; null la retire de Mes lieux. La carte suit par surChangement (main.ts). */
 export function definirChezMoi(c: { code: string; nom: string } | null) {
-  etat.chezMoi = c;
-  localStorage.setItem('ccvi-chezmoi', JSON.stringify(c));
-  majValeurs();
+  if (c) suivre(c.code, c.nom, 'habite');
+  else { const h = habite(); if (h) retirer(h.code); }
 }

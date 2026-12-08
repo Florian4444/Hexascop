@@ -8,6 +8,7 @@ import { couleurEcart } from './scale';
 import { toHex } from './oklch';
 import { centile, type ColonneRang } from './rangs';
 import { BAREME_DEPUIS } from './aides-logement';
+import { lieu, ROLES } from './lieux';
 
 const nf1 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 const nf2 = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -599,7 +600,8 @@ function blocVie(i: number, det: DetailCommune | null, ctx: ContexteFiche, h: Ni
 
 /** Contenu HTML de la fiche d'une commune dans le tiroir de la carte. */
 export function renduFiche(i: number, det: DetailCommune | null, ctx: ContexteFiche, extras: [id: string, lib: string, html: string][] = []): string {
-  const { c, dep, estChezMoi } = preparer(i, det, ctx);
+  const { c, dep } = preparer(i, det, ctx);
+  const suivi = lieu(c.code[i]);
   return `
   <header class="fiche-tete">
     <p class="surtitre">${esc(dep?.nom ?? c.dep[i])} · ${c.pop[i] != null ? `${entier(c.pop[i])} habitants` : 'population indisponible'}</p>
@@ -607,9 +609,11 @@ export function renduFiche(i: number, det: DetailCommune | null, ctx: ContexteFi
   </header>
   ${syntheseFiche(i, det, ctx)}
   <div class="actions">
-    <button type="button" class="bouton ${estChezMoi ? 'actif' : ''}" data-action="chezmoi" aria-pressed="${estChezMoi}">${estChezMoi ? '✓ Chez moi' : 'C’est chez moi'}</button>
+    <button type="button" class="bouton ${suivi ? 'actif' : ''}" data-action="suivre" aria-pressed="${!!suivi}" title="${suivi ? 'Ne plus suivre cette commune' : 'Ajouter à Mes lieux'}">${suivi ? '★ Suivie' : '☆ Suivre'}</button>
     <button type="button" class="bouton" data-action="comparer">Comparer avec…</button>
   </div>
+  ${suivi ? `<div class="puces roles" role="group" aria-label="Votre lien avec ${esc(c.nom[i])}">${ROLES.map(([k, lib]) => `<button type="button" class="puce" data-action="role" data-role="${k}" aria-pressed="${suivi.role === k}">${lib}</button>`).join('')}</div>
+    <p class="note">${suivi.role === 'habite' ? 'Votre commune : toute la carte est comparée à elle.' : 'Dans Mes lieux, avec les changements repérés dans ses données.'}</p>` : ''}
 
   <div class="onglets" role="tablist" aria-label="Thèmes de la fiche">${[...THEMES, ...extras].map(([id, lib]) => `<button type="button" role="tab" id="onglet-${id}" data-theme="${id}" aria-controls="theme-${id}">${lib}</button>`).join('')}</div>
   ${sectionsFiche(i, det, ctx)}${extras.map(([id, , html]) => `<div class="theme" id="theme-${id}" data-theme="${id}">${html}</div>`).join('')}
