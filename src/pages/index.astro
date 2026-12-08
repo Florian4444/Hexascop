@@ -48,11 +48,15 @@ const jsonld = {
           <div class="outils-ligne">
             <label class="visuel-masque" for="indicateur">Indicateur affiché sur la carte</label>
             <select id="indicateur"></select>
-            <button type="button" class="bouton" id="btn-lieux" title="Les communes que vous suivez">Mes lieux<span class="compteur" id="compteur-lieux" hidden></span></button>
-            <button type="button" class="bouton" id="btn-trouver" title="Trouver ma commune selon vos critères">Trouver</button>
-            <button type="button" class="bouton" id="btn-tableau">Tableau</button>
-            <button type="button" class="bouton" id="btn-classements">Classements</button>
-            <button type="button" class="bouton" id="btn-methode">Méthode</button>
+            <!-- Mobile : un seul bouton « Outils » déplie les autres, la carte garde l'écran. -->
+            <button type="button" class="bouton outils-bascule" id="btn-outils" aria-expanded="false" aria-controls="outils-boutons">Outils<span class="compteur" id="compteur-outils" hidden></span></button>
+            <div class="outils-boutons" id="outils-boutons">
+              <button type="button" class="bouton" id="btn-lieux" title="Les communes que vous suivez">Mes lieux<span class="compteur" id="compteur-lieux" hidden></span></button>
+              <button type="button" class="bouton" id="btn-trouver" title="Trouver ma commune selon vos critères">Trouver</button>
+              <button type="button" class="bouton" id="btn-tableau">Tableau</button>
+              <button type="button" class="bouton" id="btn-classements">Classements</button>
+              <button type="button" class="bouton" id="btn-methode">Méthode</button>
+            </div>
           </div>
         </div>
       </header>
@@ -63,6 +67,7 @@ const jsonld = {
         <h2 id="panneau-titre" class="visuel-masque">Vos paramètres</h2>
         <button class="panneau-poignee" id="poignee" aria-expanded="true" aria-controls="reglages">
           <span class="resume" id="resume"></span>
+          <span class="personnaliser" aria-hidden="true">Personnaliser</span>
           <span class="chevron" aria-hidden="true"></span>
         </button>
         <form id="reglages" class="reglages" autocomplete="off"></form>

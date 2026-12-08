@@ -76,6 +76,12 @@ h1 { margin: 0; font-family: var(--titre); font-weight: 600; font-size: clamp(26
 .resume b { color: var(--encre); font-weight: 600; }
 .chevron { width: 9px; height: 9px; border-right: 1.5px solid var(--encre-2); border-bottom: 1.5px solid var(--encre-2); transform: rotate(45deg); transition: transform var(--duree); margin-top: -4px; }
 .panneau-poignee[aria-expanded='false'] .chevron { transform: rotate(-135deg); margin-top: 4px; }
+/* Réglages repliés : l'invitation à personnaliser le profil d'exemple. */
+.personnaliser { margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--accent); white-space: nowrap; }
+.panneau-poignee[aria-expanded='true'] .personnaliser { display: none; }
+/* Grand écran : les boutons d'outils restent en ligne, le bouton « Outils » (mobile) est masqué. */
+.outils-boutons { display: contents; }
+.outils-bascule { display: none; }
 .reglages { padding: 0 16px 16px; display: grid; gap: 14px; transition: opacity var(--duree); }
 .panneau-poignee[aria-expanded='false'] + .reglages { display: none; }
 
@@ -322,8 +328,6 @@ dialog.methode::backdrop { background: rgba(4, 9, 22, 0.72); backdrop-filter: bl
   h1 { font-size: 24px; }
   .masthead .kicker { display: none; }
   .outils { width: auto; margin-top: 8px; gap: 6px; }
-  .outils-ligne { flex-wrap: nowrap; overflow-x: auto; }
-  .outils-ligne .bouton, .outils-ligne select { flex: none; }
   .tiroir, .tiroir.tiroir-comparateur { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 72vh; border-radius: 16px 16px 0 0; z-index: 8; animation-name: entree-bas; }
   @keyframes entree-bas { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
   body.tiroir-ouvert .legende, body.tiroir-large .legende { right: auto; }
@@ -388,12 +392,20 @@ dialog.methode::backdrop { background: rgba(4, 9, 22, 0.72); backdrop-filter: bl
   .outremer { display: none; }
   #outremer-liste { display: block; flex: 1 1 0; min-width: 0; min-height: 48px; }
 
-  /* La liste des indicateurs a sa propre ligne ; dessous, les boutons en grille régulière de trois colonnes
-     (Mes lieux, Trouver, Tableau / Classements, Outre-mer) plutôt qu'un bouton seul sur une troisième ligne. */
-  .outils-ligne { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .outils-ligne #indicateur { grid-column: 1 / -1; order: -1; }
-  .outils-ligne .bouton { padding: 6px 4px; }
-  .outils-ligne #outremer-liste { order: 1; grid-column: span 2; }
+  /* En-tête compact : la recherche, puis l'indicateur et un bouton « Outils » qui déplie les autres
+     en grille de trois colonnes (Mes lieux, Trouver, Tableau / Classements, Outre-mer). */
+  .outils-ligne { flex-wrap: wrap; }
+  .outils-ligne #indicateur { flex: 1 1 0; }
+  .outils-ligne .outils-bascule { display: inline-flex; align-items: center; justify-content: center; flex: none; padding: 6px 14px; }
+  .outils-bascule::after { content: ''; width: 7px; height: 7px; margin: -3px 0 0 8px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); }
+  .outils-bascule[aria-expanded='true']::after { transform: rotate(-135deg); margin-top: 4px; }
+  .outils-boutons { display: none; }
+  .outils.deplies .outils-boutons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; flex: 1 1 100%; }
+  .outils-boutons .bouton { padding: 6px 4px; }
+  .outils-boutons #outremer-liste { grid-column: span 2; }
+  /* Légende réduite : barre, graduations et pôles ; « Détails » sur la ligne des pôles plutôt qu'une ligne de plus. */
+  .legende:not(.ouverte) .legende-bascule { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: auto; margin: 0; border-top: 0; padding: 0 14px; }
+
   /* « Méthode » quitte la barre d'outils (deux lignes au plus au-dessus de la carte) pour le bas des réglages. */
   #btn-methode { display: none; }
   .methode-mobile { display: block; margin: 0; padding: 4px 16px 16px; }

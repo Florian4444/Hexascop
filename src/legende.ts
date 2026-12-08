@@ -220,7 +220,7 @@ function noteTravail(): string {
 // Sur mobile, la légende se replie : titre, barre de couleurs et pôles restent visibles, le détail se déplie.
 let legendeOuverte = false;
 export const boutonLegende = () =>
-  `<button type="button" class="legende-bascule" id="legende-bascule" aria-expanded="${legendeOuverte}" aria-controls="legende">${legendeOuverte ? 'Moins de détails' : 'Référence et détails'}</button>`;
+  `<button type="button" class="legende-bascule" id="legende-bascule" aria-expanded="${legendeOuverte}" aria-controls="legende">${legendeOuverte ? 'Moins de détails' : 'Détails'}</button>`;
 export function brancherLegende() {
   $('legende').addEventListener('change', (e) => {
     const s = e.target as HTMLSelectElement;

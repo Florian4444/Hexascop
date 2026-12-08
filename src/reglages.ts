@@ -102,8 +102,9 @@ export function construireReglages() {
   brancherTravail();
   const poignee = $<HTMLButtonElement>('poignee');
   poignee.addEventListener('click', () => poignee.setAttribute('aria-expanded', String(poignee.getAttribute('aria-expanded') !== 'true')));
-  // Mobile et tablette : réglages repliés au départ, la carte d'abord (le résumé reste visible).
-  if (window.innerWidth < 1100) poignee.setAttribute('aria-expanded', 'false');
+  // Réglages repliés au départ (le résumé et « Personnaliser » restent visibles) : sur mobile et tablette, la carte d'abord ;
+  // sur grand écran, tant que le visiteur n'a rien réglé (première visite), le profil d'exemple plutôt qu'un formulaire.
+  if (window.innerWidth < 1100 || !localStorage.getItem('ccvi-params')) poignee.setAttribute('aria-expanded', 'false');
 }
 
 /** Champ « Lieu de travail » : recherche de commune (nom, code postal ou adresse), effacement par le bouton du champ. */
@@ -172,7 +173,7 @@ export function majResume() {
   const sal = p.salaireMode === 'local' ? `<b>salaire${deux ? 's' : ''} moyen${deux ? 's' : ''} local${deux ? 'aux' : ''}</b>` : `<b>${euros(p.salaire + (couple ? p.salaire2 : 0))}</b> net`;
   const menage = couple || p.enfants ? ` · ${libelleMenage(p)}` : '';
   const travail = etat.travail && etat.meta?.sources.trajets ? ` · travail à ${esc(etat.travail.nom)}` : '';
-  $('resume').innerHTML = `${sal}${menage} · ${type} ${p.surface} m²${travail}${p.km ? ` · ${entier(p.km)} km` : ''}`;
+  $('resume').innerHTML = `${sal}${menage} · ${type}&nbsp;${p.surface}&nbsp;m²${travail}${p.km ? ` · ${entier(p.km)} km` : ''}`;
   const avec = p.salaireMode === 'local'
     ? `Avec <strong>${deux ? 'deux salaires moyens' : 'le salaire moyen'} de chaque commune</strong>`
     : `Avec <strong>${euros(p.salaire + (couple ? p.salaire2 : 0))} net par mois</strong>`;

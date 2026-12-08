@@ -38,7 +38,10 @@ async function demarrer() {
   brancherTiroir();
   brancherLegende();
   // Mes lieux : compteur de la barre d'outils, et la commune « J'habite » comme référence de la carte.
-  const compteur = () => { const n = mesLieux().length; const el = $('compteur-lieux'); el.textContent = String(n); el.hidden = n === 0; };
+  const compteur = () => {
+    const n = mesLieux().length;
+    for (const id of ['compteur-lieux', 'compteur-outils']) { const el = $(id); el.textContent = String(n); el.hidden = n === 0; }
+  };
   compteur();
   surChangement(() => {
     compteur();
