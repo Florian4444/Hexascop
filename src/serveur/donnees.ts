@@ -134,3 +134,37 @@ export function donneesIle(i: number): DonneesIle {
   const dep = d ? ({ code: d.code, nom: d.nom, salaire: d.salaire, carburant: d.carburant } as Departement) : null;
   return { c: un as unknown as Communes, dep, code: c.code[i], reference: reference.rav, centiles: centilesCommune(c, i) };
 }
+
+// ——— Historique (journal.json, changements/<département>.json, écrits par scripts/historiser.js) ———
+interface ChangementsDep { debut: string; derniere_modif: Record<string, string> }
+const cacheChangements = new Map<string, ChangementsDep | null>();
+let journalDebut: string | null | undefined;
+/** Date de début du suivi des données, ou null si l'historique n'est pas encore publié. */
+export function debutSuivi(): string | null {
+  if (journalDebut === undefined) {
+    const f = path.join(DIR, 'journal.json');
+    journalDebut = fs.existsSync(f) ? (JSON.parse(fs.readFileSync(f, 'utf8')) as { debut: string }).debut : null;
+  }
+  return journalDebut;
+}
+function changementsDep(dep: string): ChangementsDep | null {
+  if (!cacheChangements.has(dep)) {
+    const f = path.join(DIR, 'changements', `${dep}.json`);
+    cacheChangements.set(dep, fs.existsSync(f) ? lire<ChangementsDep>(`changements/${dep}.json`) : null);
+  }
+  return cacheChangements.get(dep)!;
+}
+/**
+ * Dernière modification réelle des données d'une commune : date du dernier changement significatif repéré,
+ * sinon début du suivi. null sans historique (la date de génération ne dit pas que quelque chose a changé).
+ */
+export function derniereModif(i: number): string | null {
+  const { c } = donnees();
+  return changementsDep(c.dep[i])?.derniere_modif[c.code[i]] ?? debutSuivi();
+}
+/** Dernière modification des données d'un département : la plus récente de ses communes. */
+export function derniereModifDep(code: string): string | null {
+  const f = changementsDep(code);
+  const dates = f ? Object.values(f.derniere_modif) : [];
+  return dates.length ? dates.reduce((a, b) => (a > b ? a : b)) : debutSuivi();
+}

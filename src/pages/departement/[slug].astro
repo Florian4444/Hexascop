@@ -2,7 +2,7 @@
 // Page statique d'un département : chiffres clés et tableau de toutes ses communes.
 import Page from '../../layouts/Page.astro';
 import Cellule from '../../composants/Cellule.astro';
-import { donnees, detailDep, rav, urlCommune, urlDepartement } from '../../serveur/donnees';
+import { donnees, detailDep, rav, urlCommune, urlDepartement, derniereModifDep } from '../../serveur/donnees';
 import { HORS_DVF, raisonHorsDvf } from '../../commun';
 import { euros, eurM2, eurL, entier, pct } from '../../format';
 
@@ -24,7 +24,7 @@ const description = `${dep.nom} (${code}) : reste à vivre, loyers d’annonce, 
 const horsDvf = HORS_DVF.has(code);
 const site = new URL(racine, Astro.site).href;
 const jsonld = [{
-  '@context': 'https://schema.org', '@type': 'WebPage', name: titre, url: `${site}${chemin}`, inLanguage: 'fr-FR', description, dateModified: meta.genere_le,
+  '@context': 'https://schema.org', '@type': 'WebPage', name: titre, url: `${site}${chemin}`, inLanguage: 'fr-FR', description, ...(derniereModifDep(code) ? { dateModified: derniereModifDep(code) } : {}),
   about: { '@type': 'AdministrativeArea', name: dep.nom, identifier: { '@type': 'PropertyValue', propertyID: 'Code officiel géographique (Insee)', value: code } },
 }];
 ---

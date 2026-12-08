@@ -55,6 +55,21 @@ jobs:
         with:
           path: .cache
           key: sources-${{ github.run_id }}
+      # Historique : éditions déjà enregistrées (release « historique »), puis repérage des nouvelles éditions et des
+      # changements significatifs (journal.json, changements/). Si la release existe mais ne se télécharge pas,
+      # on s'arrête : repartir d'un historique vide effacerait la mémoire des éditions passées.
+      - name: Historique des données
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p .historique
+          if gh release view historique >/dev/null 2>&1; then
+            gh release download historique -D .historique --clobber
+            test -f .historique/index.json || { echo "::error::Release « historique » sans index.json"; exit 1; }
+          else
+            echo "::notice::Première édition de l'historique : début du suivi aujourd'hui."
+          fi
+          node scripts/historiser.js public/data .historique
       - name: Contrôle des données
         run: npm run verifier-donnees
       - name: Tests
@@ -76,6 +91,15 @@ jobs:
           fi
           gh release upload donnees donnees.tar.gz rapport-donnees.md --clobber
           gh release edit donnees --notes "Données générées le $(date -u '+%d/%m/%Y à %H:%M UTC') par le workflow « Données » (exécution ${{ github.run_id }}, commit ${GITHUB_SHA::7}). Fichiers : donnees.tar.gz (contenu de public/data), rapport-donnees.md (couverture), donnees-precedentes.tar.gz (version précédente)."
+      - name: Publication de l'historique
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view historique >/dev/null 2>&1; then
+            gh release create historique --title "Historique des données Hexascop" --latest=false \
+              --notes "Éditions successives des séries suivies et changements significatifs (scripts/historiser.js). Ne pas supprimer : c'est la mémoire des données."
+          fi
+          cd .historique && xargs -a a-publier.txt gh release upload historique --clobber
       - name: Mise en ligne
         env:
           GH_TOKEN: ${{ github.token }}

@@ -11,7 +11,8 @@
     "verifier-donnees": "node scripts/verifier-donnees.js",
     "donnees": "NODE_USE_ENV_PROXY=1 node scripts/telecharger-donnees.js",
     "verifier-sources": "NODE_USE_ENV_PROXY=1 node scripts/verifier-sources.js",
-    "verifier-site": "node scripts/verifier-site.js"
+    "verifier-site": "node scripts/verifier-site.js",
+    "historiser": "node scripts/historiser.js"
   },
   "keywords": [],
   "author": "",

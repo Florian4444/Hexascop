@@ -1,7 +1,7 @@
 ---
 // Page statique d'une commune : la fiche complète, lisible sans la carte ni JavaScript.
 import Page from '../../layouts/Page.astro';
-import { donnees, detail, donneesIle, rav, urlCommune, urlDepartement, voisines, distanceKm } from '../../serveur/donnees';
+import { donnees, detail, donneesIle, rav, urlCommune, urlDepartement, voisines, distanceKm, derniereModif, debutSuivi } from '../../serveur/donnees';
 import { calcCommune } from '../../calc';
 import { syntheseFiche, sectionsFiche, THEMES } from '../../fiche';
 import { cheminCommune, compact } from '../../commun';
@@ -35,10 +35,14 @@ const description = `${nom} (${dep ? `${dep.nom}, ${dep.code}` : c.dep[i]}) : ${
 const titre = `${nom} (${c.dep[i]}) : coût de la vie, loyer et reste à vivre · Hexascop`;
 const chemin = urlCommune(i);
 const proches = voisines(i, 8);
+// Date de la dernière modification réelle des données de la commune (historique), pas celle de la régénération.
+const modif = derniereModif(i);
+const debut = debutSuivi();
+const dateFr = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 const ile = JSON.stringify(donneesIle(i)).replace(/</g, '\\u003c');
 const site = new URL(racine, Astro.site).href;
 const jsonld = [{
-  '@context': 'https://schema.org', '@type': 'WebPage', url: `${site}${chemin}`, inLanguage: 'fr-FR', dateModified: meta.genere_le,
+  '@context': 'https://schema.org', '@type': 'WebPage', url: `${site}${chemin}`, inLanguage: 'fr-FR', ...(modif ? { dateModified: modif } : {}),
   about: {
     '@type': 'City', name: nom,
     identifier: { '@type': 'PropertyValue', propertyID: 'Code officiel géographique (Insee)', value: code },
@@ -73,7 +77,7 @@ const jsonld = [{
 
   <nav class="sommaire" aria-label="Thèmes de la fiche">{THEMES.map(([id, lib]) => <a href={`#theme-${id}`}>{lib}</a>)}</nav>
   <div id="sections" set:html={compact(sectionsFiche(i, det, { ...ctx, notesFixes: false }, 'h2'))} />
-  <p class="note">Définitions, sources et limites de chaque donnée : <a href={`${racine}?methode`}>méthode</a>.</p>
+  <p class="note">Définitions, sources et limites de chaque donnée : <a href={`${racine}?methode`}>méthode</a>.{debut && modif && (modif > debut ? ` Dernier changement significatif repéré dans les données de cette commune : ${dateFr(modif)}.` : ` Aucun changement significatif repéré dans les données de cette commune depuis le début du suivi (${dateFr(debut)}).`)}</p>
 
   {proches.length > 0 && (
     <section class="bloc" aria-labelledby="proches-titre">

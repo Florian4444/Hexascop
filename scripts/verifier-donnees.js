@@ -154,6 +154,19 @@ else {
   }
 }
 
+// ——— Historique (scripts/historiser.js) : facultatif tant qu'il n'a pas été publié ———
+if (!existe('journal.json')) avertissements.push('journal.json absent : historique des données pas encore publié');
+else {
+  const j = lire('journal.json');
+  const jour = /^\d{4}-\d{2}-\d{2}$/;
+  if (!jour.test(j.debut ?? '') || !jour.test(j.mis_a_jour ?? '') || j.debut > j.mis_a_jour) err(`journal.json : dates invalides (${j.debut}, ${j.mis_a_jour})`);
+  if (!Array.isArray(j.editions) || !j.editions.length) err('journal.json : aucune édition');
+  for (const [serie, id] of Object.entries(j.courantes ?? {})) if (!j.editions.some((e) => e.id === id)) err(`journal.json : édition courante de ${serie} introuvable (${id})`);
+  const manquants = deps.filter((d) => !existe(`changements/${d.code}.json`)).map((d) => d.code);
+  if (manquants.length) err(`changements : fichiers absents pour ${manquants.length} départements (${manquants.slice(0, 5).join(', ')}…)`);
+  for (const e of j.editions) if (e.type === 'nouvelle' && e.detectee_le < j.debut) err(`journal.json : édition ${e.id} antérieure au début du suivi`);
+}
+
 for (const a of avertissements) console.warn(`Avertissement : ${a}`);
 if (erreurs.length) {
   console.error(`${erreurs.length} problème(s) dans ${DIR} :`);
