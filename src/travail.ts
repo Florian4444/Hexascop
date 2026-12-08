@@ -7,7 +7,7 @@ import { majChampTravail } from './reglages';
 import { carte } from './vue-carte';
 
 /**
- * Fichier d'un lieu de travail (data/trajets/<code>.bin, compressé en gzip, produit par scripts/build-data.js) : 2 octets de durée
+ * Fichier d'un lieu de travail (compressé en gzip, dans un paquet data/trajets/p<k>.bin, produit par scripts/build-data.js) : 2 octets de durée
  * maximale (minutes, uint16), puis pour chaque commune à moins de cette durée, dans l'ordre de communes.json :
  * écart d'indice avec la précédente moins 1 (entier variable, 7 bits par octet), minutes (1 octet), km (1 octet, 255 au plus).
  */
@@ -28,6 +28,31 @@ export function decoderTrajets(buf: ArrayBuffer, n: number): { min: Uint8Array; 
   return { min, km, limite };
 }
 
+/**
+ * Paquet de fichiers de trajets (« TRP1 », scripts/lib/paquets-trajets.js) : renvoie le fichier du lieu `code`, ou null
+ * s'il n'y figure pas. Les codes sont écrits dans le paquet : un paquet d'une autre génération ne donne pas un faux trajet.
+ */
+export function extrairePaquet(buf: ArrayBuffer, code: string): ArrayBuffer | null {
+  const b = new Uint8Array(buf);
+  const v = new DataView(buf);
+  if (String.fromCharCode(b[0], b[1], b[2], b[3]) !== 'TRP1') throw new Error('paquet de trajets : format inconnu');
+  const n = v.getUint16(4, true);
+  for (let k = 0, o = 6; k < n; k++, o += 13) {
+    if (String.fromCharCode(...b.subarray(o, o + 5)).trim() !== code) continue;
+    const pos = v.getUint32(o + 5, true), lg = v.getUint32(o + 9, true);
+    return buf.slice(pos, pos + lg);
+  }
+  return null;
+}
+
+/** Adresse du fichier qui contient les trajets vers `code` : son paquet, ou son propre fichier (données d'avant les paquets). */
+function adresseTrajets(code: string): { url: string; paquet: boolean } {
+  const taille = etat.meta?.sources.trajets?.paquet as number | undefined;
+  const i = etat.idx.get(code);
+  if (taille && i != null) return { url: `${racine()}data/trajets/p${Math.floor(i / taille)}.bin`, paquet: true };
+  return { url: `${racine()}data/trajets/${code}.bin`, paquet: false };
+}
+
 /** Fichier compressé en gzip (en-tête 1f 8b) : décompressé ; sinon (serveur qui l'aurait déjà décompressé) tel quel. */
 async function decompresser(buf: ArrayBuffer): Promise<ArrayBuffer> {
   const b = new Uint8Array(buf);
@@ -40,9 +65,12 @@ let enCours: { code: string; p: Promise<void> } | null = null;
 export function chargerTrajets(code: string): Promise<void> {
   if (etat.trajets?.code === code) return Promise.resolve();
   if (enCours?.code === code) return enCours.p;
-  const p = fetch(`${racine()}data/trajets/${code}.bin`).then(async (r) => {
+  const { url, paquet } = adresseTrajets(code);
+  const p = fetch(url).then(async (r) => {
     if (!r.ok) throw new Error(`trajets ${code} : ${r.status}`);
-    const t = decoderTrajets(await decompresser(await r.arrayBuffer()), etat.communes!.code.length);
+    const brut = paquet ? extrairePaquet(await r.arrayBuffer(), code) : await r.arrayBuffer();
+    if (!brut) throw new Error(`trajets ${code} : absent de son paquet`);
+    const t = decoderTrajets(await decompresser(brut), etat.communes!.code.length);
     if (etat.travail?.code === code) etat.trajets = { code, ...t };
   }).catch((e) => {
     // Fichier absent (commune hors du réseau routier calculé) ou réseau coupé : le budget est calculé sans trajets, et l'aide le dit.
