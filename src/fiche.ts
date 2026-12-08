@@ -9,6 +9,7 @@ import { toHex } from './oklch';
 import { centile, type ColonneRang } from './rangs';
 import { BAREME_DEPUIS } from './aides-logement';
 import { lieu, ROLES } from './lieux';
+import { menuPartage } from './partage-menu';
 
 const nf1 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 const nf2 = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -203,7 +204,7 @@ function fragiliteTexte(meta: Meta, l: LoyerDetail | null | undefined, bits: num
 }
 
 /** Reste à vivre aux deux bornes du loyer estimé (loyer haut, loyer bas), si l'intervalle est connu et s'écarte du calcul central. */
-function fourchetteRav(i: number, ctx: ContexteFiche, d: Detail, l: LoyerDetail | null | undefined): [number, number] | null {
+export function fourchetteRav(i: number, ctx: ContexteFiche, d: Detail, l: LoyerDetail | null | undefined): [number, number] | null {
   if (d.rav == null || !l || l[1] == null || l[2] == null || !(l[2] > l[1])) return null;
   const { c, meta, params: p } = ctx;
   const dep = ctx.dep(c.dep[i]);
@@ -625,6 +626,7 @@ export function renduFiche(i: number, det: DetailCommune | null, ctx: ContexteFi
   <div class="actions">
     <button type="button" class="bouton ${suivi ? 'actif' : ''}" data-action="suivre" aria-pressed="${!!suivi}" title="${suivi ? 'Ne plus suivre cette commune' : 'Ajouter à Mes lieux'}">${suivi ? '★ Suivie' : '☆ Suivre'}</button>
     <button type="button" class="bouton" data-action="comparer">Comparer avec…</button>
+    ${menuPartage('fiche-partage-statut')}
   </div>
   ${suivi ? `<div class="puces roles" role="group" aria-label="Votre lien avec ${esc(c.nom[i])}">${ROLES.map(([k, lib]) => `<button type="button" class="puce" data-action="role" data-role="${k}" aria-pressed="${suivi.role === k}">${lib}</button>`).join('')}</div>
     <p class="note">${suivi.role === 'habite' ? 'Votre commune : toute la carte est comparée à elle.' : 'Dans Mes lieux, avec les changements repérés dans ses données.'}</p>` : ''}

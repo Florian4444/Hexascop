@@ -16,7 +16,7 @@ export function csv(lignes: Cellule[][], notes: string[] = []): string {
   return '﻿' + [...lignes.map((l) => l.map(cellule).join(';')), ...(notes.length ? ['', ...notes.map(cellule)] : [])].join('\r\n') + '\r\n';
 }
 
-export function telecharger(nom: string, contenu: string, type = 'text/csv;charset=utf-8') {
+export function telecharger(nom: string, contenu: BlobPart, type = 'text/csv;charset=utf-8') {
   const url = URL.createObjectURL(new Blob([contenu], { type }));
   const a = document.createElement('a');
   a.href = url;

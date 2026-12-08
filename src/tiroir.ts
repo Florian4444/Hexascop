@@ -241,6 +241,28 @@ export async function rafraichirTiroir(focus = false) {
   if (focus && !(tiroir.type === 'comparateur' && tiroir.liste.length < 2)) ($('tiroir-titre') as HTMLElement | null)?.focus({ preventScroll: true });
 }
 
+/** Copie le lien ou crée l'image de la fiche ou de la comparaison ouverte. */
+function partager(t: { type: 'fiche'; i: number } | { type: 'comparateur'; liste: number[] }, action: string, format: 'portrait' | 'paysage') {
+  const statut = $(t.type === 'fiche' ? 'fiche-partage-statut' : 'cmp-partage-statut');
+  const quoi = t.type === 'fiche' ? 'fiche' : 'comparateur';
+  if (action === 'copier-lien') {
+    evenement(`partage/lien-${quoi}`);
+    navigator.clipboard?.writeText(location.href).then(
+      () => { statut.textContent = 'Lien copié.'; },
+      () => { statut.textContent = `Copie impossible : ${location.href}`; });
+    return;
+  }
+  statut.textContent = 'Image en préparation…';
+  const c = etat.communes!;
+  import('./partage').then(async (m) => {
+    const blob = t.type === 'fiche' ? await m.imageCommune(t.i, format) : await m.imageComparaison(t.liste, format);
+    const nom = t.type === 'fiche' ? c.nom[t.i] : `comparaison-${t.liste.map((i) => c.nom[i]).join('-')}`;
+    const r = await m.partagerImage(blob, `${nom}-${format}`, t.type === 'fiche' ? `${c.nom[t.i]} sur Hexascop` : 'Comparaison Hexascop');
+    if (r !== 'annule') evenement(`partage/image-${quoi}-${format}`);
+    statut.textContent = r === 'partage' ? 'Image partagée.' : r === 'telecharge' ? 'Image téléchargée.' : '';
+  }).catch((e) => { console.error(e); statut.textContent = 'Image impossible à créer sur cet appareil.'; });
+}
+
 /** Poids modifiés : la carte (si elle montre un indice), le panneau et l'adresse suivent. */
 function apresPoids(focus: string) {
   if (INDICES.some((x) => x.id === etat.indicateur)) majValeurs();
@@ -286,6 +308,11 @@ export function brancherTiroir() {
     const t = e.target as HTMLElement;
     const action = (t.closest('[data-action]') as HTMLElement | null)?.dataset.action;
     const c = etat.communes!;
+    // Partage (fiche et comparateur) : lien, ou image dessinée à la demande (module chargé au premier usage).
+    if ((action === 'copier-lien' || action === 'image') && (tiroir?.type === 'fiche' || tiroir?.type === 'comparateur')) {
+      partager(tiroir, action, (t.closest('[data-format]') as HTMLElement | null)?.dataset.format === 'paysage' ? 'paysage' : 'portrait');
+      return;
+    }
     if (tiroir?.type === 'fiche') {
       const i = tiroir.i;
       if (action === 'suivre') {
@@ -336,11 +363,6 @@ export function brancherTiroir() {
         telecharger(f.nom, f.contenu);
         evenement('export/comparateur');
         $('cmp-statut').textContent = 'Tableau téléchargé.';
-      } else if (action === 'copier-lien') {
-        evenement('partage/lien-comparateur');
-        navigator.clipboard?.writeText(location.href).then(
-          () => { $('cmp-statut').textContent = 'Lien copié.'; },
-          () => { $('cmp-statut').textContent = `Copie impossible : ${location.href}`; });
       }
     } else if (tiroir?.type === 'catalogue') {
       // Une carte choisie : le panneau se ferme pour la montrer.
