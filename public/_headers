@@ -1,7 +1,11 @@
-# En-têtes de cache (Netlify, Cloudflare Pages ; ignoré par GitHub Pages).
+# En-têtes HTTP (lus par Cloudflare ; ignorés par GitHub Pages).
 # Fichiers à empreinte (nom haché à la compilation) : cache d'un an.
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
 # Données : revalidées à chaque visite (mise à jour sans changer de nom).
 /data/*
   Cache-Control: public, max-age=0, must-revalidate
+# Toutes les pages : pas d'interprétation hasardeuse des types de fichiers, adresse d'origine réduite au domaine.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

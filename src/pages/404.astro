@@ -1,0 +1,18 @@
+---
+// Page introuvable : servie pour toute adresse inconnue (GitHub Pages et Cloudflare la lisent à la racine du site).
+import Page from '../layouts/Page.astro';
+const racine = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+<Page titre="Page introuvable · Hexascop"
+  description="Cette adresse ne correspond à aucune page d’Hexascop."
+  chemin="404/" ariane={[{ nom: 'Hexascop', chemin: '' }, { nom: 'Page introuvable' }]} noindex>
+  <h1>Page introuvable</h1>
+  <p class="chapo">Cette adresse ne correspond à aucune page. Le lien est peut-être incomplet, ou la page a changé de nom.</p>
+  <section class="bloc">
+    <h2>Retrouver une commune</h2>
+    <ul>
+      <li><a href={racine}>Ouvrir la carte</a> et chercher la commune par son nom, son code postal ou une adresse.</li>
+      <li><a href={`${racine}departements/`}>Parcourir la liste des départements</a>, puis celle de leurs communes.</li>
+    </ul>
+  </section>
+</Page>

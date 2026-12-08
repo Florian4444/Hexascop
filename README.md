@@ -84,8 +84,26 @@ dernière modification (`dateModified`) du dernier changement réellement repér
 publication habituelle passée depuis plus de deux mois sans nouvelle édition repérée.
 
 La mesure d'audience (GoatCounter, sans cookie ni identifiant, `src/mesure.ts`) ne s'active que si la variable du
-dépôt `GOATCOUNTER` contient le code du site ; `SITE_URL` et `BASE_PATH` changent l'adresse du site (nom de domaine).
-Ce qui est mesuré est décrit dans la page `confidentialite/`.
+dépôt `GOATCOUNTER` contient le code du site. Ce qui est mesuré est décrit dans la page `confidentialite/`.
+
+**Publication.** Le workflow « Publication du site » (`.github/workflows/pages.yml`) compile le site
+(`.github/actions/construire`) et le publie à chaque envoi sur `main`, ainsi qu'après chaque mise à jour des données.
+Variables et secrets du dépôt (Settings > Secrets and variables > Actions) :
+
+| Nom | Sorte | Effet |
+| --- | --- | --- |
+| `DOMAINE` | variable | Adresse du site sur Cloudflare (ex. `https://hexascop.fr`). Définie : publication aussi sur Cloudflare (`wrangler.jsonc`), compilée pour cette adresse. |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | secrets | Accès au compte Cloudflare (jeton du modèle « Edit Cloudflare Workers »). |
+| `REDIRECTION` | variable | `oui` : GitHub Pages ne sert plus que des pages qui renvoient vers `DOMAINE`, à la même page, paramètres et réglages du visiteur compris (`scripts/redirections.js`, `src/reprise.ts`). À définir une fois le domaine vérifié. |
+| `SITE_URL`, `BASE_PATH` | variables | Adresse et chemin de la compilation GitHub Pages. Inutiles avec `DOMAINE`. |
+
+Cloudflare sert `dist` tel quel (Worker sans code, offre Workers Paid : 100 000 fichiers par version, 25 Mio par fichier,
+contrôlés par `npm run verifier-site`). En-têtes de cache dans `public/_headers`, page d'erreur `404.html`. Le nom de
+domaine se branche une fois dans le tableau de bord Cloudflare (Workers & Pages > hexascop > Settings > Domains & Routes).
+
+Le stockage local étant propre à chaque adresse, la redirection recopie les réglages, les communes suivies et le refus
+de la mesure dans le lien, après `#` (partie jamais envoyée aux serveurs) ; la nouvelle adresse les range sans jamais
+remplacer une valeur déjà présente, puis retire ce fragment du lien.
 
 Les données communales sont publiées en colonnes : `communes.json` contient ce qu'il faut pour la carte du reste à
 vivre ; les prix de vente, revenus, salaires et loyers d'appartement toutes typologies sont dans des fichiers

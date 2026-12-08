@@ -2,8 +2,8 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 
-// Adresse du site : GitHub Pages du dépôt par défaut. Avec un nom de domaine propre, définir les variables du dépôt
-// SITE_URL (ex. https://hexascop.fr) et BASE_PATH (/), lues par le workflow de publication.
+// Adresse du site : GitHub Pages du dépôt par défaut. Le workflow de publication fournit SITE_URL et BASE_PATH
+// (nom de domaine sur Cloudflare : variable du dépôt DOMAINE, voir le README).
 const site = process.env.SITE_URL || 'https://florian4444.github.io';
 const base = process.env.BASE_PATH || '/Hexascop/';
 

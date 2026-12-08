@@ -1,5 +1,6 @@
 // Île interactive des pages communes : recalcule le budget avec les réglages du visiteur, sans charger la carte.
 // Les réglages sont partagés avec la carte (même clé de stockage local).
+import './reprise';
 import type { Params } from './calc';
 import { loadMeta, loadDetail, type DetailCommune, type Meta } from './data';
 import { DEFAUTS } from './commun';

@@ -1,6 +1,11 @@
-# Publie le site sur GitHub Pages à chaque envoi sur main (et à la demande depuis l'onglet Actions).
+# Publie le site à chaque envoi sur main (et à la demande depuis l'onglet Actions), sur deux hébergements.
+# - GitHub Pages (florian4444.github.io/Hexascop) : le site complet. Une fois la variable du dépôt REDIRECTION
+#   à « oui », seulement des pages qui renvoient vers la nouvelle adresse, réglages des visiteurs compris.
+# - Cloudflare (nom de domaine) : dès que la variable du dépôt DOMAINE est définie (ex. https://hexascop.fr),
+#   avec les secrets CLOUDFLARE_API_TOKEN et CLOUDFLARE_ACCOUNT_ID. Configuration : wrangler.jsonc.
 # Les données viennent de la release « donnees », produite par le workflow « Données » (.github/workflows/donnees.yml).
-name: Publication GitHub Pages
+# Variables et secrets : Settings > Secrets and variables > Actions.
+name: Publication du site
 
 on:
   push:
@@ -18,41 +23,34 @@ concurrency:
 
 jobs:
   build:
+    name: GitHub Pages (compilation)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # Sans variables : adresse GitHub Pages actuelle, aucune mesure d'audience.
+      - uses: ./.github/actions/construire
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      # Données : dernière version publiée par le workflow « Données » (release « donnees »).
-      - name: Données
+          site: ${{ vars.SITE_URL }}
+          base: ${{ vars.BASE_PATH }}
+          goatcounter: ${{ vars.GOATCOUNTER }}
+      - name: Redirection vers la nouvelle adresse
+        if: vars.REDIRECTION == 'oui'
         env:
-          GH_TOKEN: ${{ github.token }}
+          DOMAINE: ${{ vars.DOMAINE }}
+          BASE: ${{ vars.BASE_PATH }}
         run: |
-          if ! gh release download donnees -p donnees.tar.gz -O "$RUNNER_TEMP/donnees.tar.gz"; then
-            echo "::error::Release « donnees » introuvable : lancer le workflow « Données » (onglet Actions)."
+          if [ -z "$DOMAINE" ]; then
+            echo "::error::REDIRECTION vaut « oui » mais la variable DOMAINE est vide : vers quelle adresse rediriger ?"
             exit 1
           fi
-          rm -rf public/data && tar -xzf "$RUNNER_TEMP/donnees.tar.gz" -C public
-      # Rien ne part en ligne si les données sont incohérentes ou si un test échoue.
-      - run: npm run verifier-donnees
-      - run: npm test
-      # Adresse du site et code de mesure d'audience : variables du dépôt (Settings > Secrets and variables > Actions > Variables).
-      # Sans elles : adresse GitHub Pages actuelle, aucune mesure d'audience.
-      - run: npm run build
-        env:
-          SITE_URL: ${{ vars.SITE_URL }}
-          BASE_PATH: ${{ vars.BASE_PATH }}
-          PUBLIC_GOATCOUNTER: ${{ vars.GOATCOUNTER }}
-      - run: npm run verifier-site
+          node scripts/redirections.js dist "$DOMAINE" "${BASE:-/Hexascop/}"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   deploy:
+    name: GitHub Pages (mise en ligne)
     needs: build
     runs-on: ubuntu-latest
     environment:
@@ -61,3 +59,37 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  cloudflare:
+    name: Cloudflare
+    if: vars.DOMAINE != ''
+    runs-on: ubuntu-latest
+    environment:
+      name: cloudflare
+      url: ${{ steps.adresse.outputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Adresse et secrets
+        id: adresse
+        env:
+          DOMAINE: ${{ vars.DOMAINE }}
+          JETON: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          COMPTE: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$JETON" ] || [ -z "$COMPTE" ]; then
+            echo "::error::Secrets CLOUDFLARE_API_TOKEN et CLOUDFLARE_ACCOUNT_ID manquants (Settings > Secrets and variables > Actions > Secrets)."
+            exit 1
+          fi
+          url=$(node -e "import('./scripts/redirections.js').then((m) => console.log(m.normaliserAdresse(process.env.DOMAINE).replace(/\/\$/, '')))")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/construire
+        with:
+          site: ${{ steps.adresse.outputs.url }}
+          base: /
+          goatcounter: ${{ vars.GOATCOUNTER }}
+      # Seuls les fichiers modifiés sont envoyés ; la nouvelle version remplace l'ancienne d'un coup.
+      - name: Envoi vers Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy --message "Commit ${GITHUB_SHA::7}"

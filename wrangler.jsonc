@@ -1,0 +1,18 @@
+// Hébergement Cloudflare : un Worker sans code qui sert le site compilé (dist) comme fichiers statiques.
+// Publié par le workflow « Publication » (.github/workflows/pages.yml) quand la variable du dépôt DOMAINE est définie.
+// Le nom de domaine se branche une fois pour toutes dans le tableau de bord Cloudflare
+// (Workers & Pages > hexascop > Settings > Domains & Routes) : ce fichier ne le touche pas.
+// Limites (offre Workers Paid) : 100 000 fichiers par version, 25 Mio par fichier ; contrôlées par scripts/verifier-site.js.
+{
+  "name": "hexascop",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Adresse inconnue : page 404.html du site, avec le code 404.
+    "not_found_handling": "404-page",
+    // /commune/x renvoie vers /commune/x/ (pages compilées en dossier/index.html).
+    "html_handling": "auto-trailing-slash"
+  },
+  // Adresse de test hexascop.<compte>.workers.dev, utile avant le branchement du domaine.
+  "workers_dev": true
+}

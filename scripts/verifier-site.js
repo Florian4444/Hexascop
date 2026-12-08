@@ -15,7 +15,7 @@ const deps = JSON.parse(fs.readFileSync('public/data/departements.json', 'utf8')
 const pc = pages('commune'), pd = pages('departement');
 if (pc.length !== communes) erreurs.push(`${pc.length} pages communes pour ${communes} communes`);
 if (pd.length !== deps) erreurs.push(`${pd.length} pages départements pour ${deps} départements`);
-for (const f of ['index.html', 'departements/index.html', 'sitemap-index.xml']) if (!fs.existsSync(path.join(DIST, f))) erreurs.push(`${f} absent`);
+for (const f of ['index.html', '404.html', 'departements/index.html', 'sitemap-index.xml']) if (!fs.existsSync(path.join(DIST, f))) erreurs.push(`${f} absent`);
 
 const urls = fs.readdirSync(DIST).filter((f) => /^sitemap-\d+\.xml$/.test(f)).reduce((n, f) => n + (lire(f).match(/<loc>/g) ?? []).length, 0);
 if (urls < communes + deps + 2) erreurs.push(`sitemap : ${urls} adresses, ${communes + deps + 2} attendues`);
@@ -32,9 +32,18 @@ for (let k = 0; k < pc.length; k += Math.max(1, Math.floor(pc.length / 200))) {
   if (erreurs.length > 20) break;
 }
 
-// Taille publiée : GitHub Pages refuse les sites de plus de 1 Go.
-let octets = 0;
-for (const e of fs.readdirSync(DIST, { recursive: true, withFileTypes: true })) if (e.isFile()) octets += fs.statSync(path.join(e.parentPath ?? e.path, e.name)).size;
+// Taille publiée : GitHub Pages refuse les sites de plus de 1 Go ; Cloudflare (Workers Paid) accepte au plus
+// 100 000 fichiers par version et 25 Mio par fichier.
+let octets = 0, fichiers = 0;
+for (const e of fs.readdirSync(DIST, { recursive: true, withFileTypes: true })) {
+  if (!e.isFile()) continue;
+  const f = path.join(e.parentPath ?? e.path, e.name);
+  const t = fs.statSync(f).size;
+  octets += t; fichiers++;
+  if (t > 25 * 1024 ** 2) erreurs.push(`${path.relative(DIST, f)} : ${Math.round(t / 1024 ** 2)} Mio, au-delà de la limite de 25 Mio par fichier de Cloudflare`);
+}
+if (fichiers > 100_000) erreurs.push(`${fichiers} fichiers : au-delà de la limite de 100 000 fichiers de Cloudflare`);
+else if (fichiers > 90_000) console.warn(`Avertissement : ${fichiers} fichiers, proche de la limite de 100 000 de Cloudflare`);
 const mo = Math.round(octets / 1024 ** 2);
 if (mo > 990) erreurs.push(`site de ${mo} Mo : au-delà de la limite de 1 Go de GitHub Pages`);
 else if (mo > 900) console.warn(`Avertissement : site de ${mo} Mo, proche de la limite de 1 Go de GitHub Pages`);
@@ -44,4 +53,4 @@ if (erreurs.length) {
   for (const e of erreurs) console.error(` - ${e}`);
   process.exit(1);
 }
-console.log(`Site vérifié : ${pc.length} pages communes, ${pd.length} pages départements, ${urls} adresses dans le sitemap, ${mo} Mo.`);
+console.log(`Site vérifié : ${pc.length} pages communes, ${pd.length} pages départements, ${urls} adresses dans le sitemap, ${fichiers} fichiers, ${mo} Mo.`);

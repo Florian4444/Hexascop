@@ -1,3 +1,5 @@
+// En premier : reprise des réglages venus de l'ancienne adresse du site, avant toute lecture du stockage local.
+import './reprise';
 import '@fontsource-variable/fraunces';
 import '@fontsource-variable/inter';
 import './styles.css';

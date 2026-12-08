@@ -1,0 +1,47 @@
+# Compile le site dans dist à partir des dernières données publiées, avec tous les contrôles.
+# Utilisée par le workflow « Publication » pour GitHub Pages et pour Cloudflare (adresses différentes).
+name: Construire le site
+description: Données de la release « donnees », contrôles, tests, compilation et vérification de dist.
+inputs:
+  site:
+    description: Adresse du site (ex. https://hexascop.fr). Vide pour l'adresse GitHub Pages.
+    default: ''
+  base:
+    description: Chemin de base (ex. /). Vide pour /Hexascop/.
+    default: ''
+  goatcounter:
+    description: Code GoatCounter (vide pour aucune mesure d'audience).
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+    - run: npm ci
+      shell: bash
+    # Données : dernière version publiée par le workflow « Données » (release « donnees »).
+    - name: Données
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        if ! gh release download donnees -p donnees.tar.gz -O "$RUNNER_TEMP/donnees.tar.gz" --clobber; then
+          echo "::error::Release « donnees » introuvable : lancer le workflow « Données » (onglet Actions)."
+          exit 1
+        fi
+        rm -rf public/data && tar -xzf "$RUNNER_TEMP/donnees.tar.gz" -C public
+    # Rien ne part en ligne si les données sont incohérentes ou si un test échoue.
+    - run: npm run verifier-donnees
+      shell: bash
+    - run: npm test
+      shell: bash
+    - run: npm run build
+      shell: bash
+      env:
+        SITE_URL: ${{ inputs.site }}
+        BASE_PATH: ${{ inputs.base }}
+        PUBLIC_GOATCOUNTER: ${{ inputs.goatcounter }}
+    - run: npm run verifier-site
+      shell: bash
