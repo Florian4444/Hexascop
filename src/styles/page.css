@@ -27,6 +27,7 @@ main .sous-val { font-size: 12px; }
 main .note { font-size: 12.5px; }
 main .phrase { font-size: 18px; }
 main .ecart { margin: 2px 0 0; color: var(--encre-2); font-size: 14px; }
+main .fourchette { font-size: 14px; }
 .carte-cta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .carte-cta .bouton[hidden] { display: none; }
 .carte-cta .bouton[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }

@@ -163,9 +163,10 @@ function finish(p: Params, sal: { v: number | null; src: Detail['salaireSource']
 const indicateurOf = (p: Params): Detail['indicateur'] =>
   p.logement === 'mai' ? 'mai' : p.surface < SEUIL_T12_M2 ? 'app12' : 'app3';
 
-export function calcCommune(i: number, c: Communes, dep: Departement | undefined, meta: Meta, p: Params, trajet?: Trajet | null): Detail {
+/** loyerForce : loyer au m² à utiliser à la place de l'estimation centrale (bornes de la fourchette d'estimation). */
+export function calcCommune(i: number, c: Communes, dep: Departement | undefined, meta: Meta, p: Params, trajet?: Trajet | null, loyerForce?: number): Detail {
   const ind = indicateurOf(p);
-  const loyerM2 = ind === 'mai' ? c.lm[i] : ind === 'app12' ? c.la12[i] : c.la3[i];
+  const loyerM2 = loyerForce ?? (ind === 'mai' ? c.lm[i] : ind === 'app12' ? c.la12[i] : c.la3[i]);
   const zone = meta.panier.zones[c.zones[c.z[i]]];
   // Salaire local : celui de la commune, sinon de l'intercommunalité, sinon du département, toujours signalé comme tel.
   const sal = p.salaireMode === 'perso' ? { v: p.salaire, src: 'perso' as const }
@@ -186,6 +187,10 @@ export function calcDepartement(d: Departement, meta: Meta, p: Params): Detail {
   const sal = p.salaireMode === 'perso' ? { v: p.salaire, src: 'perso' as const } : { v: d.salaire ?? null, src: 'departement' as const };
   return finish(p, sal, loyerM2, ind, d.carburant, coef, { dep: d.code, parts: d.zonesApl ?? null });
 }
+
+/** Estimation de loyer fragile au sens fort : modèle peu explicatif (1) ou intervalle de prédiction large (4).
+ * Le seul manque d'annonces (2) touche la grande majorité des communes rurales : il appelle la prudence, pas l'exclusion. */
+export const FRAGILE_FORT = 5;
 
 /** Bits de fragilité ANIL pour l'indicateur de loyer utilisé. */
 export function fragilite(i: number, c: Communes, p: Params): number | null {

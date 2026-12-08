@@ -202,6 +202,17 @@ function fragiliteTexte(meta: Meta, l: LoyerDetail | null | undefined, bits: num
   return out;
 }
 
+/** Reste à vivre aux deux bornes du loyer estimé (loyer haut, loyer bas), si l'intervalle est connu et s'écarte du calcul central. */
+function fourchetteRav(i: number, ctx: ContexteFiche, d: Detail, l: LoyerDetail | null | undefined): [number, number] | null {
+  if (d.rav == null || !l || l[1] == null || l[2] == null || !(l[2] > l[1])) return null;
+  const { c, meta, params: p } = ctx;
+  const dep = ctx.dep(c.dep[i]);
+  const bas = calcCommune(i, c, dep, meta, p, ctx.trajet?.(i), l[2]).rav;
+  const haut = calcCommune(i, c, dep, meta, p, ctx.trajet?.(i), l[1]).rav;
+  if (bas == null || haut == null || Math.round(haut - bas) < 10) return null;
+  return [bas, haut];
+}
+
 /** Valeurs calculées communes à toutes les parties de la fiche. */
 function preparer(i: number, det: DetailCommune | null, ctx: ContexteFiche) {
   const { c, meta, params: p } = ctx;
@@ -226,9 +237,12 @@ export function syntheseFiche(i: number, det: DetailCommune | null, ctx: Context
     ? `<div class="alerte ${fort ? 'fort' : ''}"><span class="badge ${fort ? 'fort' : ''}">${fort ? 'Estimation fragile' : 'Estimation à prendre avec prudence'}</span>
        <p>Loyer ${LIB_LOYER[d.indicateur].toLowerCase()} : ${raisons.join(' ; ')}.</p></div>` : '';
 
+  // Fourchette : le même calcul aux deux bornes de l'intervalle de prédiction du loyer (ANIL, 95 %).
+  const fourchette = fourchetteRav(i, ctx, d, lUse);
   const phrase = d.rav == null
     ? `<p class="phrase">Reste à vivre non calculable : ${libelleManque(d)} indisponible${d.manque.length > 1 ? 's' : ''}.</p>`
     : `<p class="phrase">Il vous resterait <strong>${euros(d.rav)}</strong> par mois.</p>
+       ${fourchette ? `<p class="fourchette">Entre ${euros(fourchette[0])} et ${euros(fourchette[1])} selon la marge d’incertitude du loyer estimé (${nf1.format(lUse![1])} à ${nf1.format(lUse![2])}\u00a0€/m²).</p>` : ''}
        ${!avecEcart ? '' : `<p class="ecart"><span class="pastille" style="background:${couleur}"></span>${estChezMoi ? 'C’est votre « chez moi » : la référence de la carte.' : ecart == null ? 'Écart non calculable' : `${eurosSigne(ecart)} par mois par rapport à ${refLib === 'chez moi' ? `chez moi (${esc(ctx.chezMoi!.nom)})` : 'la commune du Français médian'}`}</p>`}`;
 
   // Lieu de travail (carte) : trajet en voiture depuis cette commune.

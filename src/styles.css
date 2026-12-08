@@ -215,6 +215,7 @@ body.tiroir-large .legende { right: auto; top: auto; left: 380px; bottom: 44px; 
 }
 .fermer:hover { border-color: var(--encre-3); }
 .tiroir .ecart { margin: 2px 0 0; font-size: 13px; color: var(--encre-2); }
+.fourchette { margin: 2px 0 0; font-size: 13px; color: var(--encre-2); }
 .actions { display: flex; gap: 8px; margin-top: 14px; }
 .actions .bouton { flex: 1; padding: 8px 10px; }
 /* Onglets thématiques de la fiche */
@@ -285,7 +286,7 @@ body.tiroir-large .legende { right: auto; top: auto; left: 380px; bottom: 44px; 
 .case input { accent-color: var(--accent); }
 ol.classement { list-style: none; margin: 10px 0 0; padding: 0; }
 ol.classement button {
-  display: grid; grid-template-columns: 26px 1fr auto; grid-template-rows: auto 4px; column-gap: 8px; row-gap: 4px; width: 100%;
+  display: grid; grid-template-columns: 36px 1fr auto; grid-template-rows: auto 4px; column-gap: 8px; row-gap: 4px; width: 100%;
   background: none; border: 0; border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); padding: 8px 2px; color: var(--encre);
   font: inherit; text-align: left; cursor: pointer;
 }
