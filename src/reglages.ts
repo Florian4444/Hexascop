@@ -102,6 +102,12 @@ export function construireReglages() {
   brancherTravail();
   const poignee = $<HTMLButtonElement>('poignee');
   poignee.addEventListener('click', () => poignee.setAttribute('aria-expanded', String(poignee.getAttribute('aria-expanded') !== 'true')));
+  // Mobile : la légende se pose au-dessus du résumé des réglages, quelle que soit sa hauteur (une à trois lignes).
+  const majBasPanneau = () => {
+    document.documentElement.style.setProperty('--bas-panneau', `${Math.ceil(poignee.getBoundingClientRect().height)}px`);
+    window.dispatchEvent(new Event('resize'));
+  };
+  if ('ResizeObserver' in window) new ResizeObserver(majBasPanneau).observe(poignee);
   // Réglages repliés au départ (le résumé et « Personnaliser » restent visibles) : sur mobile et tablette, la carte d'abord ;
   // sur grand écran, tant que le visiteur n'a rien réglé (première visite), le profil d'exemple plutôt qu'un formulaire.
   if (window.innerWidth < 1100 || !localStorage.getItem('ccvi-params')) poignee.setAttribute('aria-expanded', 'false');

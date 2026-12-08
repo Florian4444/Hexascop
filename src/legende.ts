@@ -213,8 +213,9 @@ function noteTravail(): string {
   if (!t || !etat.meta?.sources.trajets) return '';
   const portee = tr?.code !== t.code ? `Calcul des trajets depuis ${esc(t.nom)}…`
     : tr.erreur ? `Temps de trajet indisponibles vers ${esc(t.nom)} : le carburant ne compte que les autres kilomètres.`
-    : `Reste à vivre calculé à moins de ${tr.limite} min en voiture de <b>${esc(t.nom)}</b>, votre lieu de travail ; au-delà, trajet non calculé (gris).`;
-  return `<p class="leg-travail">${portee} <button type="button" class="lien" id="retirer-travail">Retirer le lieu de travail</button></p>`;
+    : `<span class="leg-travail-long">Reste à vivre calculé à moins de ${tr.limite} min en voiture de <b>${esc(t.nom)}</b>, votre lieu de travail ; au-delà, trajet non calculé (gris).</span><span class="leg-travail-court">Travail à <b>${esc(t.nom)}</b> : calculé à moins de ${tr.limite} min (gris au-delà).</span>`;
+  // Mobile, légende repliée : la phrase courte, pour ne pas prendre la place de la carte.
+  return `<p class="leg-travail">${portee} <button type="button" class="lien" id="retirer-travail">Retirer<span class="leg-travail-long"> le lieu de travail</span></button></p>`;
 }
 
 // Sur mobile, la légende se replie : titre, barre de couleurs et pôles restent visibles, le détail se déplie.

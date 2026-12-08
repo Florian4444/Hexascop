@@ -124,6 +124,7 @@ details.avance > div { display: grid; gap: 14px; margin-top: 12px; }
 .leg-travail { margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: rgba(245, 196, 81, 0.08); border-left: 2px solid var(--accent); font-size: 12px; line-height: 1.4; color: var(--encre-2); }
 .leg-travail b { color: var(--encre); }
 .leg-travail .lien { display: inline; margin-left: 2px; }
+.leg-travail-court { display: none; }
 .legende .ref { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--trait); }
 .legende .ref b { color: var(--encre); }
 .legende .indispo { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #343c4e; vertical-align: -1px; margin-right: 4px; }
@@ -340,7 +341,11 @@ dialog.methode::backdrop { background: rgba(4, 9, 22, 0.72); backdrop-filter: bl
   .panneau { left: 0; right: 0; bottom: 0; width: auto; border-radius: 16px 16px 0 0; border-bottom: 0; max-height: 62vh; overflow: auto; padding-bottom: env(safe-area-inset-bottom); }
   .panneau-poignee { position: sticky; top: 0; background: var(--surface); padding-top: 18px; }
   .panneau-poignee::before { content: ''; position: absolute; top: 7px; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: 2px; background: var(--trait); }
-  .legende { left: 10px; right: 10px; top: auto; bottom: 62px; width: auto; padding: 10px 12px; font-size: 11px; }
+  /* Au-dessus du résumé des réglages (hauteur mesurée : --bas-panneau, réglages.ts). */
+  .legende { left: 10px; right: 10px; top: auto; bottom: calc(var(--bas-panneau, 52px) + 10px); width: auto; padding: 10px 12px; font-size: 11px; }
+  .legende:not(.ouverte) .leg-travail-long { display: none; }
+  .legende:not(.ouverte) .leg-travail-court { display: inline; }
+  .legende:not(.ouverte) .leg-travail { margin-top: 6px; padding: 5px 8px; font-size: 11px; }
   .legende .pied { display: none; }
   .legende h2 { margin-bottom: 6px; font-size: 11.5px; }
   .legende .poles { font-size: 10.5px; white-space: nowrap; margin-top: 4px; }
@@ -350,7 +355,7 @@ dialog.methode::backdrop { background: rgba(4, 9, 22, 0.72); backdrop-filter: bl
   .outremer button { white-space: nowrap; flex: none; }
   .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { display: none; }
   .credits { display: none; }
-  .infobulle { left: 10px !important; right: 10px; top: auto !important; bottom: 76px; max-width: none; transform: none; }
+  .infobulle { left: 10px !important; right: 10px; top: auto !important; bottom: calc(var(--bas-panneau, 52px) + 24px); max-width: none; transform: none; }
 
   /* Cibles tactiles d'au moins 44 px ; champs en 16 px (sinon iOS zoome à la saisie). */
   h1 { font-size: 22px; }
@@ -385,7 +390,8 @@ dialog.methode::backdrop { background: rgba(4, 9, 22, 0.72); backdrop-filter: bl
   .tiroir-poignee { display: block; position: sticky; top: 0; z-index: 1; width: 100%; height: 44px; margin-bottom: -44px; padding: 0; border: 0; cursor: grab; touch-action: none;
     background: linear-gradient(var(--surface) 60%, transparent); }
   .tiroir-poignee::before { content: ''; position: absolute; top: 9px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--encre-3); }
-  .tiroir-contenu { padding-top: 26px; }
+  /* Contenu sous la poignée (et son dégradé) : le surtitre reste lisible. */
+  .tiroir-contenu { padding-top: 44px; }
 
   /* Outre-mer : liste déroulante */
   /* Outre-mer : liste déroulante dans la barre d'outils */
@@ -405,6 +411,8 @@ dialog.methode::backdrop { background: rgba(4, 9, 22, 0.72); backdrop-filter: bl
   .outils-boutons #outremer-liste { grid-column: auto; }
   /* Légende réduite : barre, graduations et pôles ; « Détails » sur la ligne des pôles plutôt qu'une ligne de plus. */
   .legende:not(.ouverte) .legende-bascule { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: auto; margin: 0; border-top: 0; padding: 0 14px; }
+  /* Note du lieu de travail en bas de légende : « Détails » reprend sa propre ligne plutôt que de la recouvrir. */
+  .legende:not(.ouverte):has(.leg-travail) .legende-bascule { position: static; transform: none; width: calc(100% + 24px); margin: 4px -12px -10px; min-height: 36px; border-top: 1px solid var(--trait); }
 
   /* « Méthode » quitte la barre d'outils (deux lignes au plus au-dessus de la carte) pour le bas des réglages. */
   #btn-methode { display: none; }
