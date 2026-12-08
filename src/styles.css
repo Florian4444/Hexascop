@@ -402,7 +402,7 @@ dialog.methode::backdrop { background: rgba(4, 9, 22, 0.72); backdrop-filter: bl
   .outils-boutons { display: none; }
   .outils.deplies .outils-boutons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; flex: 1 1 100%; }
   .outils-boutons .bouton { padding: 6px 4px; }
-  .outils-boutons #outremer-liste { grid-column: span 2; }
+  .outils-boutons #outremer-liste { grid-column: auto; }
   /* Légende réduite : barre, graduations et pôles ; « Détails » sur la ligne des pôles plutôt qu'une ligne de plus. */
   .legende:not(.ouverte) .legende-bascule { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: auto; margin: 0; border-top: 0; padding: 0 14px; }
 
@@ -497,3 +497,17 @@ table.contrib tr.ignoree th, table.contrib tr.ignoree td.barre-c { opacity: 0.45
 
 .trajet-fiche { margin: 6px 0 10px; font-size: 13.5px; color: var(--encre-2); }
 .trajet-fiche strong { color: var(--encre); }
+
+/* Catalogue des cartes */
+.cat-recherche { margin-top: 12px; }
+.cat-question { margin-top: 18px; }
+.cat-question h3 { margin: 0 0 6px; font: 600 13px var(--texte); color: var(--encre-2); letter-spacing: .01em; }
+.cat-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cat-liste button { display: grid; gap: 2px; width: 100%; padding: 9px 12px; text-align: left; font: inherit; color: var(--encre);
+  background: color-mix(in srgb, var(--trait) 22%, transparent); border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+.cat-liste button:hover { border-color: var(--trait); }
+.cat-liste button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cat-liste button[aria-current='true'] { border-color: var(--accent); }
+.cat-liste button[aria-current='true'] b::after { content: ' · affichée'; font-weight: 400; color: var(--accent); }
+.cat-liste b { font-size: 13.5px; font-weight: 600; }
+.cat-liste span { font-size: 12.5px; color: var(--encre-2); line-height: 1.4; }

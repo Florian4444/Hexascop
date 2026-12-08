@@ -33,6 +33,7 @@ export function construireOutils() {
   });
   brancherRecherche($<HTMLInputElement>('recherche'), $('suggestions'), (i) => { evenement('fiche-ouverte/recherche'); ouvrirFiche(i, true); });
   $('btn-classements').addEventListener('click', () => ouvrirTiroir({ type: 'classements' }));
+  $('btn-cartes').addEventListener('click', () => ouvrirTiroir({ type: 'catalogue' }));
   $('btn-tableau').addEventListener('click', () => ouvrirTiroir({ type: 'tableau' }));
   $('btn-trouver').addEventListener('click', () => ouvrirTiroir({ type: 'trouver' }));
   $('btn-lieux').addEventListener('click', () => ouvrirTiroir({ type: 'lieux' }));

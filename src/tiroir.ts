@@ -1,6 +1,6 @@
 // Tiroir latéral (ou du bas sur mobile) : fiche, comparateur, classements.
 import { chargerGroupes, groupesPresents, loadDetail, TOUS_GROUPES, type DetailCommune } from './data';
-import { etat, contexteFiche, detailCommune, esc, nomDep } from './etat';
+import { etat, contexteFiche, detailCommune, esc, nomDep, type IndicateurId } from './etat';
 import { similaires, CARACTERISTIQUES, MIN_COMMUNES } from './similaires';
 import { INDICES, scoreCommune, rangEtFourchette, centilesVariable, poidsDe, choisirPoids, poidsParDefaut, poidsEnTexte, versionDesPoids, type IndiceId } from './indices';
 import { TAILLES } from './classements';
@@ -22,6 +22,7 @@ import { $ } from './dom';
 import { carte, margesCarte, depBbox, cadrerUnite } from './vue-carte';
 import { evenement } from './mesure';
 import { renduLieux, chargerHistorique } from './vue-lieux';
+import { renduCatalogue, filtrerCatalogue, choisirCarte, choisirAvance } from './catalogue';
 import { lieu, suivre, retirer, mesLieux, lieuxTries, MAX_LIEUX, type Role } from './lieux';
 
 // ——— Communes similaires (onglet de la fiche, dans le tiroir seulement) ———
@@ -130,7 +131,7 @@ function renduSimilaires(i: number): string {
 import { synchroniserUrl } from './adresse';
 
 // ——— Tiroir : fiche, comparateur, classements ———
-export type ContenuTiroir = { type: 'fiche'; i: number } | { type: 'comparateur'; liste: number[] } | { type: 'classements' } | { type: 'tableau' } | { type: 'trouver' } | { type: 'lieux' };
+export type ContenuTiroir = { type: 'fiche'; i: number } | { type: 'comparateur'; liste: number[] } | { type: 'classements' } | { type: 'tableau' } | { type: 'trouver' } | { type: 'lieux' } | { type: 'catalogue' };
 export let tiroir: ContenuTiroir | null = null;
 let jetonFiche = 0;
 let detailsCompares: (DetailCommune | null)[] = [];
@@ -222,6 +223,9 @@ export async function rafraichirTiroir(focus = false) {
     carte.setSelection([]);
   } else if (tiroir.type === 'trouver') {
     zone.innerHTML = renduTrouver();
+    carte.setSelection([]);
+  } else if (tiroir.type === 'catalogue') {
+    zone.innerHTML = renduCatalogue();
     carte.setSelection([]);
   } else if (tiroir.type === 'lieux') {
     zone.innerHTML = renduLieux();
@@ -338,6 +342,12 @@ export function brancherTiroir() {
           () => { $('cmp-statut').textContent = 'Lien copié.'; },
           () => { $('cmp-statut').textContent = `Copie impossible : ${location.href}`; });
       }
+    } else if (tiroir?.type === 'catalogue') {
+      // Une carte choisie : le panneau se ferme pour la montrer.
+      const b = t.closest<HTMLElement>('button[data-carte], button[data-avance]');
+      if (!b) return;
+      fermerTiroir();
+      (b.dataset.carte ? choisirCarte(b.dataset.carte as IndicateurId) : choisirAvance(b.dataset.avance as Parameters<typeof choisirAvance>[0])).catch((err) => console.error(err));
     } else if (tiroir?.type === 'lieux') {
       const li = t.closest<HTMLElement>('button[data-i]');
       if (li) { evenement('fiche-ouverte/mes-lieux'); ouvrirFiche(Number(li.dataset.i), true); return; }
@@ -391,6 +401,10 @@ export function brancherTiroir() {
         rafraichirTiroir();
       }
     }
+  });
+  zone.addEventListener('input', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (tiroir?.type === 'catalogue' && t.id === 'cat-filtre') filtrerCatalogue(zone, t.value);
   });
   zone.addEventListener('change', (e) => {
     const t = e.target as HTMLInputElement | HTMLSelectElement;
